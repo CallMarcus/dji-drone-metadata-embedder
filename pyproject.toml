@@ -37,8 +37,8 @@ dynamic = ["version"]
 dev = [
     "pytest==9.2.0",
     "pytest-cov==7.1.0",
-    "coverage==7.17.0",
-    "ruff==0.17.3",
+    "coverage==7.17.5",
+    "ruff==0.17.6",
     "mypy==2.4.1",
     "jsonschema==4.26.0",
     "pillow==13.0.0",
@@ -47,7 +47,7 @@ dev = [
 # (Chromium download), so kept out of `dev`. CI runs them in a dedicated job.
 browser = [
     "pytest-playwright==0.10.0",
-    "playwright==1.64.1",
+    "playwright==1.65.2",
     # Local-machine sharding (`pytest tests/browser -n 2`); the suite is
     # parallel-safe (ephemeral server ports, atomic asset-cache writes).
     # CI stays serial: one SwiftShader Chromium saturates its 4 vCPUs.
