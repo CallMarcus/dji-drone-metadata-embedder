@@ -172,7 +172,13 @@ Every command accepts `--help` for its options.
   maps: GoPro Hero 5–11, 13 and Max (Hero 12 has no GPS). Insta360 and
   DJI Osmo Action are wired up the same way but untested on real files,
   and they record GPS only with a GPS remote or the phone app, so do not
-  promise a user they will work. Photo mapping works for **any** GPS-tagged photos, not just DJI's.
+  promise a user they will work. Photo mapping works for **any** GPS-tagged
+  JPEG or DNG, not just DJI's: phone shots from the same trip (iPhone,
+  Android) map alongside the drone photos, portrait and front-camera
+  previews included. iPhone HEIC files are not read yet (shoot or export
+  JPEG). A phone photo with no pin had location services off or went
+  through a messaging app that strips GPS. Phone photos are often taken at
+  home, so suggest `--redact fuzz` and `--popup-fields` before sharing.
 - The desktop app is a front end over the same CLI: anything the app does,
   the `dji-embed` command can do with more options.
 - Nothing is ever uploaded, with one opt-in exception: `fetch-log` sends

@@ -628,3 +628,12 @@ def test_popup_reanchors_when_thumbnail_loads_late():
     html = photos_to_html(POINTS, title="t")
     assert "popupopen" in html
     assert ".update()" in html
+
+
+def test_squashed_thumbnail_is_stretched_by_a_fixed_aspect_ratio():
+    # #623: under the popup CSS (`height: auto`) the width/height attributes
+    # only hint the shape, and the image's own squashed shape wins once it
+    # decodes. A fixed aspect-ratio forces the corrected shape, emitted only
+    # for thumbnails flagged tfix.
+    html = photos_to_html(POINTS, title="t")
+    assert 'p.tfix === true ? ` style="aspect-ratio: ${p.tw} / ${p.th}"`' in html

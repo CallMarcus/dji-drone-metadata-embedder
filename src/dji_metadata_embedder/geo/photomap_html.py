@@ -51,6 +51,7 @@ _LEAFLET_JS_SRI = "sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
 # viewer, and pano is marker-type metadata), as do the pano initial-view
 # props (yaw/pitch/hfov, #309 — view configuration, not personal data) and
 # vthumb (#441 — marks the thumb as an opening-view crop, same category).
+# tw/th/tfix (#472, #623) are the thumbnail's display size, nothing more.
 POPUP_FIELDS = ("name", "timestamp", "camera", "altitude", "credit")
 _FIELD_TO_PROP = {
     "name": "name",
