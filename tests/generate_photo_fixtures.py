@@ -3,12 +3,20 @@
 Creates four tiny (under 1 KB) JPEGs: three GPS-tagged (two over Helsinki
 churches with an embedded EXIF thumbnail, one a GPano panorama) and one
 without GPS. Requires ExifTool.
+
+Also creates samples/photos/phone/ (#623): four small phone-style JPEGs
+whose EXIF mirrors what real iPhone and Pixel files carry (portrait
+Orientation, a mirrored front-camera shot with a squashed square thumbnail,
+a southern/western-hemisphere fix below sea level, and one with location
+services off). Images are generated, coordinates are public landmarks. This
+part also needs Pillow.
 Run from the repo root:  uv run python tests/generate_photo_fixtures.py
 """
 
 from __future__ import annotations
 
 import base64
+import io
 import shutil
 import subprocess
 import sys
@@ -30,6 +38,117 @@ _GPS = {
     "church1.jpg": (60.170278, 24.952222, 95.3),
     "church2.jpg": (60.173047, 24.925150, 88.1),
 }
+
+
+# Phone-style fixtures (#623). ``stored`` is the pixel size as written
+# (sensor orientation), ``thumb`` the embedded EXIF thumbnail's size, ``tags``
+# the EXIF a real file of that kind carries. A real iPhone front-camera JPEG
+# holds a 3:4 photo with its thumbnail squeezed into a square, hence 24x24.
+_PHONE = {
+    "IMG_0001_portrait.jpg": {
+        "stored": (64, 48),
+        "thumb": (32, 24),
+        "tags": [
+            "-Make=Apple",
+            "-Model=iPhone 15 Pro",
+            "-Orientation=6",
+            "-ISO=80",
+            "-ExposureTime=0.0008",
+            "-FNumber=1.779999971",
+            # Suomenlinna sea fortress, Helsinki.
+            "-GPSLatitude=60.1454",
+            "-GPSLatitudeRef=N",
+            "-GPSLongitude=24.9881",
+            "-GPSLongitudeRef=E",
+            "-GPSAltitude=11.2",
+            "-GPSAltitudeRef=0",
+        ],
+    },
+    "IMG_0002_front_mirrored.jpg": {
+        "stored": (48, 64),
+        "thumb": (24, 24),
+        "tags": [
+            "-Make=Apple",
+            "-Model=iPhone 17 Pro Max",
+            "-Orientation=2",
+            "-ISO=400",
+            "-ExposureTime=0.04",
+            "-FNumber=1.899414062",
+            # Sydney Opera House: southern hemisphere.
+            "-GPSLatitude=33.8568",
+            "-GPSLatitudeRef=S",
+            "-GPSLongitude=151.2153",
+            "-GPSLongitudeRef=E",
+            "-GPSAltitude=4.0",
+            "-GPSAltitudeRef=0",
+        ],
+    },
+    "PXL_20260615_123300000.jpg": {
+        "stored": (64, 48),
+        "thumb": (32, 24),
+        "tags": [
+            "-Make=Google",
+            "-Model=Pixel 8",
+            "-Orientation=1",
+            "-ISO=50",
+            "-ExposureTime=0.001",
+            "-FNumber=1.68",
+            # Badwater Basin, Death Valley: western hemisphere, below sea level.
+            "-GPSLatitude=36.2302",
+            "-GPSLatitudeRef=N",
+            "-GPSLongitude=116.7672",
+            "-GPSLongitudeRef=W",
+            "-GPSAltitude=85.5",
+            "-GPSAltitudeRef=1",
+        ],
+    },
+    # Location services off at capture: everything but the GPS block.
+    "IMG_0003_no_location.jpg": {
+        "stored": (64, 48),
+        "thumb": (32, 24),
+        "tags": ["-Make=Apple", "-Model=iPhone 15 Pro", "-Orientation=1"],
+    },
+}
+
+
+def _two_tone_jpeg(size: tuple[int, int]) -> bytes:
+    """A generated JPEG, left half red and right half blue, so a test or a
+    human can tell which way round it is being displayed."""
+    from PIL import Image
+
+    width, height = size
+    im = Image.new("RGB", size, (220, 30, 30))
+    im.paste((30, 30, 220), (width // 2, 0, width, height))
+    buf = io.BytesIO()
+    im.save(buf, format="JPEG", quality=60)
+    return buf.getvalue()
+
+
+def _write_phone_fixtures(exiftool: str) -> None:
+    phone = _PHOTOS / "phone"
+    phone.mkdir(parents=True, exist_ok=True)
+    thumb = phone / "_thumb.jpg"
+    try:
+        for name, spec in _PHONE.items():
+            target = phone / name
+            target.write_bytes(_two_tone_jpeg(spec["stored"]))
+            thumb.write_bytes(_two_tone_jpeg(spec["thumb"]))
+            subprocess.run(
+                [
+                    exiftool,
+                    "-overwrite_original",
+                    "-n",
+                    "-DateTimeOriginal=2026:06:15 12:33:00",
+                    f"-ExifImageWidth={spec['stored'][0]}",
+                    f"-ExifImageHeight={spec['stored'][1]}",
+                    *spec["tags"],
+                    f"-ThumbnailImage<={thumb}",
+                    str(target),
+                ],
+                check=True,
+            )
+    finally:
+        thumb.unlink(missing_ok=True)
 
 
 def main() -> None:
@@ -102,7 +221,8 @@ def main() -> None:
         )
     finally:
         thumb.unlink(missing_ok=True)
-    for p in sorted(_PHOTOS.glob("*.jpg")):
+    _write_phone_fixtures(exiftool)
+    for p in sorted(_PHOTOS.rglob("*.jpg")):
         print(f"{p} ({p.stat().st_size} bytes)")
 
 

@@ -168,9 +168,15 @@ PHOTO_POPUP_JS = """// #472: thumbnails are data URIs and still decode async, so
 // the popup before the image has a size. Declaring the known pixel size up
 // front makes that pre-decode layout (and the tip anchor) correct; thumbs
 // without parsed dimensions fall back to the bare tag.
+// #623: tw/th are the upright size, so a thumbnail turned by its EXIF
+// Orientation is declared the way it displays. tfix marks a thumbnail stored
+// squashed; a fixed aspect-ratio makes the browser stretch it to tw x th,
+// where the width/height attributes alone would yield to the image's own
+// (wrong) shape under `height: auto`.
 function imgDims(p) {
   return (typeof p.tw === 'number' && typeof p.th === 'number')
-    ? ` width="${p.tw}" height="${p.th}"` : '';
+    ? ` width="${p.tw}" height="${p.th}"` +
+      (p.tfix === true ? ` style="aspect-ratio: ${p.tw} / ${p.th}"` : '') : '';
 }
 
 function buildPopup(f) {

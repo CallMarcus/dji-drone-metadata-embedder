@@ -15,6 +15,7 @@ import os
 import re
 import struct
 import subprocess
+from collections.abc import Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -50,6 +51,14 @@ _SCAN_TAGS = [
     "-EXIF:ExposureTime",
     "-EXIF:FNumber",
     "-EXIF:ThumbnailImage",
+    # Phone photos (#623): portrait and front-camera shots are stored in
+    # sensor orientation and flagged with Orientation, and the EXIF thumbnail
+    # is stored the same way without a tag of its own. Make and the full
+    # image size gate the squashed-thumbnail correction below.
+    "-EXIF:Orientation",
+    "-EXIF:Make",
+    "-EXIF:ExifImageWidth",
+    "-EXIF:ExifImageHeight",
     # DJI DNGs carry no EXIF:ThumbnailImage; their preview is PreviewImage
     # (IFD0/SubIFD). Requested for all photos, used only as a fallback below.
     "-PreviewImage",
@@ -123,6 +132,12 @@ class PhotoPoint:
     # True when thumbnail_b64 is an opening-view crop (#441), not the
     # EXIF strip — popups label the two honestly.
     thumb_is_view: bool = False
+    # Upright display size of the EXIF thumbnail (#623), set only when it
+    # differs from the thumbnail's stored pixel size: the photo's
+    # Orientation turns it, or ``thumb_stretch`` marks a squashed thumbnail
+    # that viewers must stretch back to this shape.
+    thumb_box: tuple[int, int] | None = None
+    thumb_stretch: bool = False
 
 
 def _display_datetime(value: object) -> str | None:
@@ -202,19 +217,20 @@ def _clean_base64(raw: object) -> str | None:
     return None
 
 
-def _jpeg_dimensions(data: bytes) -> tuple[int, int] | None:
-    """Return ``(width, height)`` from JPEG bytes, or ``None`` when unreadable.
+def _jpeg_segments(data: bytes) -> Iterator[tuple[int, int]]:
+    """Yield ``(marker, payload_offset)`` for each JPEG header segment.
 
-    Walks the marker segments to the first SOF frame header (#472). Pure
-    Python on purpose: thumbnails must gain dimensions on a bare install,
-    and Pillow is an optional extra the map writers cannot import.
+    Walks the length-carrying marker segments between SOI and SOS and stops
+    silently at anything malformed. Pure Python on purpose: thumbnails must
+    be readable on a bare install, and Pillow is an optional extra the map
+    writers cannot import.
     """
     if len(data) < 4 or data[:2] != b"\xff\xd8":
-        return None
+        return
     i = 2
     while i + 3 < len(data):
         if data[i] != 0xFF:
-            return None
+            return
         marker = data[i + 1]
         if marker == 0xFF:  # fill byte before a marker
             i += 1
@@ -222,19 +238,125 @@ def _jpeg_dimensions(data: bytes) -> tuple[int, int] | None:
         if 0xD0 <= marker <= 0xD9:  # RST/SOI/EOI: standalone, no length word
             i += 2
             continue
-        if marker == 0xDA:  # SOS: entropy data follows, SOF never after this
-            return None
+        if marker == 0xDA:  # SOS: entropy data follows, no headers after this
+            return
         (length,) = struct.unpack(">H", data[i + 2 : i + 4])
         if length < 2:
-            return None
+            return
+        yield marker, i + 4
+        i += 2 + length
+
+
+def _jpeg_dimensions(data: bytes) -> tuple[int, int] | None:
+    """Return ``(width, height)`` from JPEG bytes, or ``None`` when unreadable.
+
+    Reads the first SOF frame header (#472).
+    """
+    for marker, start in _jpeg_segments(data):
         # SOF0-SOF15 hold the frame size; C4/C8/CC are DHT/JPG/DAC, not frames.
         if 0xC0 <= marker <= 0xCF and marker not in (0xC4, 0xC8, 0xCC):
-            if i + 9 > len(data):
+            if start + 5 > len(data):
                 return None
-            height, width = struct.unpack(">HH", data[i + 5 : i + 9])
+            height, width = struct.unpack(">HH", data[start + 1 : start + 5])
             return (width, height) if width and height else None
-        i += 2 + length
     return None
+
+
+_EXIF_HEADER = b"Exif\x00\x00"
+
+# EXIF Orientation values that turn the image a quarter (width and height
+# trade places); 2-4 only mirror or turn it upside down.
+_QUARTER_TURNS = frozenset({5, 6, 7, 8})
+
+
+def _orientation(value: object) -> int:
+    """A usable EXIF Orientation (2-8), or 1 ("as stored") for anything else."""
+    orientation = _maybe_int(value)
+    return orientation if orientation is not None and 2 <= orientation <= 8 else 1
+
+
+def _tag_jpeg_orientation(data: bytes, orientation: int) -> bytes | None:
+    """Return *data* with an EXIF Orientation tag added, ``None`` if it can't be.
+
+    An EXIF thumbnail is a bare JPEG: it is stored like its photo but carries
+    no Orientation of its own, so viewers show it as stored (#623). Rather
+    than re-encode the pixels (needs Pillow) or turn the ``<img>`` with CSS
+    (HTML only), a minimal EXIF segment holding just the Orientation tag goes
+    in right after SOI. Browsers and Google Earth then rotate and mirror the
+    embedded copy themselves. A JPEG that already has EXIF is left alone.
+    """
+    if _jpeg_dimensions(data) is None:
+        return None
+    for marker, start in _jpeg_segments(data):
+        if marker == 0xE1 and data[start : start + 6] == _EXIF_HEADER:
+            return None
+    tiff = (
+        b"MM\x00\x2a\x00\x00\x00\x08"  # big-endian TIFF header, IFD0 at 8
+        b"\x00\x01"  # one IFD entry
+        b"\x01\x12\x00\x03\x00\x00\x00\x01"  # Orientation, SHORT, count 1
+        + struct.pack(">H", orientation)
+        + b"\x00\x00"  # value padding
+        b"\x00\x00\x00\x00"  # no next IFD
+    )
+    payload = _EXIF_HEADER + tiff
+    app1 = b"\xff\xe1" + struct.pack(">H", len(payload) + 2) + payload
+    return data[:2] + app1 + data[2:]
+
+
+def _upright_thumbnail(
+    thumb_b64: str, entry: dict
+) -> tuple[str, tuple[int, int] | None, bool]:
+    """Make an EXIF thumbnail display like its photo (#623).
+
+    Returns ``(thumbnail_b64, box, stretch)``. *box* is the upright display
+    size, ``None`` when the thumbnail already displays correctly as stored.
+
+    Two corrections, both verified on real iPhone JPEGs:
+
+    * The photo's ``Orientation`` is written into the thumbnail copy, so a
+      portrait or mirrored front-camera shot previews the right way round.
+    * An Apple thumbnail that is square although its photo is not holds the
+      whole frame squeezed into the square; *stretch* tells viewers to
+      stretch it back to the photo's shape. Other shape mismatches are left
+      alone on purpose: many cameras letterbox a 3:2 photo into a 4:3
+      thumbnail, and a square thumbnail from another maker may be a crop.
+    """
+    try:
+        data = base64.b64decode(thumb_b64)
+    except ValueError:
+        return thumb_b64, None, False
+    dims = _jpeg_dimensions(data)
+    if dims is None:
+        return thumb_b64, None, False
+    width, height = dims
+    full_w = _maybe_int(entry.get("ExifImageWidth"))
+    full_h = _maybe_int(entry.get("ExifImageHeight"))
+    make = _maybe_str(entry.get("Make")) or ""
+    stretch = bool(
+        width == height
+        and make.strip().lower().startswith("apple")
+        and full_w
+        and full_h
+        and full_w != full_h
+    )
+    if stretch and full_w and full_h:
+        # Keep the long edge at the thumbnail's size, shrink the other.
+        if full_w > full_h:
+            height = max(1, round(width * full_h / full_w))
+        else:
+            width = max(1, round(height * full_w / full_h))
+    orientation = _orientation(entry.get("Orientation"))
+    turned = False
+    if orientation != 1:
+        tagged = _tag_jpeg_orientation(data, orientation)
+        if tagged is not None:
+            thumb_b64 = base64.b64encode(tagged).decode("ascii")
+            turned = True
+            if orientation in _QUARTER_TURNS:
+                width, height = height, width
+    if not (turned or stretch):
+        return thumb_b64, None, False
+    return thumb_b64, (width, height), stretch
 
 
 def _thumb_dimensions(thumb_b64: str) -> tuple[int, int] | None:
@@ -282,6 +404,9 @@ def _downscale_preview(preview_b64: str) -> str | None:
 def _extract_thumbnail_b64(entry: dict) -> str | None:
     """Pick a preview blob: the small EXIF thumbnail, else the PreviewImage.
 
+    Callers that need to know which one was picked check ``ThumbnailImage``
+    themselves (see :func:`points_from_exiftool_json`).
+
     The EXIF thumbnail is always preferred (small, present on JPGs).
     PreviewImage is the DNG fallback (#509): small ones embed as-is, large
     ones are downscaled into the embed budget when Pillow is available, and
@@ -322,7 +447,8 @@ def camera_summary(p: PhotoPoint) -> str:
         p.model,
         f"ISO {p.iso}" if p.iso is not None else None,
         format_exposure(p.exposure),
-        f"f/{p.fnum:g}" if p.fnum is not None else None,
+        # Rounded: phones report lens-exact values such as 1.899414062.
+        f"f/{round(p.fnum, 2):g}" if p.fnum is not None else None,
     ]
     return " · ".join(x for x in parts if x)
 
@@ -366,6 +492,11 @@ def points_from_exiftool_json(
             skipped.append(name)
             continue
         thumb_b64 = _extract_thumbnail_b64(entry)
+        thumb_box, thumb_stretch = None, False
+        # Only the EXIF thumbnail is known to share the photo's orientation;
+        # a PreviewImage fallback is shown as stored.
+        if thumb_b64 and _clean_base64(entry.get("ThumbnailImage")) is not None:
+            thumb_b64, thumb_box, thumb_stretch = _upright_thumbnail(thumb_b64, entry)
         proj = entry.get("ProjectionType")
         is_pano = isinstance(proj, str) and proj.strip().lower() == "equirectangular"
         yaw, pitch, hfov = _pano_view(entry) if is_pano else (None, None, None)
@@ -381,6 +512,8 @@ def points_from_exiftool_json(
                 exposure=_maybe_float(entry.get("ExposureTime")),
                 fnum=_maybe_float(entry.get("FNumber")),
                 thumbnail_b64=thumb_b64,
+                thumb_box=thumb_box,
+                thumb_stretch=thumb_stretch,
                 is_pano=is_pano,
                 pano_yaw=yaw,
                 pano_pitch=pitch,
@@ -475,6 +608,17 @@ def redact_photo_points(points: list[PhotoPoint], mode: str) -> list[PhotoPoint]
     return [replace(p, lat=lat, lon=lon) for p, (lat, lon) in zip(points, coords)]
 
 
+def _display_box(p: PhotoPoint) -> tuple[tuple[int, int] | None, bool]:
+    """``(thumb_box, thumb_stretch)`` when they still describe the thumbnail.
+
+    An opening-view crop (#441) replaces the EXIF thumbnail after the scan,
+    so a box computed for the old thumbnail no longer applies.
+    """
+    if p.thumb_is_view:
+        return None, False
+    return p.thumb_box, p.thumb_stretch
+
+
 def photos_to_geojson(
     points: list[PhotoPoint],
     *,
@@ -528,9 +672,14 @@ def photos_to_geojson(
             # Pixel size for the popup <img> (#472): declared up front so the
             # viewer's pre-decode layout is already correct. Unparseable
             # thumbs simply carry no dimensions.
-            dims = _thumb_dimensions(p.thumbnail_b64)
+            # An upright box (#623) wins over the stored size; "tfix" asks
+            # the viewer to stretch a squashed thumbnail to that box.
+            box, stretch = _display_box(p)
+            dims = box or _thumb_dimensions(p.thumbnail_b64)
             if dims is not None:
                 props["tw"], props["th"] = dims
+                if stretch:
+                    props["tfix"] = True
         features.append(
             {
                 "type": "Feature",
@@ -571,8 +720,12 @@ def photos_to_kml(points: list[PhotoPoint], title: str) -> str:
     for p in points:
         desc: list[str] = []
         if p.thumbnail_b64:
+            # A squashed thumbnail (#623) is stretched back to the photo's
+            # shape; every other thumbnail keeps its natural size.
+            box, stretch = _display_box(p)
+            size = f'width="{box[0]}" height="{box[1]}" ' if box and stretch else ""
             desc.append(
-                f'<img src="data:image/jpeg;base64,{p.thumbnail_b64}" '
+                f'<img src="data:image/jpeg;base64,{p.thumbnail_b64}" {size}'
                 'style="max-width:320px" />'
             )
         if p.timestamp:

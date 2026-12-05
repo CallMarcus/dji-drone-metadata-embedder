@@ -45,6 +45,12 @@ Each directory contains a complete set of test files:
 - **Format**: HTML-style SRT (`FrameCnt`/`FrameId`) with stabilization (`pp_*`) fields
 - **Features**: Footage ships as `.OSV` (360 video) + `.LRF` proxy alongside the SRT
 
+### `photos/` - Still photos for `photomap` / `map`
+- **Format**: tiny generated JPEGs with EXIF written by ExifTool (`tests/generate_photo_fixtures.py`)
+- **Features**: GPS-tagged shots with EXIF thumbnails, a GPano panorama, one photo without GPS
+- **`photos/phone/`**: phone-style JPEGs: an iPhone portrait (`Orientation=6`), a mirrored front-camera shot with a squashed square thumbnail, a Pixel shot below sea level in the western hemisphere, and one taken with location services off
+- **GPS**: public landmarks only (synthetic)
+
 ## 🧪 Testing Commands
 
 ### Basic Processing

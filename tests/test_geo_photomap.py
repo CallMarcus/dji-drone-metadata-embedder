@@ -957,3 +957,229 @@ def test_geojson_omits_dimensions_for_unparseable_thumb():
     props = photos_to_geojson(pts, include_thumbnails=True)["features"][0]["properties"]
     assert props["thumb"] == "QUJD"
     assert "tw" not in props and "th" not in props
+
+
+# --- #623: phone JPEGs — upright thumbnails, squash fix, f-number ---------
+
+
+def _phone_entry(**overrides) -> dict:
+    """Canned ExifTool entry shaped like a real iPhone JPEG scan."""
+    entry = {
+        "SourceFile": "phone/IMG_0001.jpg",
+        "GPSLatitude": 60.17,
+        "GPSLongitude": 24.95,
+        "Make": "Apple",
+        "Model": "iPhone 15 Pro",
+        "Orientation": 1,
+        "ExifImageWidth": 4032,
+        "ExifImageHeight": 3024,
+        "ThumbnailImage": "base64:" + _tiny_jpeg_b64(160, 120),
+    }
+    entry.update(overrides)
+    return entry
+
+
+def _decoded(point: PhotoPoint) -> Image.Image:
+    return Image.open(io.BytesIO(base64.b64decode(point.thumbnail_b64)))
+
+
+@pytest.mark.parametrize("orientation", [2, 3, 4, 5, 6, 7, 8])
+def test_thumbnail_carries_the_photos_orientation_tag(orientation):
+    # The EXIF thumbnail is stored like the photo (sensor orientation) but
+    # has no tag of its own; the embedded copy gains one so every viewer
+    # rotates and mirrors it exactly like the original.
+    points, _ = points_from_exiftool_json([_phone_entry(Orientation=orientation)])
+    im = _decoded(points[0])
+    assert im.getexif()[0x0112] == orientation
+    assert im.size == (160, 120)  # pixels untouched, only tagged
+
+
+@pytest.mark.parametrize(
+    ("orientation", "box"),
+    [(3, (160, 120)), (2, (160, 120)), (6, (120, 160)), (5, (120, 160))],
+)
+def test_oriented_thumbnail_declares_its_upright_size(orientation, box):
+    points, _ = points_from_exiftool_json([_phone_entry(Orientation=orientation)])
+    props = photos_to_geojson(points, include_thumbnails=True)["features"][0][
+        "properties"
+    ]
+    assert (props["tw"], props["th"]) == box
+    assert "tfix" not in props
+
+
+def test_normal_orientation_leaves_the_thumbnail_bytes_alone():
+    entry = _phone_entry()
+    points, _ = points_from_exiftool_json([entry])
+    assert points[0].thumbnail_b64 == entry["ThumbnailImage"][len("base64:") :]
+    assert points[0].thumb_box is None
+
+
+@pytest.mark.parametrize("bad", [0, 9, "sideways", None])
+def test_nonsense_orientation_is_treated_as_normal(bad):
+    entry = _phone_entry(Orientation=bad)
+    points, _ = points_from_exiftool_json([entry])
+    assert points[0].thumbnail_b64 == entry["ThumbnailImage"][len("base64:") :]
+
+
+def test_thumbnail_with_its_own_exif_is_not_retagged():
+    # A thumbnail that already carries EXIF speaks for itself.
+    buf = io.BytesIO()
+    exif = Image.Exif()
+    exif[0x0112] = 3
+    Image.new("RGB", (160, 120)).save(buf, format="JPEG", exif=exif)
+    own = base64.b64encode(buf.getvalue()).decode("ascii")
+    points, _ = points_from_exiftool_json(
+        [_phone_entry(Orientation=6, ThumbnailImage="base64:" + own)]
+    )
+    assert points[0].thumbnail_b64 == own
+
+
+def test_unparseable_thumbnail_is_not_retagged():
+    points, _ = points_from_exiftool_json(
+        [_phone_entry(Orientation=6, ThumbnailImage="base64:QUJD")]
+    )
+    assert points[0].thumbnail_b64 == "QUJD"
+    assert points[0].thumb_box is None
+
+
+def test_orientation_is_not_applied_to_a_preview_image():
+    # Only the EXIF thumbnail is verified to share the photo's orientation;
+    # a DNG PreviewImage is left exactly as it was.
+    preview = _tiny_jpeg_b64(160, 120)
+    entry = _phone_entry(Orientation=6, PreviewImage="base64:" + preview)
+    del entry["ThumbnailImage"]
+    points, _ = points_from_exiftool_json([entry])
+    assert points[0].thumbnail_b64 == preview
+    assert points[0].thumb_box is None
+
+
+def test_apple_square_thumbnail_is_unsquashed_to_the_photos_shape():
+    # Real iPhone 17 front-camera JPEG: a 3:4 photo whose EXIF thumbnail is
+    # the whole frame squeezed into 160x160.
+    points, _ = points_from_exiftool_json(
+        [
+            _phone_entry(
+                Orientation=2,
+                ExifImageWidth=2316,
+                ExifImageHeight=3088,
+                ThumbnailImage="base64:" + _tiny_jpeg_b64(160, 160),
+            )
+        ]
+    )
+    props = photos_to_geojson(points, include_thumbnails=True)["features"][0][
+        "properties"
+    ]
+    # Long edge stays at the thumbnail's own size: no upscaling.
+    assert (props["tw"], props["th"]) == (120, 160)
+    assert props["tfix"] is True
+
+
+def test_unsquash_and_rotation_combine():
+    points, _ = points_from_exiftool_json(
+        [
+            _phone_entry(
+                Orientation=5,
+                ExifImageWidth=3088,
+                ExifImageHeight=2316,
+                ThumbnailImage="base64:" + _tiny_jpeg_b64(160, 160),
+            )
+        ]
+    )
+    # Stored landscape 4:3 (160x120), shown rotated: 120x160.
+    assert points[0].thumb_box == (120, 160)
+    assert points[0].thumb_stretch is True
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"Make": "samsung"},  # square thumb of unknown meaning: crop or squash
+        {"Make": None},
+        {"ExifImageWidth": 3024, "ExifImageHeight": 3024},  # truly square photo
+        {"ExifImageWidth": None},
+    ],
+)
+def test_square_thumbnail_is_left_alone_outside_the_verified_case(overrides):
+    entry = _phone_entry(
+        ExifImageWidth=2316,
+        ExifImageHeight=3088,
+        ThumbnailImage="base64:" + _tiny_jpeg_b64(160, 160),
+    )
+    entry.update(overrides)
+    points, _ = points_from_exiftool_json([entry])
+    assert points[0].thumb_box is None
+    assert points[0].thumb_stretch is False
+
+
+def test_letterboxed_thumbnail_is_never_stretched():
+    # Many cameras pad a 3:2 photo into a 4:3 thumbnail with black bars;
+    # stretching that to the photo's shape would distort it.
+    points, _ = points_from_exiftool_json(
+        [_phone_entry(ExifImageWidth=6000, ExifImageHeight=4000)]
+    )
+    assert points[0].thumb_box is None
+
+
+def test_scan_requests_orientation_and_shape_tags(monkeypatch, tmp_path):
+    from dji_metadata_embedder.geo import photomap as pm
+
+    seen = {}
+
+    def fake_run(args, **kwargs):
+        seen["args"] = args
+        return _Proc(stdout="[]")
+
+    monkeypatch.setattr(pm.subprocess, "run", fake_run)
+    scan_photos(tmp_path)
+    for tag in (
+        "-EXIF:Orientation",
+        "-EXIF:Make",
+        "-EXIF:ExifImageWidth",
+        "-EXIF:ExifImageHeight",
+    ):
+        assert tag in seen["args"]
+
+
+def test_view_thumbnail_ignores_a_stale_box():
+    # An opening-view crop replaces the EXIF thumbnail; the box computed for
+    # the old thumbnail must not be applied to it.
+    p = PhotoPoint(
+        lat=1.0,
+        lon=2.0,
+        alt=None,
+        name="a.jpg",
+        thumbnail_b64=_tiny_jpeg_b64(200, 200),
+        thumb_box=(120, 160),
+        thumb_stretch=True,
+        thumb_is_view=True,
+    )
+    props = photos_to_geojson([p], include_thumbnails=True)["features"][0]["properties"]
+    assert (props["tw"], props["th"]) == (200, 200)
+    assert "tfix" not in props
+
+
+def test_kml_sizes_an_unsquashed_thumbnail():
+    p = PhotoPoint(
+        lat=1.0,
+        lon=2.0,
+        alt=None,
+        name="a.jpg",
+        thumbnail_b64=_tiny_jpeg_b64(160, 160),
+        thumb_box=(160, 213),
+        thumb_stretch=True,
+    )
+    assert 'width="160" height="213"' in photos_to_kml([p], "t")
+    plain = PhotoPoint(
+        lat=1.0, lon=2.0, alt=None, name="a.jpg", thumbnail_b64=_tiny_jpeg_b64(160, 120)
+    )
+    assert "width=" not in photos_to_kml([plain], "t")
+
+
+def test_camera_summary_rounds_the_f_number():
+    # iPhone front camera reports FNumber 1.899414062.
+    p = PhotoPoint(lat=0, lon=0, alt=0, name="a.jpg", fnum=1.899414062)
+    assert camera_summary(p) == "f/1.9"
+    p = PhotoPoint(lat=0, lon=0, alt=0, name="a.jpg", fnum=1.779999971)
+    assert camera_summary(p) == "f/1.78"
+    p = PhotoPoint(lat=0, lon=0, alt=0, name="a.jpg", fnum=11.0)
+    assert camera_summary(p) == "f/11"

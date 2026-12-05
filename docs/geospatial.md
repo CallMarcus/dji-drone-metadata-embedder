@@ -559,6 +559,28 @@ instead — downscaled to thumbnail size when Pillow is available (the
 otherwise. Photos with no GPS are skipped and counted in a summary; `-v`
 lists them.
 
+### Phone photos alongside your drone shots
+
+Companion shots from the same trip map too. The scan looks at the file
+type, not the camera, so any geotagged JPEG lands on the map: iPhone,
+Pixel and other Android phones included. Portrait shots and mirrored
+front-camera shots preview the right way up, matching the original.
+iPhone ProRAW `.DNG` files map through the same route as drone DNGs; their
+embedded previews are several megabytes, so they only get a thumbnail when
+Pillow is available (the `[terrain]` extra; included in the packaged
+builds). iPhones save HEIC by default, which is not read yet; set
+Settings → Camera → Formats to *Most Compatible* to shoot JPEG.
+
+A phone photo with no pin was almost always taken with location services
+off, or has passed through a messaging app that strips the location (see
+[Troubleshooting](troubleshooting.md#my-phone-photo-has-no-pin)).
+
+Phone photos are far more likely than drone shots to be taken at home or
+at a hotel. Before sharing a map that includes them, coarsen the pins with
+`--redact fuzz` and trim the popups with `--popup-fields` (both below).
+
+### Linking the originals
+
 With `--link-originals`, a popup's thumbnail and filename become a
 click-through to the full-resolution original (JPGs open inline, DNGs
 download). The links are relative to the HTML file, so they only resolve

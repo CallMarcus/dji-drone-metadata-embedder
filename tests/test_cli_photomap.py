@@ -502,3 +502,55 @@ def test_no_flag_no_render(monkeypatch, tmp_path):
     )
     assert result.exit_code == 0, result.output
     assert called == []
+
+
+# --- #623: phone JPEGs as companion shots ----------------------------------
+
+SAMPLES_PHONE = SAMPLES_PHOTOS / "phone"
+
+
+@needs_exiftool
+def test_phone_fixtures_map_with_upright_thumbnails():
+    from dji_metadata_embedder.geo.photomap import camera_summary, scan_photos
+
+    points, skipped = scan_photos(SAMPLES_PHONE)
+    by_name = {p.name: p for p in points}
+    assert sorted(by_name) == [
+        "IMG_0001_portrait.jpg",
+        "IMG_0002_front_mirrored.jpg",
+        "PXL_20260615_123300000.jpg",
+    ]
+    # Location services off at capture: reported, not mapped.
+    assert skipped == ["IMG_0003_no_location.jpg"]
+
+    # Portrait (Orientation 6): the 32x24 thumbnail displays 24x32.
+    portrait = by_name["IMG_0001_portrait.jpg"]
+    assert portrait.thumb_box == (24, 32)
+    assert portrait.thumb_stretch is False
+    assert camera_summary(portrait) == "iPhone 15 Pro · ISO 80 · 1/1250 s · f/1.78"
+
+    # Mirrored front camera: a 3:4 photo with a square, squashed thumbnail.
+    front = by_name["IMG_0002_front_mirrored.jpg"]
+    assert front.thumb_box == (18, 24)
+    assert front.thumb_stretch is True
+    assert camera_summary(front).endswith("f/1.9")
+    assert front.lat == pytest.approx(-33.8568)  # southern hemisphere
+
+    # Android, landscape: nothing to correct; west of Greenwich, below sea level.
+    pixel = by_name["PXL_20260615_123300000.jpg"]
+    assert pixel.thumb_box is None
+    assert pixel.lon == pytest.approx(-116.7672)
+    assert pixel.alt == pytest.approx(-85.5)
+
+
+@needs_exiftool
+def test_phone_fixtures_cli_writes_all_formats(tmp_path):
+    for jpg in SAMPLES_PHONE.glob("*.jpg"):
+        shutil.copy(jpg, tmp_path / jpg.name)
+    res = CliRunner().invoke(main, ["photomap", str(tmp_path), "-f", "all"])
+    assert res.exit_code == 0, res.output
+    assert "Mapped 3 of 4 photos" in res.output
+    html = (tmp_path / "photomap.html").read_text(encoding="utf-8")
+    assert '"tfix": true' in html or '"tfix":true' in html
+    assert (tmp_path / "photomap.kml").exists()
+    assert (tmp_path / "photomap.geojson").exists()
