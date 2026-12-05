@@ -49,7 +49,7 @@ Each directory contains a complete set of test files:
 - **Format**: tiny generated JPEGs with EXIF written by ExifTool (`tests/generate_photo_fixtures.py`)
 - **Features**: GPS-tagged shots with EXIF thumbnails, a GPano panorama, one photo without GPS
 - **`photos/phone/`**: phone-style JPEGs: an iPhone portrait (`Orientation=6`), a mirrored front-camera shot with a squashed square thumbnail, a Pixel shot below sea level in the western hemisphere, and one taken with location services off
-- **`photos/heic/`**: two small iPhone-style HEIC files, one geotagged and one without location; they map as pins without a preview
+- **`photos/heic/`**: two small iPhone-style HEIC files, one geotagged and one without location; they map as pins, with a preview only where `pillow-heif` is installed
 - **GPS**: public landmarks only (synthetic)
 
 ## 🧪 Testing Commands

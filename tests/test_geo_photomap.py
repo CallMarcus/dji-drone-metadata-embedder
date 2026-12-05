@@ -1273,3 +1273,135 @@ def test_heic_kml_balloon_says_why_there_is_no_preview():
     ET.fromstring(kml)
     assert "No preview" in kml and "HEIC" in kml
     assert "<img" not in kml
+
+
+# --- #624 stage 2: previews generated from the photo itself -----------------
+
+from dji_metadata_embedder.geo import photomap  # noqa: E402  # section-local import
+from dji_metadata_embedder.geo.photomap import no_preview_note  # noqa: E402  # section-local import
+
+
+def _thumbless_jpeg(path, *, size=(640, 480), orientation=None):
+    """A JPEG with no embedded thumbnail: left half red, right half blue."""
+    im = Image.new("RGB", size, (255, 0, 0))
+    im.paste((0, 0, 255), (size[0] // 2, 0, size[0], size[1]))
+    exif = Image.Exif()
+    if orientation is not None:
+        exif[274] = orientation
+    im.save(path, format="JPEG", quality=90, exif=exif)
+    return path
+
+
+def _entry_for(path, **extra):
+    return {
+        "SourceFile": str(path),
+        "GPSLatitude": 60.1454,
+        "GPSLongitude": 24.9881,
+        **extra,
+    }
+
+
+def _preview_image(thumb_b64):
+    return Image.open(io.BytesIO(base64.b64decode(thumb_b64))).convert("RGB")
+
+
+def _is_red(px):
+    return px[0] > 180 and px[2] < 80
+
+
+def _is_blue(px):
+    return px[2] > 180 and px[0] < 80
+
+
+def test_thumbnail_less_jpeg_gets_a_generated_preview(tmp_path):
+    photo = _thumbless_jpeg(tmp_path / "IMG_20260615_123300.jpg")
+    points, _ = points_from_exiftool_json([_entry_for(photo)])
+    p = points[0]
+    assert p.thumbnail_b64
+    im = _preview_image(p.thumbnail_b64)
+    assert im.size == (320, 240)
+    assert _is_red(im.getpixel((40, 120))) and _is_blue(im.getpixel((280, 120)))
+    # Fresh pixels only: nothing of the original's metadata rides along.
+    assert not im.getexif()
+    # No stored-vs-display correction applies to a generated preview.
+    assert p.thumb_box is None and p.thumb_stretch is False
+
+
+def test_generated_preview_is_upright_for_a_portrait_shot(tmp_path):
+    photo = _thumbless_jpeg(tmp_path / "portrait.jpg", orientation=6)
+    points, _ = points_from_exiftool_json([_entry_for(photo, Orientation=6)])
+    im = _preview_image(points[0].thumbnail_b64)
+    assert im.size == (240, 320)
+    # Orientation 6 turns the stored left edge to the top.
+    assert _is_red(im.getpixel((120, 40))) and _is_blue(im.getpixel((120, 280)))
+
+
+def test_generated_preview_honours_a_mirrored_orientation(tmp_path):
+    photo = _thumbless_jpeg(tmp_path / "selfie.jpg", orientation=2)
+    points, _ = points_from_exiftool_json([_entry_for(photo, Orientation=2)])
+    im = _preview_image(points[0].thumbnail_b64)
+    assert im.size == (320, 240)
+    assert _is_blue(im.getpixel((40, 120))) and _is_red(im.getpixel((280, 120)))
+
+
+def test_small_photo_is_not_upscaled(tmp_path):
+    photo = _thumbless_jpeg(tmp_path / "tiny.jpg", size=(64, 48))
+    points, _ = points_from_exiftool_json([_entry_for(photo)])
+    assert _preview_image(points[0].thumbnail_b64).size == (64, 48)
+
+
+def test_embedded_thumbnail_wins_over_generation(tmp_path, monkeypatch):
+    photo = _thumbless_jpeg(tmp_path / "has_thumb.jpg")
+
+    def boom(path):
+        raise AssertionError("must not decode a photo that has a thumbnail")
+
+    monkeypatch.setattr(photomap, "_generate_preview", boom)
+    points, _ = points_from_exiftool_json(
+        [_entry_for(photo, ThumbnailImage="base64:/9j/THUMB")]
+    )
+    assert points[0].thumbnail_b64
+
+
+def test_photo_without_gps_is_never_decoded(tmp_path, monkeypatch):
+    photo = _thumbless_jpeg(tmp_path / "no_gps.jpg")
+
+    def boom(path):
+        raise AssertionError("skipped photos must not cost a decode")
+
+    monkeypatch.setattr(photomap, "_generate_preview", boom)
+    points, skipped = points_from_exiftool_json([{"SourceFile": str(photo)}])
+    assert points == [] and skipped == ["no_gps.jpg"]
+
+
+def test_no_generated_preview_without_pillow(tmp_path, monkeypatch):
+    photo = _thumbless_jpeg(tmp_path / "bare_install.jpg")
+    monkeypatch.setattr(photomap, "_pil_image", lambda: None)
+    points, _ = points_from_exiftool_json([_entry_for(photo)])
+    assert points[0].thumbnail_b64 is None
+
+
+@pytest.mark.parametrize("name", ["missing.jpg", "corrupt.jpg", "raw.dng"])
+def test_undecodable_photo_just_has_no_preview(tmp_path, name):
+    path = tmp_path / name
+    if name != "missing.jpg":
+        path.write_bytes(b"\xff\xd8 not really a photo")
+    points, _ = points_from_exiftool_json([_entry_for(path)])
+    assert len(points) == 1 and points[0].thumbnail_b64 is None
+
+
+def test_heic_preview_needs_pillow_heif(tmp_path, monkeypatch):
+    # JPEG bytes under a .HEIC name: Pillow sniffs content, so this stands in
+    # for a decodable HEIC without making pillow-heif a test dependency.
+    photo = _thumbless_jpeg(tmp_path / "IMG_0042.HEIC", orientation=6)
+    entry = _entry_for(photo, Orientation=6)
+
+    monkeypatch.setattr(photomap, "_heif_ready", lambda: False)
+    points, _ = points_from_exiftool_json([entry])
+    assert points[0].thumbnail_b64 is None
+    assert no_preview_note(points[0]) is not None
+
+    monkeypatch.setattr(photomap, "_heif_ready", lambda: True)
+    points, _ = points_from_exiftool_json([entry])
+    assert _preview_image(points[0].thumbnail_b64).size == (240, 320)
+    assert no_preview_note(points[0]) is None

@@ -8,6 +8,7 @@ GeoJSON and KML here, the clustered HTML map in :mod:`.photomap_html`.
 from __future__ import annotations
 
 import base64
+import functools
 import io
 import json
 import logging
@@ -82,7 +83,7 @@ _SCAN_TAGS = [
 ]
 # HEIC/HEIF (#624, stage 1): phones' default format. ExifTool reads its GPS
 # and capture tags like a JPEG's, but returns no thumbnail or preview (the
-# embedded one is HEVC-coded), so these map as pins without a preview.
+# embedded one is HEVC-coded), so a preview has to be generated (see below).
 _PHOTO_EXTS = ("jpg", "jpeg", "dng", "heic", "heif")
 _NO_PREVIEW_SUFFIXES = (".heic", ".heif")
 _NO_PREVIEW_NOTE = "No preview available for HEIC photos yet"
@@ -106,6 +107,14 @@ _PREVIEW_DOWNSCALE_MIN_CHARS = 60_000
 # displays with margin while keeping the re-encoded JPEG in budget.
 _PREVIEW_MAX_EDGE_PX = 640
 _PREVIEW_JPEG_QUALITY = 80
+
+# A photo with no embedded thumbnail gets one generated from its own pixels
+# (#624 stage 2): many Android cameras write none, and a HEIC's is HEVC-coded.
+# 320 px is twice the usual 160 px EXIF thumbnail, sharp in a 260 px popup,
+# and costs ~10 KB per photo. DNGs are left out: without a PreviewImage only
+# raw sensor data remains, which Pillow cannot develop.
+_GENERATED_SUFFIXES = (".jpg", ".jpeg", ".heic", ".heif")
+_GENERATED_MAX_EDGE_PX = 320
 
 
 @dataclass
@@ -406,6 +415,56 @@ def _downscale_preview(preview_b64: str) -> str | None:
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
+@functools.lru_cache(maxsize=1)
+def _heif_ready() -> bool:
+    """Teach Pillow to open HEIC/HEIF, ``False`` when pillow-heif is absent.
+
+    pillow-heif is not a dependency: a user who installs it gets HEIC
+    previews, everyone else keeps the "no preview" note.
+    """
+    try:
+        import pillow_heif  # type: ignore[import-not-found,unused-ignore]
+    except ImportError:
+        return False
+    pillow_heif.register_heif_opener()
+    return True
+
+
+def _generate_preview(path: Path) -> str | None:
+    """A small upright JPEG made from the photo itself, ``None`` on failure.
+
+    The fallback for photos that carry no thumbnail to lift out. The user's
+    file is only read. Failure (no Pillow, no pillow-heif for a HEIC, an
+    unreadable or undecodable file) is not an error: the pin simply has no
+    preview, as before.
+    """
+    suffix = path.suffix.lower()
+    if suffix not in _GENERATED_SUFFIXES:
+        return None
+    Image = _pil_image()
+    if Image is None:
+        return None
+    if suffix in _NO_PREVIEW_SUFFIXES and not _heif_ready():
+        return None
+    edge = _GENERATED_MAX_EDGE_PX
+    try:
+        from PIL import ImageOps  # type: ignore[import-untyped]
+
+        with Image.open(path) as im:
+            # Lets the JPEG decoder scale down while decoding: about twice as
+            # fast on a 12 MP photo as decoding it whole. No-op elsewhere.
+            im.draft("RGB", (edge * 2, edge * 2))
+            # Bakes Orientation (turns and mirrors) into the pixels; the
+            # re-encoded copy carries no EXIF of its own.
+            rgb = ImageOps.exif_transpose(im).convert("RGB")
+        rgb.thumbnail((edge, edge), Image.LANCZOS)
+        buf = io.BytesIO()
+        rgb.save(buf, format="JPEG", quality=_PREVIEW_JPEG_QUALITY)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return None
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
 def _extract_thumbnail_b64(entry: dict) -> str | None:
     """Pick a preview blob: the small EXIF thumbnail, else the PreviewImage.
 
@@ -502,6 +561,8 @@ def points_from_exiftool_json(
         # a PreviewImage fallback is shown as stored.
         if thumb_b64 and _clean_base64(entry.get("ThumbnailImage")) is not None:
             thumb_b64, thumb_box, thumb_stretch = _upright_thumbnail(thumb_b64, entry)
+        elif thumb_b64 is None and entry.get("SourceFile"):
+            thumb_b64 = _generate_preview(Path(str(entry["SourceFile"])))
         proj = entry.get("ProjectionType")
         is_pano = isinstance(proj, str) and proj.strip().lower() == "equirectangular"
         yaw, pitch, hfov = _pano_view(entry) if is_pano else (None, None, None)
@@ -614,11 +675,12 @@ def redact_photo_points(points: list[PhotoPoint], mode: str) -> list[PhotoPoint]
 
 
 def no_preview_note(p: PhotoPoint) -> str | None:
-    """Why a pin has no thumbnail, for formats that can never yield one.
+    """Why a pin has no thumbnail, for the format that needs extra help.
 
-    A HEIC pin without a preview should not read as a bug (#624). A JPEG or
-    DNG that merely lacks a thumbnail gets no note: that is the photo's own
-    business, not a limitation worth announcing.
+    A HEIC pin without a preview should not read as a bug (#624): it gets
+    one only when pillow-heif is installed. A JPEG or DNG that still lacks a
+    thumbnail gets no note: that is the photo's own business, not a
+    limitation worth announcing.
     """
     if p.thumbnail_b64 or not p.name.lower().endswith(_NO_PREVIEW_SUFFIXES):
         return None

@@ -575,13 +575,16 @@ SAMPLES_HEIC = SAMPLES_PHOTOS / "heic"
 
 
 @needs_exiftool
-def test_heic_fixtures_map_as_pins_without_preview():
+def test_heic_fixtures_map_as_pins_without_preview(monkeypatch):
+    from dji_metadata_embedder.geo import photomap
     from dji_metadata_embedder.geo.photomap import (
         camera_summary,
         no_preview_note,
         scan_photos,
     )
 
+    # A dev machine that happens to have pillow-heif would generate one.
+    monkeypatch.setattr(photomap, "_heif_ready", lambda: False)
     points, skipped = scan_photos(SAMPLES_HEIC)
     assert [p.name for p in points] == ["IMG_0042.HEIC"]
     assert skipped == ["IMG_0043_no_location.HEIC"]
@@ -605,3 +608,31 @@ def test_heic_only_folder_maps_from_the_cli(tmp_path):
     assert "Mapped 1 of 2 photos" in res.output
     html = (tmp_path / "photomap.html").read_text(encoding="utf-8")
     assert "No preview available for HEIC photos yet" in html
+
+
+# --- #624 stage 2: photos without an embedded thumbnail ---------------------
+
+
+@needs_exiftool
+def test_thumbnail_less_phone_jpeg_maps_with_a_generated_preview(tmp_path):
+    """Many Android cameras embed no EXIF thumbnail; the map makes its own."""
+    import base64
+    import io
+
+    from PIL import Image
+
+    from dji_metadata_embedder.geo.photomap import scan_photos
+
+    exif = Image.Exif()
+    exif[274] = 6  # Orientation: portrait
+    gps = exif.get_ifd(0x8825)
+    gps[1], gps[2] = "N", (60.0, 8.0, 43.44)  # Suomenlinna, Helsinki
+    gps[3], gps[4] = "E", (24.0, 59.0, 17.16)
+    photo = tmp_path / "IMG_20260615_123300.jpg"
+    Image.new("RGB", (640, 480), (40, 90, 160)).save(photo, format="JPEG", exif=exif)
+
+    points, skipped = scan_photos(tmp_path)
+    assert skipped == [] and len(points) == 1
+    assert points[0].lat == pytest.approx(60.1454, abs=1e-4)
+    thumb = Image.open(io.BytesIO(base64.b64decode(points[0].thumbnail_b64)))
+    assert thumb.size == (240, 320)

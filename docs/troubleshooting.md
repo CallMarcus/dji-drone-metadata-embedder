@@ -626,7 +626,15 @@ skipped as "no GPS". The usual causes:
 A HEIC photo that does have a pin shows "No preview available for HEIC
 photos yet" where the thumbnail would be. That is expected: the pin and
 details are read, the preview cannot be extracted. Shoot JPEG (Settings →
-Camera → Formats → *Most Compatible*) or export as JPEG to get previews.
+Camera → Formats → *Most Compatible*) or export as JPEG to get previews;
+on a pip install, `pip install pillow-heif` adds HEIC previews instead.
+
+### My phone photo has a pin but no picture
+
+Many Android cameras save JPEGs without an embedded thumbnail. The map
+then builds a preview from the photo itself, which needs Pillow: it is in
+the desktop app and the packaged builds, and a pip install gets it with
+`pip install "dji-drone-metadata-embedder[terrain]"`.
 
 ### 360° Panoramas Open as Flat Images
 
