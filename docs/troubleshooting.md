@@ -623,10 +623,13 @@ skipped as "no GPS". The usual causes:
 - **It was shared with location removed.** The iPhone share sheet has an
   *Options → Location* switch that removes it from the copy.
 
-A HEIC photo that does have a pin shows "No preview available for HEIC
-photos yet" where the thumbnail would be. That is expected: the pin and
-details are read, the preview cannot be extracted. Shoot JPEG (Settings →
-Camera → Formats → *Most Compatible*) or export as JPEG to get previews.
+A HEIC photo that shows "No preview available for this HEIC photo" where
+the thumbnail would be was read fine, but could not be decoded for a
+preview. That takes a current FFmpeg (9.0 is tested; `dji-embed doctor`
+shows which copy and version is found) and Pillow. The Windows installer
+ships both; on macOS and pip installs, update FFmpeg and add Pillow with
+`pip install "dji-drone-metadata-embedder[terrain]"`. Shooting JPEG
+(Settings → Camera → Formats → *Most Compatible*) sidesteps it.
 
 ### My phone photo has a pin but no picture
 

@@ -1353,7 +1353,7 @@ def test_small_photo_is_not_upscaled(tmp_path):
 def test_embedded_thumbnail_wins_over_generation(tmp_path, monkeypatch):
     photo = _thumbless_jpeg(tmp_path / "has_thumb.jpg")
 
-    def boom(path):
+    def boom(path, entry):
         raise AssertionError("must not decode a photo that has a thumbnail")
 
     monkeypatch.setattr(photomap, "_generate_preview", boom)
@@ -1366,7 +1366,7 @@ def test_embedded_thumbnail_wins_over_generation(tmp_path, monkeypatch):
 def test_photo_without_gps_is_never_decoded(tmp_path, monkeypatch):
     photo = _thumbless_jpeg(tmp_path / "no_gps.jpg")
 
-    def boom(path):
+    def boom(path, entry):
         raise AssertionError("skipped photos must not cost a decode")
 
     monkeypatch.setattr(photomap, "_generate_preview", boom)
@@ -1390,9 +1390,91 @@ def test_undecodable_photo_just_has_no_preview(tmp_path, name):
     assert len(points) == 1 and points[0].thumbnail_b64 is None
 
 
-def test_heic_is_not_decoded_with_pillow(tmp_path):
-    # JPEG bytes under a .HEIC name would decode; the suffix must rule it out.
+def _fake_ffmpeg(monkeypatch, *, size=(640, 480), returncode=0, raises=None):
+    """Stand in for FFmpeg: 'decodes' any HEIC to a red/blue JPEG of *size*."""
+    calls = []
+
+    def run(args, **kwargs):
+        calls.append(args)
+        if raises is not None:
+            raise raises
+        buf = io.BytesIO()
+        im = Image.new("RGB", size, (255, 0, 0))
+        im.paste((0, 0, 255), (size[0] // 2, 0, size[0], size[1]))
+        im.save(buf, format="JPEG")
+        return subprocess.CompletedProcess(args, returncode, buf.getvalue(), b"")
+
+    monkeypatch.setattr(photomap, "ffmpeg_exe", lambda: "ffmpeg")
+    monkeypatch.setattr(photomap.subprocess, "run", run)
+    return calls
+
+
+def _heic_entry(tmp_path, **extra):
+    photo = tmp_path / "IMG_0042.HEIC"
+    photo.write_bytes(b"not decoded by the test")
+    return _entry_for(photo, **extra)
+
+
+def test_heic_preview_is_decoded_through_ffmpeg(tmp_path, monkeypatch):
+    calls = _fake_ffmpeg(monkeypatch, size=(480, 640))
+    # Stored landscape, shown portrait: FFmpeg hands back the upright frame.
+    entry = _heic_entry(tmp_path, ExifImageWidth=640, ExifImageHeight=480)
+    points, _ = points_from_exiftool_json([entry])
+    assert _preview_image(points[0].thumbnail_b64).size == (240, 320)
+    assert no_preview_note(points[0]) is None
+    (args,) = calls
+    assert args[0] == "ffmpeg" and args[-1] == "pipe:1"
+    assert "-nostdin" in args
+    # Untrusted input: demuxer and protocol are pinned before the input.
+    i = args.index("-i")
+    assert args[i + 1] == "file:" + entry["SourceFile"]
+    assert args[i - 4 : i] == ["-protocol_whitelist", "file", "-f", "mov"]
+
+
+def test_heic_without_stated_size_is_accepted(tmp_path, monkeypatch):
+    _fake_ffmpeg(monkeypatch)
+    points, _ = points_from_exiftool_json([_heic_entry(tmp_path)])
+    assert _preview_image(points[0].thumbnail_b64).size == (320, 240)
+
+
+def test_single_tile_from_an_old_ffmpeg_is_discarded(tmp_path, monkeypatch):
+    _fake_ffmpeg(monkeypatch, size=(512, 512))
+    entry = _heic_entry(tmp_path, ExifImageWidth=5712, ExifImageHeight=4284)
+    points, _ = points_from_exiftool_json([entry])
+    assert points[0].thumbnail_b64 is None
+    assert no_preview_note(points[0]) is not None
+
+
+@pytest.mark.parametrize(
+    "failure",
+    [
+        {"returncode": 1},
+        {"raises": subprocess.TimeoutExpired("ffmpeg", 60)},
+        {"raises": OSError("cannot execute")},
+    ],
+)
+def test_ffmpeg_failure_leaves_the_heic_without_preview(tmp_path, monkeypatch, failure):
+    _fake_ffmpeg(monkeypatch, **failure)
+    points, _ = points_from_exiftool_json([_heic_entry(tmp_path)])
+    assert points[0].thumbnail_b64 is None
+
+
+def test_heic_without_ffmpeg_keeps_the_note(tmp_path, monkeypatch):
+    monkeypatch.setattr(photomap, "ffmpeg_exe", lambda: None)
+    # JPEG bytes under a .HEIC name would decode; Pillow must not be tried.
     photo = _thumbless_jpeg(tmp_path / "IMG_0042.HEIC")
     points, _ = points_from_exiftool_json([_entry_for(photo)])
     assert points[0].thumbnail_b64 is None
     assert no_preview_note(points[0]) is not None
+
+
+def test_many_missing_previews_keep_their_own_photo(tmp_path):
+    # Generated in worker threads: each result must land on its own pin.
+    entries = []
+    for i, size in enumerate([(640, 480), (480, 640), (600, 600), (640, 320)] * 3):
+        entries.append(
+            _entry_for(_thumbless_jpeg(tmp_path / f"p{i:02}.jpg", size=size))
+        )
+    points, _ = points_from_exiftool_json(entries)
+    sizes = [_preview_image(p.thumbnail_b64).size for p in points]
+    assert sizes == [(320, 240), (240, 320), (320, 320), (320, 160)] * 3

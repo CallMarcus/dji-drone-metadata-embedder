@@ -80,6 +80,6 @@ def test_heic_popup_explains_the_missing_preview(serve_map, page):
     serve_map(HEIC_HTML)
     page.locator(PIN).first.click()
     popup = page.locator(".leaflet-popup-content")
-    expect(popup).to_contain_text("No preview available for HEIC photos yet")
+    expect(popup).to_contain_text("No preview available for this HEIC photo")
     expect(popup).to_contain_text("IMG_0042.HEIC")
     assert page.locator(POPUP_IMG).count() == 0

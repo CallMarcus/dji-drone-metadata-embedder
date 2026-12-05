@@ -178,8 +178,9 @@ Every command accepts `--help` for its options.
   front-camera previews included. A JPEG with no embedded thumbnail
   (common on Android) gets a preview generated from the photo when Pillow
   is present (packaged builds, or the `[terrain]` extra). iPhone HEIC
-  files get a pin with all details but no thumbnail (the popup says so);
-  for previews, shoot or export JPEG. With `--link-originals` a HEIC opens in Safari and
+  files map too; their preview is decoded with FFmpeg (9.0 tested, older
+  releases may fail) plus Pillow, and where that is not possible the pin
+  keeps all details and the popup says there is no preview. With `--link-originals` a HEIC opens in Safari and
   downloads in Chrome and Edge. A phone photo with no pin had location services off or went
   through a messaging app that strips GPS. Phone photos are often taken at
   home, so suggest `--redact fuzz` and `--popup-fields` before sharing.

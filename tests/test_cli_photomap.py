@@ -575,13 +575,16 @@ SAMPLES_HEIC = SAMPLES_PHOTOS / "heic"
 
 
 @needs_exiftool
-def test_heic_fixtures_map_as_pins_without_preview():
+def test_heic_fixtures_map_as_pins_without_preview(monkeypatch):
+    from dji_metadata_embedder.geo import photomap
     from dji_metadata_embedder.geo.photomap import (
         camera_summary,
         no_preview_note,
         scan_photos,
     )
 
+    # Without FFmpeg (the case on CI) a HEIC keeps its details, minus preview.
+    monkeypatch.setattr(photomap, "ffmpeg_exe", lambda: None)
     points, skipped = scan_photos(SAMPLES_HEIC)
     assert [p.name for p in points] == ["IMG_0042.HEIC"]
     assert skipped == ["IMG_0043_no_location.HEIC"]
@@ -597,14 +600,17 @@ def test_heic_fixtures_map_as_pins_without_preview():
 
 
 @needs_exiftool
-def test_heic_only_folder_maps_from_the_cli(tmp_path):
+def test_heic_only_folder_maps_from_the_cli(tmp_path, monkeypatch):
+    from dji_metadata_embedder.geo import photomap
+
+    monkeypatch.setattr(photomap, "ffmpeg_exe", lambda: None)
     for src in SAMPLES_HEIC.iterdir():
         shutil.copy(src, tmp_path / src.name)
     res = CliRunner().invoke(main, ["photomap", str(tmp_path), "-f", "all"])
     assert res.exit_code == 0, res.output
     assert "Mapped 1 of 2 photos" in res.output
     html = (tmp_path / "photomap.html").read_text(encoding="utf-8")
-    assert "No preview available for HEIC photos yet" in html
+    assert "No preview available for this HEIC photo" in html
 
 
 # --- #624 stage 2: photos without an embedded thumbnail ---------------------
