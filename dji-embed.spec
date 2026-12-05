@@ -1,6 +1,6 @@
 # -*- mode: python ; coding: utf-8 -*-
 
-__version__ = "2.19.0"
+__version__ = "2.20.0"
 a = Analysis(
     ['_pyinstaller_entry.py'],
     pathex=['src'],
