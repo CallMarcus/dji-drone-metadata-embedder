@@ -1424,7 +1424,11 @@ def test_heic_preview_is_decoded_through_ffmpeg(tmp_path, monkeypatch):
     assert no_preview_note(points[0]) is None
     (args,) = calls
     assert args[0] == "ffmpeg" and args[-1] == "pipe:1"
-    assert "-nostdin" in args and entry["SourceFile"] in args
+    assert "-nostdin" in args
+    # Untrusted input: demuxer and protocol are pinned before the input.
+    i = args.index("-i")
+    assert args[i + 1] == "file:" + entry["SourceFile"]
+    assert args[i - 4 : i] == ["-protocol_whitelist", "file", "-f", "mov"]
 
 
 def test_heic_without_stated_size_is_accepted(tmp_path, monkeypatch):

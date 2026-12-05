@@ -457,7 +457,12 @@ def _heic_as_jpeg(path: Path, entry: dict) -> bytes | None:
     exe = ffmpeg_exe()
     if exe is None or _pil_image() is None:
         return None
-    args = [exe, "-nostdin", "-hide_banner", "-loglevel", "error", "-i", str(path)]
+    args = [exe, "-nostdin", "-hide_banner", "-loglevel", "error"]
+    # The photo is untrusted input. Pin the demuxer to ISO-BMFF and the
+    # protocol to local files, so a playlist or script renamed to .heic
+    # cannot make FFmpeg fetch URLs or open other files; the "file:" prefix
+    # keeps an odd filename from being read as an option or a protocol.
+    args += ["-protocol_whitelist", "file", "-f", "mov", "-i", f"file:{path}"]
     args += ["-frames:v", "1", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4"]
     args.append("pipe:1")
     try:
