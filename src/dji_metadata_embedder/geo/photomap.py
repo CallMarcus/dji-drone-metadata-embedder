@@ -107,6 +107,14 @@ _PREVIEW_DOWNSCALE_MIN_CHARS = 60_000
 _PREVIEW_MAX_EDGE_PX = 640
 _PREVIEW_JPEG_QUALITY = 80
 
+# A photo with no embedded thumbnail gets one generated from its own pixels
+# (#624 stage 2): many Android cameras write none.
+# 320 px is twice the usual 160 px EXIF thumbnail, sharp in a 260 px popup,
+# and costs ~15 KB per photo. JPEG only: Pillow cannot decode a HEIC, and a
+# DNG without a PreviewImage holds only raw sensor data.
+_GENERATED_SUFFIXES = (".jpg", ".jpeg")
+_GENERATED_MAX_EDGE_PX = 320
+
 
 @dataclass
 class PhotoPoint:
@@ -406,6 +414,38 @@ def _downscale_preview(preview_b64: str) -> str | None:
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
+def _generate_preview(path: Path) -> str | None:
+    """A small upright JPEG made from the photo itself, ``None`` on failure.
+
+    The fallback for photos that carry no thumbnail to lift out. The user's
+    file is only read. Failure (no Pillow, an unreadable or undecodable
+    file) is not an error: the pin simply has no preview, as before.
+    """
+    suffix = path.suffix.lower()
+    if suffix not in _GENERATED_SUFFIXES:
+        return None
+    Image = _pil_image()
+    if Image is None:
+        return None
+    edge = _GENERATED_MAX_EDGE_PX
+    try:
+        from PIL import ImageOps  # type: ignore[import-untyped]
+
+        with Image.open(path) as im:
+            # Lets the JPEG decoder scale down while decoding: about twice as
+            # fast on a 12 MP photo as decoding it whole. No-op elsewhere.
+            im.draft("RGB", (edge * 2, edge * 2))
+            # Bakes Orientation (turns and mirrors) into the pixels; the
+            # re-encoded copy carries no EXIF of its own.
+            rgb = ImageOps.exif_transpose(im).convert("RGB")
+        rgb.thumbnail((edge, edge), Image.LANCZOS)
+        buf = io.BytesIO()
+        rgb.save(buf, format="JPEG", quality=_PREVIEW_JPEG_QUALITY)
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return None
+    return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
 def _extract_thumbnail_b64(entry: dict) -> str | None:
     """Pick a preview blob: the small EXIF thumbnail, else the PreviewImage.
 
@@ -502,6 +542,8 @@ def points_from_exiftool_json(
         # a PreviewImage fallback is shown as stored.
         if thumb_b64 and _clean_base64(entry.get("ThumbnailImage")) is not None:
             thumb_b64, thumb_box, thumb_stretch = _upright_thumbnail(thumb_b64, entry)
+        elif thumb_b64 is None and entry.get("SourceFile"):
+            thumb_b64 = _generate_preview(Path(str(entry["SourceFile"])))
         proj = entry.get("ProjectionType")
         is_pano = isinstance(proj, str) and proj.strip().lower() == "equirectangular"
         yaw, pitch, hfov = _pano_view(entry) if is_pano else (None, None, None)
@@ -617,7 +659,7 @@ def no_preview_note(p: PhotoPoint) -> str | None:
     """Why a pin has no thumbnail, for formats that can never yield one.
 
     A HEIC pin without a preview should not read as a bug (#624). A JPEG or
-    DNG that merely lacks a thumbnail gets no note: that is the photo's own
+    DNG that still lacks a thumbnail gets no note: that is the photo's own
     business, not a limitation worth announcing.
     """
     if p.thumbnail_b64 or not p.name.lower().endswith(_NO_PREVIEW_SUFFIXES):

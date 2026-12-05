@@ -570,9 +570,14 @@ embedded previews are several megabytes, so they only get a thumbnail when
 Pillow is available (the `[terrain]` extra; included in the packaged
 builds).
 
+Many Android cameras write no thumbnail into their JPEGs at all. For those
+the map makes its own small preview from the photo, already turned upright.
+That needs Pillow as well and costs roughly 60 ms per photo; photos that
+bring a thumbnail are not decoded, and your files are only read.
+
 iPhones save HEIC by default, and `.HEIC`/`.HEIF` files map as well: the
-pin, timestamp, altitude and camera line are all there. What is missing is
-the thumbnail. A HEIC's embedded preview is HEVC-coded and cannot be lifted
+pin, timestamp, altitude and camera line are all there. The thumbnail is
+the catch. A HEIC's embedded preview is HEVC-coded and cannot be lifted
 out the way a JPEG's can, so the popup says "No preview available for HEIC
 photos yet" in its place. For previews, shoot JPEG (Settings → Camera →
 Formats → *Most Compatible*) or export the photos as JPEG. A Live Photo's
