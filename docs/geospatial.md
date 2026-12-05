@@ -576,12 +576,15 @@ That needs Pillow as well and costs roughly 60 ms per photo; photos that
 bring a thumbnail are not decoded, and your files are only read.
 
 iPhones save HEIC by default, and `.HEIC`/`.HEIF` files map as well: the
-pin, timestamp, altitude and camera line are all there. The thumbnail is
-the catch. A HEIC's embedded preview is HEVC-coded and cannot be lifted
-out the way a JPEG's can, so the popup says "No preview available for HEIC
-photos yet" in its place. For previews, shoot JPEG (Settings → Camera →
-Formats → *Most Compatible*) or export the photos as JPEG. A Live Photo's
-companion `.MOV` carries no flight telemetry and is ignored.
+pin, timestamp, altitude and camera line are all there. A HEIC's embedded
+preview is HEVC-coded and cannot be lifted out the way a JPEG's can, so the
+map decodes the photo with FFmpeg and shrinks it with Pillow: about 0.3 s
+per photo, a few at a time. The Windows installer ships both. Elsewhere it
+needs a current FFmpeg on the PATH (9.0 is tested; old releases cannot
+piece an iPhone HEIC together and are ignored) plus Pillow. Where either
+is missing the popup says "No preview available for this HEIC photo" and
+everything else still works. A Live Photo's companion `.MOV` carries no
+flight telemetry and is ignored.
 
 A phone photo with no pin was almost always taken with location services
 off, or has passed through a messaging app that strips the location (see

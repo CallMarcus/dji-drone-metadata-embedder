@@ -16,12 +16,14 @@ import re
 import struct
 import subprocess
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, replace
 from pathlib import Path
 from xml.sax.saxutils import escape
 
 from ..utilities import is_gps_fix, redact_coords
 from ..utils.exiftool import exiftool_exe
+from ..utils.ffmpeg import ffmpeg_exe
 from .links import link_href
 
 logger = logging.getLogger(__name__)
@@ -82,10 +84,10 @@ _SCAN_TAGS = [
 ]
 # HEIC/HEIF (#624, stage 1): phones' default format. ExifTool reads its GPS
 # and capture tags like a JPEG's, but returns no thumbnail or preview (the
-# embedded one is HEVC-coded), so these map as pins without a preview.
+# embedded one is HEVC-coded), so a preview has to be decoded (see below).
 _PHOTO_EXTS = ("jpg", "jpeg", "dng", "heic", "heif")
 _NO_PREVIEW_SUFFIXES = (".heic", ".heif")
-_NO_PREVIEW_NOTE = "No preview available for HEIC photos yet"
+_NO_PREVIEW_NOTE = "No preview available for this HEIC photo"
 
 # Ingestion-enforced invariant: thumbnail_b64 only ever holds base64 text, so
 # writers may embed it in CDATA/data URIs without further escaping.
@@ -110,10 +112,16 @@ _PREVIEW_JPEG_QUALITY = 80
 # A photo with no embedded thumbnail gets one generated from its own pixels
 # (#624 stage 2): many Android cameras write none.
 # 320 px is twice the usual 160 px EXIF thumbnail, sharp in a 260 px popup,
-# and costs ~15 KB per photo. JPEG only: Pillow cannot decode a HEIC, and a
-# DNG without a PreviewImage holds only raw sensor data.
+# and costs ~15 KB per photo. A DNG without a PreviewImage is left out: it
+# holds only raw sensor data.
 _GENERATED_SUFFIXES = (".jpg", ".jpeg")
 _GENERATED_MAX_EDGE_PX = 320
+# A HEIC is decoded by FFmpeg (already required for embedding and shipped
+# with the Windows installer), then shrunk like a JPEG. Verified on real
+# iPhone files with FFmpeg 9.0.2: tile grids are stitched, rotation and
+# front-camera mirroring applied. About 0.3 s per photo, hence the workers.
+_HEIC_DECODE_TIMEOUT_S = 60
+_PREVIEW_WORKERS = 4
 
 
 @dataclass
@@ -414,16 +422,8 @@ def _downscale_preview(preview_b64: str) -> str | None:
     return base64.b64encode(buf.getvalue()).decode("ascii")
 
 
-def _generate_preview(path: Path) -> str | None:
-    """A small upright JPEG made from the photo itself, ``None`` on failure.
-
-    The fallback for photos that carry no thumbnail to lift out. The user's
-    file is only read. Failure (no Pillow, an unreadable or undecodable
-    file) is not an error: the pin simply has no preview, as before.
-    """
-    suffix = path.suffix.lower()
-    if suffix not in _GENERATED_SUFFIXES:
-        return None
+def _shrink_to_preview(source: Path | io.BytesIO) -> str | None:
+    """Decode *source* with Pillow into a small upright JPEG, else ``None``."""
     Image = _pil_image()
     if Image is None:
         return None
@@ -431,7 +431,7 @@ def _generate_preview(path: Path) -> str | None:
     try:
         from PIL import ImageOps  # type: ignore[import-untyped]
 
-        with Image.open(path) as im:
+        with Image.open(source) as im:
             # Lets the JPEG decoder scale down while decoding: about twice as
             # fast on a 12 MP photo as decoding it whole. No-op elsewhere.
             im.draft("RGB", (edge * 2, edge * 2))
@@ -444,6 +444,55 @@ def _generate_preview(path: Path) -> str | None:
     except (OSError, ValueError, Image.DecompressionBombError):
         return None
     return base64.b64encode(buf.getvalue()).decode("ascii")
+
+
+def _heic_as_jpeg(path: Path, entry: dict) -> bytes | None:
+    """The whole HEIC as an upright JPEG, decoded by FFmpeg; ``None`` if not.
+
+    An iPhone HEIC is a grid of HEVC tiles. A current FFmpeg stitches the
+    grid and applies the container's rotation and mirroring; an old one
+    hands back a single tile. So when the photo states its size, the frame
+    must match it (either way round), or the result is discarded.
+    """
+    exe = ffmpeg_exe()
+    if exe is None or _pil_image() is None:
+        return None
+    args = [exe, "-nostdin", "-hide_banner", "-loglevel", "error", "-i", str(path)]
+    args += ["-frames:v", "1", "-f", "image2pipe", "-c:v", "mjpeg", "-q:v", "4"]
+    args.append("pipe:1")
+    try:
+        proc = subprocess.run(
+            args, capture_output=True, timeout=_HEIC_DECODE_TIMEOUT_S, check=False
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    if proc.returncode != 0 or not proc.stdout:
+        return None
+    full_w = _maybe_int(entry.get("ExifImageWidth"))
+    full_h = _maybe_int(entry.get("ExifImageHeight"))
+    if full_w and full_h:
+        dims = _jpeg_dimensions(proc.stdout)
+        if dims is None or set(dims) != {full_w, full_h}:
+            return None
+    return proc.stdout
+
+
+def _generate_preview(path: Path, entry: dict) -> str | None:
+    """A small upright JPEG made from the photo itself, ``None`` on failure.
+
+    The fallback for photos that carry no thumbnail to lift out: a JPEG is
+    read by Pillow, a HEIC goes through FFmpeg first. The user's file is
+    only read. Failure (no Pillow, no usable FFmpeg for a HEIC, an
+    unreadable or undecodable file) is not an error: the pin simply has no
+    preview, as before.
+    """
+    suffix = path.suffix.lower()
+    if suffix in _GENERATED_SUFFIXES:
+        return _shrink_to_preview(path)
+    if suffix in _NO_PREVIEW_SUFFIXES:
+        frame = _heic_as_jpeg(path, entry)
+        return _shrink_to_preview(io.BytesIO(frame)) if frame else None
+    return None
 
 
 def _extract_thumbnail_b64(entry: dict) -> str | None:
@@ -529,6 +578,8 @@ def points_from_exiftool_json(
     """
     points: list[PhotoPoint] = []
     skipped: list[str] = []
+    # Photos that need a preview made from their pixels: (index, path, entry).
+    pending: list[tuple[int, Path, dict]] = []
     for entry in data:
         name = _display_name(str(entry.get("SourceFile", "?")), root)
         lat = _maybe_float(entry.get("GPSLatitude"))
@@ -543,7 +594,7 @@ def points_from_exiftool_json(
         if thumb_b64 and _clean_base64(entry.get("ThumbnailImage")) is not None:
             thumb_b64, thumb_box, thumb_stretch = _upright_thumbnail(thumb_b64, entry)
         elif thumb_b64 is None and entry.get("SourceFile"):
-            thumb_b64 = _generate_preview(Path(str(entry["SourceFile"])))
+            pending.append((len(points), Path(str(entry["SourceFile"])), entry))
         proj = entry.get("ProjectionType")
         is_pano = isinstance(proj, str) and proj.strip().lower() == "equirectangular"
         yaw, pitch, hfov = _pano_view(entry) if is_pano else (None, None, None)
@@ -568,6 +619,13 @@ def points_from_exiftool_json(
                 credit=_credit_line(entry),
             )
         )
+    if pending:
+        # Decoding is the slow part and runs outside the GIL (Pillow's
+        # decoder, the FFmpeg child process), so a few threads cut the wait.
+        with ThreadPoolExecutor(max_workers=_PREVIEW_WORKERS) as pool:
+            previews = pool.map(lambda job: _generate_preview(job[1], job[2]), pending)
+            for (index, _, _), preview in zip(pending, previews):
+                points[index].thumbnail_b64 = preview
     points.sort(key=lambda p: p.name)
     skipped.sort()
     return points, skipped
@@ -656,10 +714,11 @@ def redact_photo_points(points: list[PhotoPoint], mode: str) -> list[PhotoPoint]
 
 
 def no_preview_note(p: PhotoPoint) -> str | None:
-    """Why a pin has no thumbnail, for formats that can never yield one.
+    """Why a pin has no thumbnail, for the format that needs extra help.
 
-    A HEIC pin without a preview should not read as a bug (#624). A JPEG or
-    DNG that still lacks a thumbnail gets no note: that is the photo's own
+    A HEIC pin without a preview should not read as a bug (#624): it gets
+    one only where a current FFmpeg and Pillow are present. A JPEG or DNG
+    that still lacks a thumbnail gets no note: that is the photo's own
     business, not a limitation worth announcing.
     """
     if p.thumbnail_b64 or not p.name.lower().endswith(_NO_PREVIEW_SUFFIXES):
