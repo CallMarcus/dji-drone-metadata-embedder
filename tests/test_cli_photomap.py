@@ -554,3 +554,17 @@ def test_phone_fixtures_cli_writes_all_formats(tmp_path):
     assert '"tfix": true' in html or '"tfix":true' in html
     assert (tmp_path / "photomap.kml").exists()
     assert (tmp_path / "photomap.geojson").exists()
+
+
+# --- #624 stage 1: HEIC/HEIF ------------------------------------------------
+
+
+def test_photomap_empty_folder_error_names_heic(tmp_path):
+    res = CliRunner().invoke(main, ["photomap", str(tmp_path)])
+    assert res.exit_code != 0
+    assert "No photos (JPG/JPEG/DNG/HEIC) found" in res.output
+
+
+def test_photomap_help_names_heic():
+    res = CliRunner().invoke(main, ["photomap", "--help"])
+    assert "JPG/JPEG/DNG/HEIC" in res.output

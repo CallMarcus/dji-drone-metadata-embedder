@@ -39,6 +39,7 @@ PANNELLUM_JS_SRI = "sha256-oosvezOf0KYCxnad8dymrUOvc7yMalvmcglxUonBKpo="
 
 PHOTO_CSS = """  .photo-popup img { max-width: 260px; height: auto; display: block; margin-bottom: 4px; }
   .photo-popup .photo-credit { opacity: .75; font-size: 90%; }
+  .photo-popup .photo-nopreview { opacity: .75; font-size: 90%; }
   .photo-tooltip img { max-width: 160px; height: auto; display: block; margin-bottom: 2px; }
   /* The hover-previews toggle (issue #345) borrows the layer-control card. */
   .hover-control { padding: 5px 8px; font: 12px/1.4 sans-serif; }
@@ -193,6 +194,10 @@ function buildPopup(f) {
     if (kind && p.link) kind += ' - click to open the 360° viewer';
     inner += `<img src="data:image/jpeg;base64,${esc(p.thumb)}" alt=""` +
       imgDims(p) + (kind ? ` title="${kind}"` : '') + `>`;
+  } else if (p.noprev) {
+    // #624: a format with no extractable preview (HEIC) says so, so the
+    // bare pin does not read as a bug. The text comes from the generator.
+    inner += `<i class="photo-nopreview">${esc(p.noprev)}</i><br>`;
   }
   // Every text line is presence-guarded: --popup-fields (issue #296) strips
   // properties from the embedded data, so nothing here may assume one exists.

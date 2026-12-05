@@ -548,7 +548,7 @@ dji-embed photomap ./photos --link-originals     # popups open the original phot
 ```
 
 Where `flightmap` plots video flight tracks, `photomap` plots individual
-GPS-tagged still photos (JPG/JPEG/DNG). ExifTool scans the whole directory in
+GPS-tagged still photos (JPG/JPEG/DNG/HEIC). ExifTool scans the whole directory in
 one pass (`dji-embed doctor` checks it's installed); the HTML map clusters
 nearby shots into an expandable marker, and clicking a pin shows the EXIF
 thumbnail, filename, timestamp, altitude, and camera settings — plus an
@@ -568,8 +568,15 @@ front-camera shots preview the right way up, matching the original.
 iPhone ProRAW `.DNG` files map through the same route as drone DNGs; their
 embedded previews are several megabytes, so they only get a thumbnail when
 Pillow is available (the `[terrain]` extra; included in the packaged
-builds). iPhones save HEIC by default, which is not read yet; set
-Settings → Camera → Formats to *Most Compatible* to shoot JPEG.
+builds).
+
+iPhones save HEIC by default, and `.HEIC`/`.HEIF` files map as well: the
+pin, timestamp, altitude and camera line are all there. What is missing is
+the thumbnail. A HEIC's embedded preview is HEVC-coded and cannot be lifted
+out the way a JPEG's can, so the popup says "No preview available for HEIC
+photos yet" in its place. For previews, shoot JPEG (Settings → Camera →
+Formats → *Most Compatible*) or export the photos as JPEG. A Live Photo's
+companion `.MOV` carries no flight telemetry and is ignored.
 
 A phone photo with no pin was almost always taken with location services
 off, or has passed through a messaging app that strips the location (see
@@ -583,7 +590,8 @@ at a hotel. Before sharing a map that includes them, coarsen the pins with
 
 With `--link-originals`, a popup's thumbnail and filename become a
 click-through to the full-resolution original (JPGs open inline, DNGs
-download). The links are relative to the HTML file, so they only resolve
+download; HEICs open inline in Safari, while Chrome and Edge cannot
+display them and download the file instead). The links are relative to the HTML file, so they only resolve
 while the map sits next to the photos — pass `--link-base` (a relative
 folder or an absolute URL) when the originals live elsewhere.
 

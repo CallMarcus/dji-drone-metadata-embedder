@@ -23,7 +23,7 @@ Free, open-source (MIT) tool for DJI drone footage. Everything runs locally.
   (quality untouched, fast). Original files are never modified; processed
   copies go to a subfolder.
 - **Map your footage** — `photomap` pins every GPS-tagged photo (JPG/JPEG/
-  DNG) on an interactive HTML map with thumbnails; 360° panoramas get their
+  DNG/HEIC) on an interactive HTML map with thumbnails; 360° panoramas get their
   own orange pins and an in-page viewer. `flightmap` draws every flight in
   a folder on one map, from `.SRT` logs or from the telemetry inside
   sidecar-less DJI and Parrot Anafi videos, and GoPro clips that recorded
@@ -173,10 +173,12 @@ Every command accepts `--help` for its options.
   DJI Osmo Action are wired up the same way but untested on real files,
   and they record GPS only with a GPS remote or the phone app, so do not
   promise a user they will work. Photo mapping works for **any** GPS-tagged
-  JPEG or DNG, not just DJI's: phone shots from the same trip (iPhone,
-  Android) map alongside the drone photos, portrait and front-camera
-  previews included. iPhone HEIC files are not read yet (shoot or export
-  JPEG). A phone photo with no pin had location services off or went
+  JPEG, DNG or HEIC, not just DJI's: phone shots from the same trip
+  (iPhone, Android) map alongside the drone photos, portrait and
+  front-camera previews included. iPhone HEIC files get a pin with all
+  details but no thumbnail (the popup says so); for previews, shoot or
+  export JPEG. With `--link-originals` a HEIC opens in Safari and
+  downloads in Chrome and Edge. A phone photo with no pin had location services off or went
   through a messaging app that strips GPS. Phone photos are often taken at
   home, so suggest `--redact fuzz` and `--popup-fields` before sharing.
 - The desktop app is a front end over the same CLI: anything the app does,

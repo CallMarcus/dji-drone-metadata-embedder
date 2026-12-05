@@ -1183,3 +1183,93 @@ def test_camera_summary_rounds_the_f_number():
     assert camera_summary(p) == "f/1.78"
     p = PhotoPoint(lat=0, lon=0, alt=0, name="a.jpg", fnum=11.0)
     assert camera_summary(p) == "f/11"
+
+
+# --- #624 stage 1: HEIC/HEIF photos map as pins without a preview ---------
+
+# Shape verified against real iPhone HEIC files (iOS 17 and iOS 27) read by
+# ExifTool 13.59: GPS and capture tags like a JPEG, but no ThumbnailImage or
+# PreviewImage, because the embedded thumbnail is HEVC-coded.
+HEIC_ENTRY = {
+    "SourceFile": "trip/IMG_0042.HEIC",
+    "GPSLatitude": 60.1454,
+    "GPSLongitude": 24.9881,
+    "GPSAltitude": 11.2,
+    "DateTimeOriginal": "2026:06:15 12:34:00",
+    "Make": "Apple",
+    "Model": "iPhone 17 Pro Max",
+    "ISO": 125,
+    "ExposureTime": 0.005154639175,
+    "FNumber": 1.779999971,
+    "Orientation": 6,
+    "ExifImageWidth": 5712,
+    "ExifImageHeight": 4284,
+}
+
+
+def test_scan_includes_heic_and_heif(monkeypatch, tmp_path):
+    from dji_metadata_embedder.geo import photomap as pm
+
+    seen = {}
+
+    def fake_run(args, **kwargs):
+        seen["args"] = args
+        return _Proc(stdout="[]")
+
+    monkeypatch.setattr(pm.subprocess, "run", fake_run)
+    scan_photos(tmp_path)
+    exts = [seen["args"][i + 1] for i, a in enumerate(seen["args"]) if a == "-ext"]
+    assert exts == ["jpg", "jpeg", "dng", "heic", "heif"]
+
+
+@pytest.mark.parametrize("name", ["IMG_0042.HEIC", "img.heic", "shot.heif"])
+def test_folder_with_only_heic_counts_as_having_photos(tmp_path, name):
+    from dji_metadata_embedder.geo.photomap import folder_has_photos
+
+    assert folder_has_photos(tmp_path) is False
+    (tmp_path / name).write_bytes(b"")
+    assert folder_has_photos(tmp_path) is True
+
+
+def test_heic_maps_as_a_pin_without_thumbnail():
+    points, skipped = points_from_exiftool_json([HEIC_ENTRY])
+    assert skipped == []
+    p = points[0]
+    assert (p.lat, p.lon, p.alt) == (60.1454, 24.9881, 11.2)
+    assert p.thumbnail_b64 is None
+    assert p.thumb_box is None  # orientation has nothing to act on
+    assert camera_summary(p) == "iPhone 17 Pro Max · ISO 125 · 1/194 s · f/1.78"
+
+
+def test_heic_without_gps_is_skipped():
+    entry = {k: v for k, v in HEIC_ENTRY.items() if not k.startswith("GPS")}
+    points, skipped = points_from_exiftool_json([entry])
+    assert points == [] and skipped == ["IMG_0042.HEIC"]
+
+
+def test_heic_popup_data_says_why_there_is_no_preview():
+    points, _ = points_from_exiftool_json([HEIC_ENTRY])
+    props = photos_to_geojson(points, include_thumbnails=True)["features"][0][
+        "properties"
+    ]
+    assert "thumb" not in props
+    assert "HEIC" in props["noprev"]
+    # The interchange GeoJSON carries no viewer notes.
+    plain = photos_to_geojson(points)["features"][0]["properties"]
+    assert "noprev" not in plain
+
+
+def test_jpeg_without_thumbnail_gets_no_note():
+    # Only formats that can never yield a preview are explained; a JPEG
+    # that happens to lack a thumbnail stays a plain pin.
+    p = PhotoPoint(lat=1.0, lon=2.0, alt=None, name="a.jpg")
+    props = photos_to_geojson([p], include_thumbnails=True)["features"][0]["properties"]
+    assert "noprev" not in props
+
+
+def test_heic_kml_balloon_says_why_there_is_no_preview():
+    points, _ = points_from_exiftool_json([HEIC_ENTRY])
+    kml = photos_to_kml(points, "t")
+    ET.fromstring(kml)
+    assert "No preview" in kml and "HEIC" in kml
+    assert "<img" not in kml

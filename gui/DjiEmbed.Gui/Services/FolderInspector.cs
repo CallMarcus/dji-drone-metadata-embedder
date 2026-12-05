@@ -96,7 +96,11 @@ public static class FolderInspector
             }
             else if (ext.Equals(".jpg", StringComparison.OrdinalIgnoreCase)
                      || ext.Equals(".jpeg", StringComparison.OrdinalIgnoreCase)
-                     || ext.Equals(".dng", StringComparison.OrdinalIgnoreCase))
+                     || ext.Equals(".dng", StringComparison.OrdinalIgnoreCase)
+                     // Phone photos (#624): mirrors _PHOTO_EXTS in the CLI's
+                     // geo/photomap.py, which maps HEIC/HEIF as pins.
+                     || ext.Equals(".heic", StringComparison.OrdinalIgnoreCase)
+                     || ext.Equals(".heif", StringComparison.OrdinalIgnoreCase))
             {
                 newestPhoto = Newer(newestPhoto, File.GetLastWriteTimeUtc(file));
                 topPhotos |= topLevel;

@@ -42,6 +42,12 @@ POINTS = [
 
 HTML = photos_to_html(POINTS, title="popup layout e2e")
 
+# #624: a HEIC maps as a pin with no extractable preview.
+HEIC_HTML = photos_to_html(
+    [PhotoPoint(lat=34.0567, lon=-84.1234, alt=95.3, name="IMG_0042.HEIC")],
+    title="heic e2e",
+)
+
 
 def test_popup_thumbnail_stays_inside_the_popup_box(serve_map, page):
     serve_map(HTML)
@@ -67,3 +73,13 @@ def test_popup_thumbnail_stays_inside_the_popup_box(serve_map, page):
     )
     assert boxes["img"]["right"] <= boxes["box"]["right"] + 1
     assert boxes["img"]["width"] > 100  # the image really rendered wide
+
+
+def test_heic_popup_explains_the_missing_preview(serve_map, page):
+    # No thumbnail to show, so the popup says why instead of looking broken.
+    serve_map(HEIC_HTML)
+    page.locator(PIN).first.click()
+    popup = page.locator(".leaflet-popup-content")
+    expect(popup).to_contain_text("No preview available for HEIC photos yet")
+    expect(popup).to_contain_text("IMG_0042.HEIC")
+    assert page.locator(POPUP_IMG).count() == 0
