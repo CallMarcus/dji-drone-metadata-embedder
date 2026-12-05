@@ -568,3 +568,39 @@ def test_photomap_empty_folder_error_names_heic(tmp_path):
 def test_photomap_help_names_heic():
     res = CliRunner().invoke(main, ["photomap", "--help"])
     assert "JPG/JPEG/DNG/HEIC" in res.output
+
+
+SAMPLES_HEIC = SAMPLES_PHOTOS / "heic"
+
+
+@needs_exiftool
+def test_heic_fixtures_map_as_pins_without_preview():
+    from dji_metadata_embedder.geo.photomap import (
+        camera_summary,
+        no_preview_note,
+        scan_photos,
+    )
+
+    points, skipped = scan_photos(SAMPLES_HEIC)
+    assert [p.name for p in points] == ["IMG_0042.HEIC"]
+    assert skipped == ["IMG_0043_no_location.HEIC"]
+    p = points[0]
+    assert p.lat == pytest.approx(60.1454)
+    assert p.lon == pytest.approx(24.9881)
+    assert p.alt == pytest.approx(11.2)
+    assert p.timestamp == "2026-06-15 12:34:00"
+    assert camera_summary(p) == "iPhone 17 Pro Max · ISO 125 · 1/200 s · f/1.78"
+    # ExifTool has no thumbnail to hand over for HEIC; the popup says so.
+    assert p.thumbnail_b64 is None
+    assert "HEIC" in no_preview_note(p)
+
+
+@needs_exiftool
+def test_heic_only_folder_maps_from_the_cli(tmp_path):
+    for src in SAMPLES_HEIC.iterdir():
+        shutil.copy(src, tmp_path / src.name)
+    res = CliRunner().invoke(main, ["photomap", str(tmp_path), "-f", "all"])
+    assert res.exit_code == 0, res.output
+    assert "Mapped 1 of 2 photos" in res.output
+    html = (tmp_path / "photomap.html").read_text(encoding="utf-8")
+    assert "No preview available for HEIC photos yet" in html
