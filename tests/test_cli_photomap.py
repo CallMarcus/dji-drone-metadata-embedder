@@ -559,7 +559,8 @@ def test_phone_fixtures_cli_writes_all_formats(tmp_path):
 # --- #624 stage 1: HEIC/HEIF ------------------------------------------------
 
 
-def test_photomap_empty_folder_error_names_heic(tmp_path):
+def test_photomap_empty_folder_error_names_heic(monkeypatch, tmp_path):
+    _mock_scan(monkeypatch, data=[])  # no ExifTool needed: CI's Windows leg has none
     res = CliRunner().invoke(main, ["photomap", str(tmp_path)])
     assert res.exit_code != 0
     assert "No photos (JPG/JPEG/DNG/HEIC) found" in res.output
