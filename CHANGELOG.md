@@ -28,6 +28,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Release builds: the macOS leg builds on `macos-15` after GitHub retired the `macos-14` runner (#620) (ad68a96), and Windows code signing works again after the SimplySign login redesign (#621) (4b10a58)
 
+## [2.20.0] - 2026-12-05
+
+### Added
+
+- **photomap**: Decode HEIC previews with FFmpeg (#628) (fb39689)
+- **photomap**: Generate previews for photos without a thumbnail (#627) (6119cb0)
+- **photomap**: Map HEIC/HEIF photos as pins without a preview (#626) (0d1dd2a)
+- **photomap**: Show phone photo thumbnails upright (#623) (#625) (1126738)
+
+### CI/CD
+
+- Build the macOS leg on macos-15 (#620) (ad68a96)
+- Fix code signing after the SimplySign login redesign (#621) (4b10a58)
+
+### Maintenance
+
+- **deps**: Bump the production-deps group with 4 updates (#622) (7b9c2e3)
+
+### Other
+
+- Prepare version 2.20.0 (#629) (078aa3b)
+
+
 ## [2.19.0] - 2026-11-21
 
 ### Added
