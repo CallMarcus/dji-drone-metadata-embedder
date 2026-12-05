@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.20.0] - 2026-12-05
+
 ### Added
 
 - **Phone photos**: `photomap` and `map` now treat phone shots as first-class companions to the drone photos. Portrait and front-camera JPEGs preview the right way up (the photo's orientation is carried into the thumbnail copy, mirrored selfies included), and an iPhone front-camera thumbnail that was stored squeezed into a square is shown in the photo's own shape (#623) (#625) (1126738)
