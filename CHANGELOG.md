@@ -13,6 +13,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Phone photos**: `photomap` and `map` now treat phone shots as first-class companions to the drone photos. Portrait and front-camera JPEGs preview the right way up (the photo's orientation is carried into the thumbnail copy, mirrored selfies included), and an iPhone front-camera thumbnail that was stored squeezed into a square is shown in the photo's own shape (#623) (#625) (1126738)
+- **HEIC/HEIF**: iPhone's default format maps like a JPEG, with pin, time, altitude and camera line. The desktop app recognises HEIC folders as photo folders (#624) (#626) (0d1dd2a)
+- **HEIC previews**: a HEIC popup shows a real preview, decoded with FFmpeg and shrunk with Pillow. The Windows installer ships both; elsewhere it needs a current FFmpeg (9.0 is tested) and Pillow, and without them the popup says there is no preview (#624) (#628) (fb39689)
+- **Previews for photos without a thumbnail**: many Android cameras embed no thumbnail in their JPEGs, which left those pins without a picture. The map now makes a small upright preview from the photo itself when Pillow is available. Photos that bring their own thumbnail are not decoded, and originals are only read (#624) (#627) (6119cb0)
+
+### Changed
+
+- Dependency refresh: click 8.5.1, plus coverage 7.17.5, ruff 0.17.6 and playwright 1.65.2 for development (#622) (7b9c2e3)
+
+### Fixed
+
+- Release builds: the macOS leg builds on `macos-15` after GitHub retired the `macos-14` runner (#620) (ad68a96), and Windows code signing works again after the SimplySign login redesign (#621) (4b10a58)
+
 ## [2.19.0] - 2026-11-21
 
 ### Added
