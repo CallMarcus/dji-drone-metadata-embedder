@@ -575,16 +575,13 @@ SAMPLES_HEIC = SAMPLES_PHOTOS / "heic"
 
 
 @needs_exiftool
-def test_heic_fixtures_map_as_pins_without_preview(monkeypatch):
-    from dji_metadata_embedder.geo import photomap
+def test_heic_fixtures_map_as_pins_without_preview():
     from dji_metadata_embedder.geo.photomap import (
         camera_summary,
         no_preview_note,
         scan_photos,
     )
 
-    # A dev machine that happens to have pillow-heif would generate one.
-    monkeypatch.setattr(photomap, "_heif_ready", lambda: False)
     points, skipped = scan_photos(SAMPLES_HEIC)
     assert [p.name for p in points] == ["IMG_0042.HEIC"]
     assert skipped == ["IMG_0043_no_location.HEIC"]

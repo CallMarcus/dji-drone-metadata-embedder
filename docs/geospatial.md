@@ -578,13 +578,10 @@ bring a thumbnail are not decoded, and your files are only read.
 iPhones save HEIC by default, and `.HEIC`/`.HEIF` files map as well: the
 pin, timestamp, altitude and camera line are all there. The thumbnail is
 the catch. A HEIC's embedded preview is HEVC-coded and cannot be lifted
-out the way a JPEG's can, so by default the popup says "No preview
-available for HEIC photos yet" in its place. A pip install can add HEIC
-previews with `pip install pillow-heif` next to Pillow: the map then
-decodes each HEIC (about 0.4 s per photo). The packaged builds do not
-include it; there, shoot JPEG (Settings → Camera → Formats → *Most
-Compatible*) or export the photos as JPEG. A Live Photo's companion `.MOV`
-carries no flight telemetry and is ignored.
+out the way a JPEG's can, so the popup says "No preview available for HEIC
+photos yet" in its place. For previews, shoot JPEG (Settings → Camera →
+Formats → *Most Compatible*) or export the photos as JPEG. A Live Photo's
+companion `.MOV` carries no flight telemetry and is ignored.
 
 A phone photo with no pin was almost always taken with location services
 off, or has passed through a messaging app that strips the location (see

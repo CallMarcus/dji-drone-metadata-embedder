@@ -626,8 +626,7 @@ skipped as "no GPS". The usual causes:
 A HEIC photo that does have a pin shows "No preview available for HEIC
 photos yet" where the thumbnail would be. That is expected: the pin and
 details are read, the preview cannot be extracted. Shoot JPEG (Settings →
-Camera → Formats → *Most Compatible*) or export as JPEG to get previews;
-on a pip install, `pip install pillow-heif` adds HEIC previews instead.
+Camera → Formats → *Most Compatible*) or export as JPEG to get previews.
 
 ### My phone photo has a pin but no picture
 

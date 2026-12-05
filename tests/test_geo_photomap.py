@@ -1390,18 +1390,9 @@ def test_undecodable_photo_just_has_no_preview(tmp_path, name):
     assert len(points) == 1 and points[0].thumbnail_b64 is None
 
 
-def test_heic_preview_needs_pillow_heif(tmp_path, monkeypatch):
-    # JPEG bytes under a .HEIC name: Pillow sniffs content, so this stands in
-    # for a decodable HEIC without making pillow-heif a test dependency.
-    photo = _thumbless_jpeg(tmp_path / "IMG_0042.HEIC", orientation=6)
-    entry = _entry_for(photo, Orientation=6)
-
-    monkeypatch.setattr(photomap, "_heif_ready", lambda: False)
-    points, _ = points_from_exiftool_json([entry])
+def test_heic_is_not_decoded_with_pillow(tmp_path):
+    # JPEG bytes under a .HEIC name would decode; the suffix must rule it out.
+    photo = _thumbless_jpeg(tmp_path / "IMG_0042.HEIC")
+    points, _ = points_from_exiftool_json([_entry_for(photo)])
     assert points[0].thumbnail_b64 is None
     assert no_preview_note(points[0]) is not None
-
-    monkeypatch.setattr(photomap, "_heif_ready", lambda: True)
-    points, _ = points_from_exiftool_json([entry])
-    assert _preview_image(points[0].thumbnail_b64).size == (240, 320)
-    assert no_preview_note(points[0]) is None
