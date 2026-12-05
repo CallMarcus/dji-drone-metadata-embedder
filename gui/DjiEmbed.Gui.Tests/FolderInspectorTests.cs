@@ -38,6 +38,21 @@ public class FolderInspectorTests : IDisposable
         Assert.True(c.HasPhotos);
     }
 
+    [Theory]
+    [InlineData("IMG_0042.HEIC")]
+    [InlineData("img_0042.heic")]
+    [InlineData("shot.heif")]
+    public void Detects_phone_heic_photos(string name)
+    {
+        // #624: iPhones save HEIC by default; the CLI maps them as pins, so
+        // a HEIC-only folder must not look empty to the app.
+        Touch(name);
+        var c = FolderInspector.Inspect(_dir);
+        Assert.True(c.HasPhotos);
+        Assert.True(c.HasTopLevelPhotos);
+        Assert.False(c.HasVideos);
+    }
+
     [Fact]
     public void Detects_mixed_content()
     {

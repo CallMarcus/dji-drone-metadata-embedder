@@ -611,7 +611,7 @@ grep -E "(iso|shutter|fnum)" DJI_0001.SRT | head -3
 
 ### My phone photo has no pin
 
-`photomap` and `map` place any geotagged JPEG, phone shots included. When
+`photomap` and `map` place any geotagged JPEG or HEIC, phone shots included. When
 a phone photo is missing from the map, run with `-v` to see whether it was
 skipped as "no GPS". The usual causes:
 
@@ -622,9 +622,11 @@ skipped as "no GPS". The usual causes:
   the phone directly (cable, AirDrop, a cloud drive) instead.
 - **It was shared with location removed.** The iPhone share sheet has an
   *Options → Location* switch that removes it from the copy.
-- **It is a HEIC file.** iPhones save HEIC by default and those are not
-  read yet. Set Settings → Camera → Formats to *Most Compatible*, or
-  export the photos as JPEG.
+
+A HEIC photo that does have a pin shows "No preview available for HEIC
+photos yet" where the thumbnail would be. That is expected: the pin and
+details are read, the preview cannot be extracted. Shoot JPEG (Settings →
+Camera → Formats → *Most Compatible*) or export as JPEG to get previews.
 
 ### 360° Panoramas Open as Flat Images
 

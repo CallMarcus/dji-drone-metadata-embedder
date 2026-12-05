@@ -637,3 +637,11 @@ def test_squashed_thumbnail_is_stretched_by_a_fixed_aspect_ratio():
     # for thumbnails flagged tfix.
     html = photos_to_html(POINTS, title="t")
     assert 'p.tfix === true ? ` style="aspect-ratio: ${p.tw} / ${p.th}"`' in html
+
+
+def test_popup_explains_a_missing_heic_preview():
+    # #624: a HEIC pin has no thumbnail; the popup says so instead of
+    # looking broken. Presence-guarded like every other popup line.
+    html = photos_to_html(POINTS, title="t")
+    assert "p.noprev" in html
+    assert 'class="photo-nopreview"' in html

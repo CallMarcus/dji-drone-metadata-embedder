@@ -175,7 +175,7 @@ because its embedded time is already UTC.
 
 ## Mapping still photos
 
-`dji-embed photomap` plots GPS-tagged still photos (JPG/JPEG/DNG) on a map —
+`dji-embed photomap` plots GPS-tagged still photos (JPG/JPEG/DNG/HEIC) on a map —
 useful when you've been shooting stills rather than (or alongside) video and
 want to see where each shot was taken.
 

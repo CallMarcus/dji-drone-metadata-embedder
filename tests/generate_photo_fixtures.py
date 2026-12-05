@@ -11,6 +11,12 @@ a southern/western-hemisphere fix below sea level, and one with location
 services off). Images are generated, coordinates are public landmarks. This
 part also needs Pillow.
 Run from the repo root:  uv run python tests/generate_photo_fixtures.py
+
+With ``--heic`` it instead creates samples/photos/heic/ (#624): two small
+HEIC files shaped like an iPhone's, one geotagged and one without location.
+Writing HEIC needs an HEVC encoder, which the project does not depend on, so
+run that part in a throwaway environment:
+    uv run --with pillow-heif python tests/generate_photo_fixtures.py --heic
 """
 
 from __future__ import annotations
@@ -151,10 +157,68 @@ def _write_phone_fixtures(exiftool: str) -> None:
         thumb.unlink(missing_ok=True)
 
 
+# HEIC fixtures (#624). Same tags a real iPhone HEIC carries; ExifTool reads
+# them like a JPEG's but finds no thumbnail to extract.
+_HEIC = {
+    "IMG_0042.HEIC": [
+        "-Make=Apple",
+        "-Model=iPhone 17 Pro Max",
+        "-Orientation=6",
+        "-ISO=125",
+        "-ExposureTime=0.005",
+        "-FNumber=1.779999971",
+        # Suomenlinna sea fortress, Helsinki.
+        "-GPSLatitude=60.1454",
+        "-GPSLatitudeRef=N",
+        "-GPSLongitude=24.9881",
+        "-GPSLongitudeRef=E",
+        "-GPSAltitude=11.2",
+        "-GPSAltitudeRef=0",
+    ],
+    # Location services off at capture.
+    "IMG_0043_no_location.HEIC": ["-Make=Apple", "-Model=iPhone 17 Pro Max"],
+}
+
+
+def _write_heic_fixtures(exiftool: str) -> None:
+    try:
+        from pillow_heif import register_heif_opener
+    except ImportError:
+        sys.exit(
+            "pillow-heif required for --heic: uv run --with pillow-heif "
+            "python tests/generate_photo_fixtures.py --heic"
+        )
+    from PIL import Image
+
+    register_heif_opener()
+    heic = _PHOTOS / "heic"
+    heic.mkdir(parents=True, exist_ok=True)
+    for name, tags in _HEIC.items():
+        target = heic / name
+        with Image.open(io.BytesIO(_two_tone_jpeg((64, 48)))) as im:
+            im.save(target, format="HEIF", quality=40)
+        subprocess.run(
+            [
+                exiftool,
+                "-overwrite_original",
+                "-n",
+                "-DateTimeOriginal=2026:06:15 12:34:00",
+                *tags,
+                str(target),
+            ],
+            check=True,
+        )
+    for p in sorted(heic.iterdir()):
+        print(f"{p} ({p.stat().st_size} bytes)")
+
+
 def main() -> None:
     exiftool = exiftool_exe()
     if shutil.which(exiftool) is None and not Path(exiftool).is_file():
         sys.exit("ExifTool required to regenerate fixtures — see https://exiftool.org")
+    if "--heic" in sys.argv[1:]:
+        _write_heic_fixtures(exiftool)
+        return
     _PHOTOS.mkdir(parents=True, exist_ok=True)
     blob = base64.b64decode(_MINIMAL_JPEG_B64)
     thumb = _PHOTOS / "_thumb.jpg"

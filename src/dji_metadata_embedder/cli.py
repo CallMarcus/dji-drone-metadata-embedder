@@ -860,7 +860,7 @@ def photomap(
     verbose: bool,
     quiet: bool,
 ) -> None:
-    """Map GPS-tagged still photos (JPG/JPEG/DNG) as HTML, KML, or GeoJSON.
+    """Map GPS-tagged still photos (JPG/JPEG/DNG/HEIC) as HTML, KML, or GeoJSON.
 
     Scans DIRECTORY with ExifTool, drops a pin per geotagged photo, and embeds
     each photo's EXIF thumbnail in the html/kml popups. The html map clusters
@@ -933,7 +933,7 @@ def photomap(
         total = len(points) + len(skipped)
         if total == 0:
             raise click.ClickException(
-                f"No photos (JPG/JPEG/DNG) found in {src}"
+                f"No photos (JPG/JPEG/DNG/HEIC) found in {src}"
                 + ("" if recursive else " (use -r to scan subdirectories)")
             )
         if not points:
@@ -1722,7 +1722,7 @@ def map_cmd(
     """One map of everything in a folder: photos, panoramas, and flights.
 
     The simple mode (#322): scans DIRECTORY and all its subfolders for
-    geotagged photos (JPG/JPEG/DNG, read with ExifTool) and flights, from
+    geotagged photos (JPG/JPEG/DNG/HEIC, read with ExifTool) and flights, from
     .SRT flight logs or from the telemetry inside sidecar-less DJI and Parrot
     videos, and writes one HTML map — clustered photo and 360°
     panorama pins plus a coloured track per flight, each type and flight
@@ -1778,12 +1778,12 @@ def map_cmd(
                 )
             if unread_videos:
                 raise click.ClickException(
-                    f"Nothing to map in {src}: no photos (JPG/JPEG/DNG), no "
+                    f"Nothing to map in {src}: no photos (JPG/JPEG/DNG/HEIC), no "
                     ".SRT flight logs, and the videos there were not read "
                     "because ExifTool is missing. " + _EXIFTOOL_INSTALL_HINT
                 )
             raise click.ClickException(
-                f"Nothing to map in {src}: no photos (JPG/JPEG/DNG), no .SRT "
+                f"Nothing to map in {src}: no photos (JPG/JPEG/DNG/HEIC), no .SRT "
                 "flight logs and no telemetry-carrying videos found"
             )
         if unread_videos:

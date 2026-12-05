@@ -265,7 +265,7 @@ cat /processed/professional/DJI_0001_telemetry.json
 **Goal**: Turn a folder of geotagged photos (e.g. every church you photographed across Finland) into one shareable map
 
 ### What You Need
-- A folder of JPG/JPEG/DNG photos with GPS EXIF data
+- A folder of JPG/JPEG/DNG/HEIC photos with GPS EXIF data
 - ExifTool installed (`dji-embed doctor` checks it)
 
 ### Step-by-Step

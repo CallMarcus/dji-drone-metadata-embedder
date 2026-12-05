@@ -442,7 +442,7 @@ Options:
 
 ## `dji-embed photomap` - Map Still Photos
 
-Map GPS-tagged still photos (JPG/JPEG/DNG) as an HTML, KML, or GeoJSON map.
+Map GPS-tagged still photos (JPG/JPEG/DNG/HEIC) as an HTML, KML, or GeoJSON map.
 Requires ExifTool (`dji-embed doctor` checks it). Photos without GPS data are
 skipped and counted in a summary; `-v` lists the skipped filenames. On the
 HTML map, regular photos are blue markers and 360° panoramas orange ones,

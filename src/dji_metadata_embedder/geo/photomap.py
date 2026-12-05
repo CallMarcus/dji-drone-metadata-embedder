@@ -1,6 +1,6 @@
 """Still-photo location model and exporters (GeoJSON, KML).
 
-One batch ExifTool scan of a photo directory (JPG/JPEG/DNG) yields a
+One batch ExifTool scan of a photo directory (JPG/JPEG/DNG/HEIC) yields a
 :class:`PhotoPoint` list — the single model every photomap writer consumes:
 GeoJSON and KML here, the clustered HTML map in :mod:`.photomap_html`.
 """
@@ -80,7 +80,12 @@ _SCAN_TAGS = [
     "-XMP-dc:Creator",
     "-XMP-dc:Rights",
 ]
-_PHOTO_EXTS = ("jpg", "jpeg", "dng")
+# HEIC/HEIF (#624, stage 1): phones' default format. ExifTool reads its GPS
+# and capture tags like a JPEG's, but returns no thumbnail or preview (the
+# embedded one is HEVC-coded), so these map as pins without a preview.
+_PHOTO_EXTS = ("jpg", "jpeg", "dng", "heic", "heif")
+_NO_PREVIEW_SUFFIXES = (".heic", ".heif")
+_NO_PREVIEW_NOTE = "No preview available for HEIC photos yet"
 
 # Ingestion-enforced invariant: thumbnail_b64 only ever holds base64 text, so
 # writers may embed it in CDATA/data URIs without further escaping.
@@ -608,6 +613,18 @@ def redact_photo_points(points: list[PhotoPoint], mode: str) -> list[PhotoPoint]
     return [replace(p, lat=lat, lon=lon) for p, (lat, lon) in zip(points, coords)]
 
 
+def no_preview_note(p: PhotoPoint) -> str | None:
+    """Why a pin has no thumbnail, for formats that can never yield one.
+
+    A HEIC pin without a preview should not read as a bug (#624). A JPEG or
+    DNG that merely lacks a thumbnail gets no note: that is the photo's own
+    business, not a limitation worth announcing.
+    """
+    if p.thumbnail_b64 or not p.name.lower().endswith(_NO_PREVIEW_SUFFIXES):
+        return None
+    return _NO_PREVIEW_NOTE
+
+
 def _display_box(p: PhotoPoint) -> tuple[tuple[int, int] | None, bool]:
     """``(thumb_box, thumb_stretch)`` when they still describe the thumbnail.
 
@@ -665,6 +682,9 @@ def photos_to_geojson(
             props["camera"] = camera
         if p.credit:
             props["credit"] = p.credit
+        note = no_preview_note(p) if include_thumbnails else None
+        if note:
+            props["noprev"] = note
         if include_thumbnails and p.thumbnail_b64:
             props["thumb"] = p.thumbnail_b64
             if p.thumb_is_view:
@@ -728,6 +748,9 @@ def photos_to_kml(points: list[PhotoPoint], title: str) -> str:
                 f'<img src="data:image/jpeg;base64,{p.thumbnail_b64}" {size}'
                 'style="max-width:320px" />'
             )
+        note = no_preview_note(p)
+        if note:
+            desc.append(f"<i>{escape(note)}</i>")
         if p.timestamp:
             desc.append(escape(p.timestamp))
         camera = camera_summary(p)
