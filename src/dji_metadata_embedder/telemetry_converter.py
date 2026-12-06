@@ -11,6 +11,7 @@ import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from xml.sax.saxutils import escape
 
 from rich.progress import Progress
 
@@ -156,7 +157,7 @@ def extract_telemetry_to_gpx(
     xmlns="http://www.topografix.com/GPX/1/1"
     xsi:schemaLocation="http://www.topografix.com/GPX/1/1 http://www.topografix.com/GPX/1/1/gpx.xsd">
 <metadata>
-    <name>{Path(srt_file).stem}</name>
+    <name>{escape(Path(srt_file).stem)}</name>
     <time>{metadata_time}</time>
 </metadata>
 """
