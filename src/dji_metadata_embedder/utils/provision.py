@@ -18,6 +18,7 @@ import os
 import platform
 import re
 import shutil
+import ssl
 import stat
 import subprocess
 import tarfile
@@ -92,10 +93,25 @@ def provisioned_exiftool(root: Path | None = None) -> Path | None:
     return path if path.exists() else None
 
 
+def _tls_context() -> ssl.SSLContext | None:
+    """Verify through Windows, which fetches a root it does not have yet (#616).
+
+    ``None`` keeps Python's default elsewhere.
+    """
+    if platform.system() != "Windows":
+        return None
+    import truststore
+
+    return truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+
+
 def _download(url: str, dest: Path) -> None:
     """Stream ``url`` to ``dest`` (no checksum here — see _verify_sha256)."""
     req = Request(url, headers={"User-Agent": "dji-embed"})
-    with urlopen(req, timeout=60) as response, open(dest, "wb") as out:
+    with (
+        urlopen(req, timeout=60, context=_tls_context()) as response,
+        open(dest, "wb") as out,
+    ):
         shutil.copyfileobj(response, out)
 
 
