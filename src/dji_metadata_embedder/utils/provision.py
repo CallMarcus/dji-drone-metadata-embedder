@@ -31,7 +31,7 @@ from urllib.request import Request, urlopen
 
 logger = logging.getLogger(__name__)
 
-EXIFTOOL_VERSION = "13.59"
+EXIFTOOL_VERSION = "13.69"
 
 # SHA-256 pins from https://exiftool.org/checksums.txt at pin time. The
 # artifact is identical on every mirror, so the checksum — not the host —
@@ -39,18 +39,20 @@ EXIFTOOL_VERSION = "13.59"
 EXIFTOOL_SHA256 = {
     # Windows standalone exe bundle
     f"exiftool-{EXIFTOOL_VERSION}_64.zip": (
-        "44b512b25af500724ba579d0a53c8fc5851628b692dd5e5d94ae4a15c2cba9ec"
+        "76a88a7bc13b0235b2d01f633cfb7964536ea9fe0dbafc2382a382b7d52d1c04"
     ),
     # Linux/macOS Perl distribution (runs wherever perl exists)
     f"Image-ExifTool-{EXIFTOOL_VERSION}.tar.gz": (
-        "668ea3acececb7235fbd0f4900e72d5f12c9b07e5c778fd36cb1e9b5828fd65a"
+        "6426f72d4c1e4f5893f0d00da7b4131512c31722bed07fc15f189f50b2c9af36"
     ),
 }
 
-# Tried in order. SourceForge keeps every version and is where exiftool.org's
-# own download links point since it stopped hosting the zips itself (observed
-# 2026-08-10: even the current release 404s there — issue #481). exiftool.org
-# stays as a fallback in case it resumes hosting.
+# Tried in order. SourceForge is where exiftool.org's own download links point
+# since it stopped hosting the zips itself (observed 2026-08-10: even the
+# current release 404s there — issue #481). exiftool.org stays as a fallback
+# in case it resumes hosting. SourceForge keeps only about the last ten
+# releases (13.59 vanished on 2026-12-15, #633), so a pin goes stale a few
+# months after it is set: bump it before then.
 _MIRRORS = (
     "https://downloads.sourceforge.net/project/exiftool/{artifact}",
     "https://exiftool.org/{artifact}",

@@ -78,14 +78,14 @@ def test_verify_sha256_rejects_mismatch(tmp_path):
 # Exact expected mirror URLs for the fetch tests. Full-URL comparisons keep
 # the tests strong and steer clear of CodeQL's URL-substring rule, which
 # flags host-fragment `in` checks even in assertions.
-_TEST_ARTIFACT = "exiftool-13.59_64.zip"
+_TEST_ARTIFACT = "exiftool-13.69_64.zip"
 _SF_URL = f"https://downloads.sourceforge.net/project/exiftool/{_TEST_ARTIFACT}"
 _ET_URL = f"https://exiftool.org/{_TEST_ARTIFACT}"
 
 
 def test_fetch_artifact_tries_sourceforge_first(monkeypatch, tmp_path):
-    # SourceForge hosts every version; exiftool.org stopped hosting the zips
-    # entirely (#481), so it is the fallback, not the primary.
+    # SourceForge hosts the recent versions (#633); exiftool.org stopped
+    # hosting the zips entirely (#481), so it is the fallback, not the primary.
     calls = []
 
     def fake_download(url, dest):
