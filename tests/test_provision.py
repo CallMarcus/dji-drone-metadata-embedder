@@ -1,6 +1,7 @@
 import hashlib
 import io
 import os
+import sys
 import tarfile
 import zipfile
 from pathlib import Path
@@ -160,6 +161,34 @@ def test_fetch_artifact_reports_all_mirrors_on_total_failure(monkeypatch, tmp_pa
         line.strip().split(": ", 1)[0] for line in str(excinfo.value).splitlines()[1:]
     ]
     assert attempted == [_SF_URL, _SF_URL, _ET_URL, _ET_URL]
+
+
+def _download_tls_context(monkeypatch, tmp_path, system):
+    """The TLS context ``_download`` hands to ``urlopen`` on ``system``."""
+    seen = []
+
+    def fake_urlopen(request, timeout, context=None):
+        seen.append(context)
+        return io.BytesIO(b"zip")
+
+    monkeypatch.setattr(provision.platform, "system", lambda: system)
+    monkeypatch.setattr(provision, "urlopen", fake_urlopen)
+    provision._download(_SF_URL, tmp_path / "artifact.zip")
+    return seen[0]
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="needs the Windows verifier")
+def test_download_uses_windows_verifier(monkeypatch, tmp_path):
+    import truststore
+
+    context = _download_tls_context(monkeypatch, tmp_path, "Windows")
+
+    assert isinstance(context, truststore.SSLContext)
+
+
+@pytest.mark.parametrize("system", ["Linux", "Darwin"])
+def test_download_keeps_default_tls_elsewhere(monkeypatch, tmp_path, system):
+    assert _download_tls_context(monkeypatch, tmp_path, system) is None
 
 
 def _make_windows_zip(path, version=EXIFTOOL_VERSION):

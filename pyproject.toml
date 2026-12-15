@@ -27,6 +27,7 @@ keywords = ["dji", "drone", "metadata", "video", "gps", "telemetry", "srt"]
 dependencies = [
     "click>=8.0.0",
     "rich>=10.0.0",
+    "truststore>=0.10 ; sys_platform == 'win32'",
 ]
 dynamic = ["version"]
 
