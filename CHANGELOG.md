@@ -19,6 +19,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **ExifTool download on a new Windows install**: `doctor --install exiftool` no longer fails with `CERTIFICATE_VERIFY_FAILED` on a fresh Windows. The download is now checked by Windows itself, which fetches a missing root certificate when it needs one, instead of by Python, which can't. This adds the small `truststore` package on Windows. Thanks to @Bhaveshmeghwal21 (#616) (#632) (1216b70)
 - **GPX files from SRTs with `&` in the name**: the file name is now escaped in the GPX metadata, so such files open in other tools again. Thanks to @Bhaveshmeghwal21 (#631) (32e37d5)
 
+## [2.20.1] - 2026-12-15
+
+### Fixed
+
+- **doctor**: Verify the ExifTool download through Windows (#632) (1216b70)
+- **gpx**: Escape the SRT filename in the GPX metadata name (#631) (32e37d5)
+- **provision**: Pin ExifTool 13.69, 13.59 vanished from both mirrors (#634) (098019b)
+
+### CI/CD
+
+- **installer**: Extract FFmpeg with Python, the new runner image lacks unzip (#637) (7c0073b)
+
+### Other
+
+- Prepare version 2.20.1 (#636) (89e8b1c)
+
+
 ## [2.20.0] - 2026-12-05
 
 ### Added
