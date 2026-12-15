@@ -32,7 +32,7 @@ dji-embed --version
 
 ## ExifTool  
 
-### Recommended Version: 13.59
+### Recommended Version: 13.69
 
 **Why this version:**
 - Current production release
@@ -51,7 +51,7 @@ systems.
 - **Linux**: `apt install exiftool` or equivalent
 
 **Minimum supported:** 11.00+ (SRT workflows); 13.05+ (MP4 timed metadata)  
-**Latest tested:** 13.59
+**Latest tested:** 13.69
 
 ### Version Detection
 
@@ -81,7 +81,7 @@ The image installs ExifTool from apt with no version pin (`apt-get install ffmpe
 
 | dji-embed | FFmpeg | ExifTool | Status |
 |-----------|---------|----------|--------|
-| 2.20.0    | 6.1.1   | 13.59    | ✅ Recommended |
+| 2.20.0    | 6.1.1   | 13.69    | ✅ Recommended |
 | 2.20.0    | 6.0.x   | 12.70+   | ✅ Supported |
 | 2.20.0    | 5.1.x   | 12.50+   | ⚠️ Limited testing |
 | 2.20.0    | 4.4.x   | 11.00+   | ⚠️ Minimum support |
@@ -104,7 +104,7 @@ The `dji-embed --version` command now shows detected tool versions:
 dji-embed 2.20.0
   python: python
   ffmpeg: 6.1.1
-  exiftool: 13.59
+  exiftool: 13.69
 ```
 
 If tools show "not available", they need to be installed or added to PATH.
