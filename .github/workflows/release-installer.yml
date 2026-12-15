@@ -119,7 +119,9 @@ jobs:
           url="https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-${FFMPEG_VERSION}-essentials_build.zip"
           curl -fsSL "$url" -o ffmpeg.zip
           echo "${FFMPEG_SHA256}  ffmpeg.zip" | sha256sum -c
-          unzip -q ffmpeg.zip -d ffmpeg-extract
+          # Python's zipfile, not unzip: the windows-2025-vs2026 runner image's
+          # Git Bash no longer ships unzip (exit 127, 2026-12-15).
+          uv run python -m zipfile -e ffmpeg.zip ffmpeg-extract
           mkdir -p staging/app/tools staging/app/licenses
           cp ffmpeg-extract/ffmpeg-*/bin/ffmpeg.exe staging/app/tools/
           cp ffmpeg-extract/ffmpeg-*/bin/ffprobe.exe staging/app/tools/
