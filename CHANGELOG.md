@@ -13,11 +13,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.20.1] - 2026-12-15
+
 ### Fixed
 
 - **ExifTool installs again**: `dji-embed doctor --install exiftool`, the one-line Windows bootstrap and the installer build now fetch ExifTool 13.69. The pinned 13.59 disappeared from both download mirrors (SourceForge now keeps only the latest releases), so the download failed everywhere. Video telemetry from Mavic 4 Pro, Air 3S, Mini 4 Pro and Parrot Anafi clips reads identically under the new version (#633) (#634) (098019b)
 - **ExifTool download on a new Windows install**: `doctor --install exiftool` no longer fails with `CERTIFICATE_VERIFY_FAILED` on a fresh Windows. The download is now checked by Windows itself, which fetches a missing root certificate when it needs one, instead of by Python, which can't. This adds the small `truststore` package on Windows. Thanks to @Bhaveshmeghwal21 (#616) (#632) (1216b70)
 - **GPX files from SRTs with `&` in the name**: the file name is now escaped in the GPX metadata, so such files open in other tools again. Thanks to @Bhaveshmeghwal21 (#631) (32e37d5)
+- Release builds: the Windows installer builds again on GitHub's new `windows-2025-vs2026` runner image, whose Git Bash dropped `unzip` (#637) (7c0073b)
 
 ## [2.20.0] - 2026-12-05
 
