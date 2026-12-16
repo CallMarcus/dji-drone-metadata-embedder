@@ -58,6 +58,9 @@ def test_decode_floor_matches_known_schemas():
     # Mavic 4 Pro: verified on real footage at 13.59 (the pin); earlier
     # releases that may already decode it are untested.
     assert decode_floor("dvtm_Mavic4.proto;model_name:L3D-100c") == "13.59"
+    # Neo 2: verified on real footage at 13.60 and 13.69 (#635). The original
+    # Neo's key must not swallow it ("dvtm_NEO.proto" is not a substring).
+    assert decode_floor("dvtm_NEO2.proto;model_name:FC9470") == "13.60"
 
 
 def test_describe_decode_capability_unavailable_below_baseline():
@@ -75,9 +78,17 @@ def test_describe_decode_capability_limited_between_floors():
 
 
 def test_describe_decode_capability_ok_at_pin():
-    text = describe_decode_capability("13.59")
+    text = describe_decode_capability(EXIFTOOL_VERSION)
     assert text.startswith("OK")
     assert "covers all supported models" in text
+
+
+def test_describe_decode_capability_names_neo2_below_its_floor():
+    # 13.59 decodes the Mavic 4 Pro but not the Neo 2 (#635).
+    text = describe_decode_capability("13.59")
+    assert text.startswith("LIMITED")
+    assert "Neo 2 needs >= 13.60" in text
+    assert "Mavic 4 Pro" not in text
 
 
 def _provision_stub(tmp_path, monkeypatch):

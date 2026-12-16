@@ -37,7 +37,7 @@ dji-embed --version
 **Why this version:**
 - Current production release
 - Decodes DJI `djmd`/`dbgi` MP4 timed metadata for all supported models
-  (Air 3S ≥ 13.39, Mini 5 Pro ≥ 13.52)
+  (Air 3S ≥ 13.39, Mini 5 Pro ≥ 13.52, Neo 2 ≥ 13.60)
 - Matches the `dji-embed doctor --install exiftool` pin
 
 **Note:** 12.76 (Ubuntu 24.04's package) recognises DJI MP4 telemetry streams

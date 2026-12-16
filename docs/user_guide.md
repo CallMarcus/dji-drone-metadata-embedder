@@ -139,9 +139,9 @@ Camera moves need gimbal angles. The Avata 360 writes them into the SRT.
 The Air 3, Air 3S, Mini 4 Pro, Mavic 3 family and Mavic 4 Pro carry them in
 the video's own telemetry, which `timeline` reads when the SRT lacks them
 (roughly 15 seconds per gigabyte; `--no-video-gimbal` skips it). The Mini 5
-Pro, Neo and Avata 2 don't record gimbal angles at all, and ExifTool cannot
-yet decode the Neo 2's video telemetry, so those clips get steady and rise
-markers only.
+Pro, Neo and Avata 2 don't record gimbal angles at all, and the Neo 2's video
+telemetry decodes without them, so those clips get steady and rise markers
+only.
 
 The `.fcpxml` contains no coordinates, but it does contain the full paths to
 your clips, which can reveal a user or folder name if you share the file.

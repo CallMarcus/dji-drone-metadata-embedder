@@ -31,6 +31,7 @@ ExifTool decodes each model's protobuf schema in a specific release:
 | Air 3S | 13.39 |
 | Mini 5 Pro | 13.52 |
 | Mavic 4 Pro | 13.59 (verified; may work earlier) |
+| Neo 2 | 13.60 (verified) |
 
 Newer models land in later releases — check the ExifTool change history. If your
 ExifTool is too old, the stream is recognised but no GPS is decoded, and
@@ -53,11 +54,16 @@ supported model. To use a specific binary instead, set
 
 `GPSDateTime` in a DJI stream is true UTC, so GPX/CoT timestamps, CSV
 `datetime_utc`, and `verify-sun` are correct without any timezone guessing.
+The Neo 2 stream is the exception: it carries no clock of its own, so
+ExifTool takes the file's `CreateDate` plus each sample's offset. That is
+still UTC, but `CreateDate` has whole seconds, so the clip can start up to a
+second early. On the clips we checked, the Neo 2's SRT clock was an hour
+off local time while the video's clock was correct UTC.
 Parrot records carry no wall-clock time; their UTC is the file's QuickTime
 `CreateDate` (UTC by specification) plus each sample's offset, so a wrong
 camera clock shifts the whole clip by the same amount.
 Field coverage varies by model (e.g. Air 3S includes gimbal angles; Mini 5 Pro
-is GPS + altitude only). CSV from an MP4 fills geo/altitude/`datetime_utc`/solar
+and Neo 2 are GPS + altitude only). CSV from an MP4 fills geo/altitude/`datetime_utc`/solar
 columns; SRT-only camera columns (iso, shutter, …) stay blank.
 
 ## Parrot Anafi
