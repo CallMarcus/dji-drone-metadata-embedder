@@ -86,7 +86,8 @@ def _srt_index(folder: Path) -> dict[str, Path]:
 
 def _decode_failure(schema: str | None, exc: Exception) -> str:
     """Name the model when ExifTool is new enough but still can't decode it
-    (Neo 2 at 13.59: "Unknown protocol"), instead of advising an upgrade."""
+    (a model it has no schema for yet, "Unknown protocol"), instead of
+    advising an upgrade."""
     ver = exiftool_version()
     if schema and ver and version_key(ver) >= version_key(decode_floor(schema)):
         model = schema.split(";")[0]

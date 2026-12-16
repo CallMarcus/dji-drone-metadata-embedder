@@ -120,22 +120,40 @@ def test_djmd_only_clip_treats_missing_gimbal_as_level(tmp_path, monkeypatch):
 
 
 def test_undecodable_model_is_named_not_blamed_on_the_version(tmp_path, monkeypatch):
-    _clip(tmp_path, "NEO.2.DJI_0080_D.MP4")
+    _clip(tmp_path, "DJI_0080_D.MP4")
 
     def fail(path):
         raise Mp4TelemetryError("needs ExifTool >= 13.05")
 
     monkeypatch.setattr(tl, "extract_samples", fail)
-    monkeypatch.setattr(tl, "exiftool_version", lambda: "13.59")
+    monkeypatch.setattr(tl, "exiftool_version", lambda: "13.69")
     warn = Warnings()
     r = tl.build_timeline(
-        tmp_path, warn=warn, probe=_probe(schema="dvtm_NEO2.proto;model_name:X")
+        tmp_path, warn=warn, probe=_probe(schema="dvtm_Future.proto;model_name:X")
     )
     assert len(r.clips) == 1 and r.clips[0].moments == []
     assert (
-        "cannot decode this model's video telemetry yet (dvtm_NEO2.proto)"
+        "cannot decode this model's video telemetry yet (dvtm_Future.proto)"
         in warn.text()
     )
+
+
+def test_model_below_its_floor_keeps_the_upgrade_advice(tmp_path, monkeypatch):
+    # Neo 2 under ExifTool 13.59: the fix is an upgrade, so the extractor's
+    # own "needs ExifTool >= 13.60" message must reach the user (#635).
+    _clip(tmp_path, "DJI_0080_D.MP4")
+
+    def fail(path):
+        raise Mp4TelemetryError("needs ExifTool >= 13.60")
+
+    monkeypatch.setattr(tl, "extract_samples", fail)
+    monkeypatch.setattr(tl, "exiftool_version", lambda: "13.59")
+    warn = Warnings()
+    tl.build_timeline(
+        tmp_path, warn=warn, probe=_probe(schema="dvtm_NEO2.proto;model_name:X")
+    )
+    assert "needs ExifTool >= 13.60" in warn.text()
+    assert "cannot decode this model" not in warn.text()
 
 
 def test_unprobeable_clip_is_omitted_and_progress_reported(tmp_path):

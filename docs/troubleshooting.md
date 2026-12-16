@@ -95,7 +95,7 @@ iwr -useb https://raw.githubusercontent.com/CallMarcus/dji-drone-metadata-embedd
 ### "Telemetry stream present but no GPS decoded" / ExifTool too old
 
 Your ExifTool predates the decoder for that model (e.g. Ubuntu 24.04 ships
-12.76; Air 3S needs ≥ 13.39, Mini 5 Pro ≥ 13.52). Fix:
+12.76; Air 3S needs ≥ 13.39, Mini 5 Pro ≥ 13.52, Neo 2 ≥ 13.60). Fix:
 
     dji-embed doctor --install exiftool
 
@@ -250,7 +250,7 @@ from Windows.
 ### No reveal, tilt or pan markers on a clip
 
 These need gimbal angles. Mini 5 Pro, Neo and Avata 2 don't record them,
-ExifTool cannot yet decode Neo 2 video telemetry, and `--no-video-gimbal`
+Neo 2 video telemetry decodes without them, and `--no-video-gimbal`
 skips reading them from Air 3S and later videos. The command's warnings
 name each clip this affects.
 
