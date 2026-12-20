@@ -142,25 +142,18 @@ public partial class WorkspaceViewModel : FlowViewModel
     /// <summary>The source chip's first line: the folder or file name, or
     /// an invitation while nothing is picked.</summary>
     public string SourceTitle =>
-        SelectedFolder is { } d ? FolderName(d)
-        : SelectedFile is { } f ? Path.GetFileName(f)
+        SelectedFolder is { } d ? DisplayPath.Leaf(d)
+        : SelectedFile is { } f ? DisplayPath.Leaf(f)
         : "No footage yet";
 
     /// <summary>The source chip's second line: where the folder lives, or
     /// that a single file is loaded.</summary>
     public string SourceDetail =>
-        SelectedFolder is { } d ? Path.GetDirectoryName(TrimEnd(d)) ?? d
+        SelectedFolder is { } d ? DisplayPath.Parent(d)
         : SelectedFile is not null ? "Single file"
         : "Drop a folder, or pick one";
 
     public bool HasSource => SelectedFolder is not null || SelectedFile is not null;
-
-    private static string TrimEnd(string path) =>
-        path.Length > 1 ? path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : path;
-
-    /// <summary>A drive root ("D:\") has no file name; show it whole.</summary>
-    private static string FolderName(string path) =>
-        Path.GetFileName(TrimEnd(path)) is { Length: > 0 } n ? n : path;
 
     /// <summary>Recent folders that still exist — the hero's quick
     /// re-entry list (M5a), most-recent-first, rebuilt on every push.</summary>

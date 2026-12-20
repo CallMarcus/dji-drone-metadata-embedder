@@ -155,6 +155,23 @@ public class WorkspaceViewModelTests : IDisposable
         Assert.Equal("Single file", vm.SourceDetail);
     }
 
+    // Stored and shown paths are wire-format text: a Windows path must
+    // split the same on every OS, as the recent cards already do.
+    [Fact]
+    public void Source_chip_splits_either_separator()
+    {
+        var vm = Vm("unused");
+        vm.SelectedFolder = @"C:\Users\demo\flight";
+        Assert.Equal("flight", vm.SourceTitle);
+        Assert.Equal(@"C:\Users\demo", vm.SourceDetail);
+        vm.SelectedFolder = "/home/demo/flight/";
+        Assert.Equal("flight", vm.SourceTitle);
+        Assert.Equal("/home/demo", vm.SourceDetail);
+        vm.SelectedFolder = @"D:\";
+        Assert.Equal("D:", vm.SourceTitle);
+        Assert.Equal("", vm.SourceDetail);
+    }
+
     [Fact]
     public async Task Dropping_flight_logs_suggests_and_selects_flight_map()
     {
@@ -888,7 +905,7 @@ public class WorkspaceViewModelTests : IDisposable
     // the details gain a pointer to the app's own place for that, above
     // the stderr text the CLI wrote.
     [Fact]
-    public async Task Exiftool_missing_error_points_at_setup_above_stderr()
+    public async Task Exiftool_missing_error_points_at_the_tools_button_above_stderr()
     {
         var cli = FakeCli.WriteEventStream(_dir,
         [
@@ -901,7 +918,7 @@ public class WorkspaceViewModelTests : IDisposable
         Assert.Equal(FlowStep.Failed, vm.Step);
         Assert.Contains("ExifTool is missing", vm.ErrorMessage);
         Assert.StartsWith(
-            "The Setup mode shows whether ExifTool is available.\n\n",
+            "The Tools button at the top right shows whether ExifTool is available, and can install it.\n\n",
             vm.ErrorDetails);
         Assert.Contains("Note: 3 videos", vm.ErrorDetails);
     }
@@ -912,13 +929,13 @@ public class WorkspaceViewModelTests : IDisposable
         Assert.Null(FlowViewModel.FailureDetailsFor("boom", null));
         Assert.Equal("stderr", FlowViewModel.FailureDetailsFor("boom", "stderr"));
         Assert.Equal(
-            "The Setup mode shows whether ExifTool is available.",
+            "The Tools button at the top right shows whether ExifTool is available, and can install it.",
             FlowViewModel.FailureDetailsFor("… because ExifTool is missing.", null));
         Assert.Equal(
-            "The Setup mode shows whether ExifTool is available.\n\nstderr",
+            "The Tools button at the top right shows whether ExifTool is available, and can install it.\n\nstderr",
             FlowViewModel.FailureDetailsFor("… because ExifTool is missing.", "stderr"));
         Assert.Equal(
-            "The Setup mode shows whether ExifTool is available.",
+            "The Tools button at the top right shows whether ExifTool is available, and can install it.",
             FlowViewModel.FailureDetailsFor("ExifTool not found. Install it and try again.", null));
     }
 

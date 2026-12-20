@@ -551,7 +551,7 @@
                                                 <CheckBox Name="ExifToolCheck"
                                                           IsChecked="{Binding EmbedOptions.UseExifTool}"
                                                           Content="Also write GPS with ExifTool" />
-                                                <TextBlock Text="Writes GPS tags with ExifTool as well as ffmpeg. Embed needs ExifTool installed either way — the Setup mode checks for it."
+                                                <TextBlock Text="Writes GPS tags with ExifTool as well as ffmpeg. Embed needs ExifTool installed either way — the Tools button at the top right checks for it."
                                                            TextWrapping="Wrap"
                                                            Opacity="0.5" FontSize="11" />
                                                 <TextBlock Name="ExifToolMkvNote"
