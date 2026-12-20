@@ -1,0 +1,75 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:suki="clr-namespace:SukiUI.Controls;assembly=SukiUI"
+             xmlns:local="using:Mockups"
+             x:Class="Mockups.Convert">
+    <UserControl.Styles><StyleInclude Source="avares://Mockups/MockStyles.axaml" /></UserControl.Styles>
+    <Grid RowDefinitions="Auto,*" Margin="16">
+        <local:TopBar Name="Top" Grid.Row="0" Margin="0,0,0,14" />
+        <Grid Grid.Row="1" ColumnDefinitions="340,16,*">
+            <suki:GlassCard Grid.Column="0" Padding="18,16">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
+                        <Button Classes="Flat" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,12" IsEnabled="True">
+                            <TextBlock Text="Convert 4 flights to KML" FontSize="15" FontWeight="SemiBold" />
+                        </Button>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="Show command ›" FontSize="12" Opacity="0.6" />
+                            <TextBlock Text="Saves beside each log" Classes="muted" FontSize="11" />
+                        </DockPanel>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="3" Margin="0,0,0,14">
+                        <TextBlock Text="Convert" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Classes="muted" Text="Turns flight logs into files other apps read: Google Earth, spreadsheets, GIS, ATAK." />
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Spacing="14">
+<StackPanel Spacing="4"><TextBlock Classes="label" Text="Convert to" /><ComboBox HorizontalAlignment="Stretch" SelectedIndex="0"><ComboBoxItem>KML (Google Earth)</ComboBoxItem></ComboBox></StackPanel>
+<StackPanel Spacing="4"><TextBlock Classes="label" Text="Privacy" /><ComboBox HorizontalAlignment="Stretch" SelectedIndex="0"><ComboBoxItem>Exact</ComboBoxItem></ComboBox></StackPanel>
+<CheckBox Content="Camera footprint polygons" />
+<Expander Header="Advanced" HorizontalAlignment="Stretch" />
+                    </StackPanel></ScrollViewer>
+                </DockPanel>
+            </suki:GlassCard>
+            <suki:GlassCard Grid.Column="2" Padding="20,16">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,14">
+                        <TextBlock Text="What will be converted" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Classes="muted" Text="3 flight logs and 1 video with its own telemetry · 12 photos aren't flight data, so they're left out" />
+                    </StackPanel>
+                    <StackPanel>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,80,150">
+                                <TextBlock Classes="zone" Text="SOURCE" /><TextBlock Grid.Column="1" Classes="zone" Text="TELEMETRY" />
+                                <TextBlock Grid.Column="2" Classes="zone" Text="LENGTH" /><TextBlock Grid.Column="3" Classes="zone" Text="SAVES AS" />
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,80,150">
+                                <TextBlock Text="DJI_20260614101203_0001_D.SRT" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text=".SRT log" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="6:00" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill info" HorizontalAlignment="Left"><TextBlock Text="…0001_D.kml" /></Border>
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,80,150">
+                                <TextBlock Text="DJI_20260614103010_0002_D.SRT" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text=".SRT log" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="9:00" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill info" HorizontalAlignment="Left"><TextBlock Text="…0002_D.kml" /></Border>
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,80,150">
+                                <TextBlock Text="DJI_20260614110542_0003_D.SRT" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text=".SRT log" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="7:00" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill info" HorizontalAlignment="Left"><TextBlock Text="…0003_D.kml" /></Border>
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,80,150">
+                                <TextBlock Text="DJI_20260614112210_0004_D.MP4" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text="inside video" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="3:12" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill info" HorizontalAlignment="Left"><TextBlock Text="…0004_D.kml" /></Border>
+                            </Grid></Border>
+                        <TextBlock Classes="muted" FontSize="11" Margin="4,14,0,0"
+                                   Text="Drop a single file instead to convert just that one. The KML opens in Google Earth with the flight drawn at its recorded altitude." />
+                    </StackPanel>
+                </DockPanel>
+            </suki:GlassCard>
+        </Grid>
+    </Grid>
+</UserControl>

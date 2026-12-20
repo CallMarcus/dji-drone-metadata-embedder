@@ -1,0 +1,77 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:suki="clr-namespace:SukiUI.Controls;assembly=SukiUI"
+             xmlns:local="using:Mockups"
+             x:Class="Mockups.EmbedFailed">
+    <UserControl.Styles><StyleInclude Source="avares://Mockups/MockStyles.axaml" /></UserControl.Styles>
+    <Grid RowDefinitions="Auto,*" Margin="16">
+        <local:TopBar Name="Top" Grid.Row="0" Margin="0,0,0,14" />
+        <Grid Grid.Row="1" ColumnDefinitions="340,16,*">
+            <suki:GlassCard Grid.Column="0" Padding="18,16">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
+                        <Button Classes="Flat" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,12" IsEnabled="True">
+                            <TextBlock Text="Retry 1 video" FontSize="15" FontWeight="SemiBold" />
+                        </Button>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="Show command ›" FontSize="12" Opacity="0.6" />
+                            <TextBlock Text="The 2 that worked are kept" Classes="muted" FontSize="11" />
+                        </DockPanel>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="3" Margin="0,0,0,14">
+                        <TextBlock Text="Embed" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Classes="muted" Text="Writes GPS and flight data into copies of your videos. No re-encoding." />
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Spacing="14">
+<Grid ColumnDefinitions="*,12,*"><StackPanel Spacing="4"><TextBlock Classes="label" Text="Video container" /><ComboBox HorizontalAlignment="Stretch" SelectedIndex="0"><ComboBoxItem>MP4</ComboBoxItem></ComboBox></StackPanel><StackPanel Grid.Column="2" Spacing="4"><TextBlock Classes="label" Text="Privacy" /><ComboBox HorizontalAlignment="Stretch" SelectedIndex="0"><ComboBoxItem>Exact</ComboBoxItem></ComboBox></StackPanel></Grid><CheckBox Content="Record the launch point in the sidecar" /><Expander Header="Advanced" HorizontalAlignment="Stretch" />
+                    </StackPanel></ScrollViewer>
+                </DockPanel>
+            </suki:GlassCard>
+            <suki:GlassCard Grid.Column="2" Padding="20,16">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,14">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="2 embedded, 1 failed" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Border Classes="pill err" VerticalAlignment="Center"><TextBlock Text="NEEDS ATTENTION" /></Border>
+                        </StackPanel>
+                        <TextBlock Classes="muted" Text="Your originals weren't touched, including the one that failed." />
+                    </StackPanel>
+                    <StackPanel>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,80,150">
+                                <TextBlock Classes="zone" Text="VIDEO" /><TextBlock Grid.Column="1" Classes="zone" Text="FLIGHT LOG" />
+                                <TextBlock Grid.Column="2" Classes="zone" Text="SIZE" /><TextBlock Grid.Column="3" Classes="zone" Text="RESULT" />
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,80,150">
+                                <TextBlock Text="DJI_20260614101203_0001_D.MP4" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text=".SRT found" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="3.1 GB" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill ok" HorizontalAlignment="Left"><TextBlock Text="✓ Embedded" /></Border>
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,80,150">
+                                <TextBlock Text="DJI_20260614103010_0002_D.MP4" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text=".SRT found" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="4.0 GB" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill err" HorizontalAlignment="Left"><TextBlock Text="Failed" /></Border>
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,80,150">
+                                <TextBlock Text="DJI_20260614110542_0003_D.MP4" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text=".SRT found" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="3.6 GB" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill ok" HorizontalAlignment="Left"><TextBlock Text="✓ Embedded" /></Border>
+                            </Grid></Border>
+                        <Border Background="#FDF1F0" CornerRadius="10" Padding="16,14" Margin="0,16,0,0">
+                            <StackPanel Spacing="8">
+                                <TextBlock Text="…0002_D.MP4: the drive ran out of space" FontWeight="SemiBold" FontSize="13" />
+                                <TextBlock Classes="muted" Text="The copy needs about 4.0 GB and the drive has 1.1 GB free. Free some space, or choose another output folder under Advanced, then retry." />
+                                <Expander Header="Technical details" HorizontalAlignment="Stretch" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button><TextBlock Text="Copy details" FontSize="12" /></Button>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </DockPanel>
+            </suki:GlassCard>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,0 +1,88 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:suki="clr-namespace:SukiUI.Controls;assembly=SukiUI"
+             xmlns:local="using:Mockups"
+             x:Class="Mockups.Verify">
+    <UserControl.Styles><StyleInclude Source="avares://Mockups/MockStyles.axaml" /></UserControl.Styles>
+    <Grid RowDefinitions="Auto,*" Margin="16">
+        <local:TopBar Name="Top" Grid.Row="0" Margin="0,0,0,14" />
+        <Grid Grid.Row="1" ColumnDefinitions="340,16,*">
+            <suki:GlassCard Grid.Column="0" Padding="18,16">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
+                        <Button Classes="" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,12" IsEnabled="True">
+                            <TextBlock Text="Check again" FontSize="15" FontWeight="SemiBold" />
+                        </Button>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="Show command ›" FontSize="12" Opacity="0.6" />
+                            <TextBlock Text="Ran automatically · nothing changed" Classes="muted" FontSize="11" />
+                        </DockPanel>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="3" Margin="0,0,0,14">
+                        <TextBlock Text="Verify" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Classes="muted" Text="Read-only checks on your footage. Nothing is written." />
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"><StackPanel Spacing="14">
+<StackPanel Spacing="6"><TextBlock Classes="label" Text="What to check" />
+<RadioButton GroupName="v" Content="Metadata" /><RadioButton GroupName="v" Content="Video and log pairing" IsChecked="True" /><RadioButton GroupName="v" Content="Sun position" IsEnabled="False" />
+<TextBlock Classes="muted" FontSize="11" Text="Sun position checks one log or video. Drop a single file." /></StackPanel>
+<Expander Header="Advanced" HorizontalAlignment="Stretch" />
+                    </StackPanel></ScrollViewer>
+                </DockPanel>
+            </suki:GlassCard>
+            <suki:GlassCard Grid.Column="2" Padding="20,16">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="6" Margin="0,0,0,14">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <TextBlock Text="3 of 5 videos pair cleanly" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center" />
+                            <Border Classes="pill warn" VerticalAlignment="Center"><TextBlock Text="2 TO LOOK AT" /></Border>
+                        </StackPanel>
+                        <TextBlock Classes="muted" Text="Each video compared with its flight log: start time and length. Drift over 1 s is flagged." />
+                    </StackPanel>
+                    <StackPanel>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,80,150">
+                                <TextBlock Classes="zone" Text="VIDEO" /><TextBlock Grid.Column="1" Classes="zone" Text="FLIGHT LOG" />
+                                <TextBlock Grid.Column="2" Classes="zone" Text="DRIFT" /><TextBlock Grid.Column="3" Classes="zone" Text="RESULT" />
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,80,150">
+                                <TextBlock Text="DJI_20260614101203_0001_D.MP4" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text=".SRT found" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="0.0 s" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill ok" HorizontalAlignment="Left"><TextBlock Text="✓ Pairs" /></Border>
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,80,150">
+                                <TextBlock Text="DJI_20260614103010_0002_D.MP4" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text=".SRT found" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="0.1 s" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill ok" HorizontalAlignment="Left"><TextBlock Text="✓ Pairs" /></Border>
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,80,150">
+                                <TextBlock Text="DJI_20260614110542_0003_D.MP4" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text=".SRT found" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="2.4 s" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill warn" HorizontalAlignment="Left"><TextBlock Text="Drifts 2.4 s" /></Border>
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,80,150">
+                                <TextBlock Text="DJI_20260614112210_0004_D.MP4" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text="inside video" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="—" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill ok" HorizontalAlignment="Left"><TextBlock Text="✓ Built in" /></Border>
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,80,150">
+                                <TextBlock Text="DJI_0007.MP4" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text="none" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="—" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill warn" HorizontalAlignment="Left"><TextBlock Text="No flight log" /></Border>
+                            </Grid></Border>
+                        <Border Background="#FFF8EA" CornerRadius="10" Padding="14,12" Margin="0,16,0,0">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="What drift means here" FontWeight="SemiBold" FontSize="13" />
+                                <TextBlock Classes="muted" Text="The log for …0003 runs 2.4 s longer than its video, so map playback will sit 2.4 s off from the footage. Usually harmless; it matters if you match frames to positions." />
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+                </DockPanel>
+            </suki:GlassCard>
+        </Grid>
+    </Grid>
+</UserControl>

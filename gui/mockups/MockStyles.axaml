@@ -1,0 +1,67 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="TextBlock.zone">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+        <Setter Property="Opacity" Value="0.55" />
+    </Style>
+    <Style Selector="TextBlock.muted">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Opacity" Value="0.6" />
+        <Setter Property="TextWrapping" Value="Wrap" />
+    </Style>
+    <Style Selector="TextBlock.label">
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="Opacity" Value="0.7" />
+    </Style>
+    <!-- Mode tabs: a segmented strip in the top bar -->
+    <Style Selector="Border.tab">
+        <Setter Property="Padding" Value="14,7" />
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Border.tab.selected">
+        <Setter Property="Background" Value="#D3E0FB" />
+    </Style>
+    <Style Selector="Border.tab TextBlock">
+        <Setter Property="FontSize" Value="13" />
+    </Style>
+    <Style Selector="Border.tab.selected TextBlock">
+        <Setter Property="Foreground" Value="#1D4FD8" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.chip">
+        <Setter Property="Background" Value="#F7F7F8" />
+        <Setter Property="BorderBrush" Value="#1F000000" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="10" />
+        <Setter Property="Padding" Value="12,6" />
+    </Style>
+    <Style Selector="Border.pill">
+        <Setter Property="CornerRadius" Value="9" />
+        <Setter Property="Padding" Value="8,2" />
+    </Style>
+    <Style Selector="Border.pill TextBlock">
+        <Setter Property="FontSize" Value="11" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.ok"><Setter Property="Background" Value="#DDF3E4" /></Style>
+    <Style Selector="Border.ok TextBlock"><Setter Property="Foreground" Value="#1C7A3E" /></Style>
+    <Style Selector="Border.info"><Setter Property="Background" Value="#E1E9FB" /></Style>
+    <Style Selector="Border.info TextBlock"><Setter Property="Foreground" Value="#2549B8" /></Style>
+    <Style Selector="Border.warn"><Setter Property="Background" Value="#FCEFD6" /></Style>
+    <Style Selector="Border.warn TextBlock"><Setter Property="Foreground" Value="#9A5B00" /></Style>
+    <Style Selector="Border.err"><Setter Property="Background" Value="#FBE0DE" /></Style>
+    <Style Selector="Border.err TextBlock"><Setter Property="Foreground" Value="#B3261E" /></Style>
+    <Style Selector="Border.quiet"><Setter Property="Background" Value="#EDEDEF" /></Style>
+    <Style Selector="Border.quiet TextBlock"><Setter Property="Foreground" Value="#666" /></Style>
+    <Style Selector="Button.link">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Padding" Value="0" />
+    </Style>
+    <Style Selector="Border.row">
+        <Setter Property="Padding" Value="4,9" />
+        <Setter Property="BorderBrush" Value="#12000000" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+    </Style>
+</Styles>

@@ -1,0 +1,66 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:suki="clr-namespace:SukiUI.Controls;assembly=SukiUI"
+             xmlns:local="using:Mockups"
+             x:Class="Mockups.FlightSaved">
+    <UserControl.Styles><StyleInclude Source="avares://Mockups/MockStyles.axaml" /></UserControl.Styles>
+    <Grid RowDefinitions="Auto,*" Margin="16">
+        <local:TopBar Name="Top" Grid.Row="0" Margin="0,0,0,14" />
+        <Grid Grid.Row="1" ColumnDefinitions="340,16,*">
+            <suki:GlassCard Grid.Column="0" Padding="18,16" Opacity="1">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
+                        <Button Classes="Flat" HorizontalAlignment="Stretch" IsEnabled="False"
+                                HorizontalContentAlignment="Center" Padding="0,12">
+                            <TextBlock Text="✓ Saved" FontSize="15" FontWeight="SemiBold" />
+                        </Button>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="Show command ›" FontSize="12" Opacity="0.6" />
+                            <TextBlock Text="Change an option to save again" Classes="muted" FontSize="11" />
+                        </DockPanel>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="3" Margin="0,0,0,14">
+                        <TextBlock Text="Flight map" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Classes="muted" Text="Every flight on one map, with playback. Reads the .SRT logs, or the video itself when there's no log." />
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="14">
+                            <DockPanel><ToggleSwitch DockPanel.Dock="Right" IsChecked="True" /><TextBlock Text="Include subfolders" VerticalAlignment="Center" /></DockPanel>
+                            <DockPanel><ToggleSwitch DockPanel.Dock="Right" IsChecked="False" /><TextBlock Text="3D terrain map" VerticalAlignment="Center" /></DockPanel>
+                            <Grid ColumnDefinitions="*,12,*">
+                                <StackPanel Spacing="4"><TextBlock Classes="label" Text="Map style" /><ComboBox HorizontalAlignment="Stretch" SelectedIndex="0"><ComboBoxItem>Standard</ComboBoxItem></ComboBox></StackPanel>
+                                <StackPanel Grid.Column="2" Spacing="4"><TextBlock Classes="label" Text="Privacy" /><ComboBox HorizontalAlignment="Stretch" SelectedIndex="0"><ComboBoxItem>Exact</ComboBoxItem></ComboBox></StackPanel>
+                            </Grid>
+                            <CheckBox Content="Airspace zones" />
+                            <Expander Header="Advanced" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </suki:GlassCard>
+            <!-- Right: draft preview. Toolbar sits ABOVE the map: the native
+                 WebView can't have anything drawn over it. -->
+            <suki:GlassCard Grid.Column="2" Padding="14">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="2,0,0,10">
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" Spacing="8">
+                            <Button><TextBlock Text="Show in folder" FontSize="12" /></Button><Button><TextBlock Text="Open in browser ↗" FontSize="12" /></Button>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <Border Classes="pill ok"><TextBlock Text="✓ SAVED" /></Border>
+                            <TextBlock Text="flightmap.html · in Bled June · just now" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </DockPanel>
+                    <Border DockPanel.Dock="Bottom" Margin="2,10,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <TextBlock Text="Replaced the older flightmap.html from 2 days ago." FontSize="11" Opacity="0.6" VerticalAlignment="Center" />
+                            
+                        </StackPanel>
+                    </Border>
+                    <Border CornerRadius="8" ClipToBounds="True">
+                        <Image Source="avares://Mockups/Assets/demo-flight.png" Stretch="UniformToFill" />
+                    </Border>
+                </DockPanel>
+            </suki:GlassCard>
+        </Grid>
+    </Grid>
+</UserControl>
