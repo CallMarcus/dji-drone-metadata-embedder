@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="Mockups.TopBar">
+    <Grid ColumnDefinitions="300,*,Auto">
+        <!-- SOURCE: one compact chip; recents live in its dropdown -->
+        <Border Grid.Column="0" Classes="chip" Name="SourceChip">
+            <DockPanel>
+                <TextBlock DockPanel.Dock="Right" Text="✕" FontSize="12" Opacity="0.5"
+                           VerticalAlignment="Center" Margin="10,0,0,0"
+                           IsVisible="{Binding HasSource}" />
+                <TextBlock DockPanel.Dock="Right" Text="▾" FontSize="13" Opacity="0.6"
+                           VerticalAlignment="Center" Margin="8,0,0,0" />
+                <PathIcon DockPanel.Dock="Left" Width="18" Height="18" Margin="0,0,10,0"
+                          Foreground="#1D4FD8"
+                          Data="M2,6 C2,4.9 2.9,4 4,4 L9,4 L11,6 L20,6 C21.1,6 22,6.9 22,8 L22,18 C22,19.1 21.1,20 20,20 L4,20 C2.9,20 2,19.1 2,18 Z" />
+                <StackPanel VerticalAlignment="Center" Spacing="1">
+                    <TextBlock Text="{Binding SourceTitle}" FontWeight="SemiBold" FontSize="13"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding SourceDetail}" FontSize="11" Opacity="0.6"
+                               TextTrimming="CharacterEllipsis" />
+                </StackPanel>
+            </DockPanel>
+        </Border>
+
+        <!-- MODE: a horizontal tab strip; Setup is gone from here -->
+        <Border Grid.Column="1" HorizontalAlignment="Center" Background="#F7F7F8"
+                CornerRadius="11" Padding="4" BorderBrush="#14000000" BorderThickness="1">
+            <ItemsControl ItemsSource="{Binding Tabs}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="2" /></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Classes="tab" Classes.selected="{Binding Selected}"
+                                Opacity="{Binding Opacity}">
+                            <TextBlock Text="{Binding Title}" />
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </Border>
+
+        <!-- SETUP: a health chip, not a mode -->
+        <Border Grid.Column="2" Classes="chip" Padding="10,8" Width="150"
+                Background="{Binding ToolsBackground}">
+            <StackPanel Orientation="Horizontal" Spacing="7">
+                <Ellipse Width="8" Height="8" Fill="{Binding ToolsDot}" VerticalAlignment="Center" />
+                <TextBlock Text="{Binding ToolsText}" FontSize="12" VerticalAlignment="Center" />
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

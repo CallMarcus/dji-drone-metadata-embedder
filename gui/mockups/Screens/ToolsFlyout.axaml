@@ -1,0 +1,97 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:suki="clr-namespace:SukiUI.Controls;assembly=SukiUI"
+             xmlns:local="using:Mockups"
+             x:Class="Mockups.ToolsFlyout">
+    <UserControl.Styles><StyleInclude Source="avares://Mockups/MockStyles.axaml" /></UserControl.Styles>
+    <Panel>
+    <Grid RowDefinitions="Auto,*" Margin="16">
+        <local:TopBar Name="Top" Grid.Row="0" Margin="0,0,0,14" />
+        <Grid Grid.Row="1" ColumnDefinitions="340,16,*">
+            <suki:GlassCard Grid.Column="0" Padding="18,16" Opacity="1">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
+                        <Button Classes="Flat" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,12" IsEnabled="False">
+                            <TextBlock Text="Embed 3 videos" FontSize="15" FontWeight="SemiBold" />
+                        </Button>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="Show command ›" FontSize="12" Opacity="0.6" />
+                            <TextBlock Text="Needs ExifTool — see the Tools chip" Classes="muted" FontSize="11" />
+                        </DockPanel>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="3" Margin="0,0,0,14">
+                        <TextBlock Text="Embed" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Classes="muted" Text="Writes GPS and flight data into copies of your videos. No re-encoding." />
+                    </StackPanel>
+                    <StackPanel Spacing="14">
+                        <Grid ColumnDefinitions="*,12,*">
+                            <StackPanel Spacing="4"><TextBlock Classes="label" Text="Video container" /><ComboBox HorizontalAlignment="Stretch" SelectedIndex="0"><ComboBoxItem>MP4</ComboBoxItem></ComboBox></StackPanel>
+                            <StackPanel Grid.Column="2" Spacing="4"><TextBlock Classes="label" Text="Privacy" /><ComboBox HorizontalAlignment="Stretch" SelectedIndex="0"><ComboBoxItem>Exact</ComboBoxItem></ComboBox></StackPanel>
+                        </Grid>
+                        <CheckBox Content="Record the launch point in the sidecar" />
+                        <Expander Header="Advanced" HorizontalAlignment="Stretch" />
+                    </StackPanel>
+                </DockPanel>
+            </suki:GlassCard>
+            <suki:GlassCard Grid.Column="2" Padding="20,16">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="4" Margin="0,0,0,14">
+                        <TextBlock Text="What's in this folder" FontSize="16" FontWeight="SemiBold" />
+                        <TextBlock Classes="muted" Text="5 videos · 3 with flight logs · 1 already carries its telemetry · 1 can't be embedded" />
+                    </StackPanel>
+                    <StackPanel>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,70,150">
+                                <TextBlock Classes="zone" Text="VIDEO" /><TextBlock Grid.Column="1" Classes="zone" Text="FLIGHT LOG" />
+                                <TextBlock Grid.Column="2" Classes="zone" Text="SIZE" /><TextBlock Grid.Column="3" Classes="zone" Text="WHAT HAPPENS" />
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,70,150">
+                                <TextBlock Text="DJI_20260614101203_0001_D.MP4" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text=".SRT found" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="3.1 GB" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill info" HorizontalAlignment="Left"><TextBlock Text="Will embed" /></Border>
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,70,150">
+                                <TextBlock Text="DJI_20260614103010_0002_D.MP4" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text=".SRT found" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="4.0 GB" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill info" HorizontalAlignment="Left"><TextBlock Text="Will embed" /></Border>
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,70,150">
+                                <TextBlock Text="DJI_20260614110542_0003_D.MP4" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text=".SRT found" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="3.6 GB" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill info" HorizontalAlignment="Left"><TextBlock Text="Will embed" /></Border>
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,70,150">
+                                <TextBlock Text="DJI_20260614112210_0004_D.MP4" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text="inside video" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="1.2 GB" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill quiet" HorizontalAlignment="Left"><TextBlock Text="Already has GPS" /></Border>
+                            </Grid></Border>
+                            <Border Classes="row"><Grid ColumnDefinitions="*,110,70,150">
+                                <TextBlock Text="DJI_0007.MP4" FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                <TextBlock Grid.Column="1" Text="none" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="2" Text="0.4 GB" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                                <Border Grid.Column="3" Classes="pill warn" HorizontalAlignment="Left"><TextBlock Text="Skipped: no log" /></Border>
+                            </Grid></Border>
+                    </StackPanel>
+                </DockPanel>
+            </suki:GlassCard>
+        </Grid>
+    </Grid>
+    <Border HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,70,16,0" Width="330"
+            Background="White" CornerRadius="12" Padding="18,16" BoxShadow="0 8 28 0 #33000000">
+        <StackPanel Spacing="12">
+            <TextBlock Text="Tools" FontSize="15" FontWeight="SemiBold" />
+            <DockPanel><Border DockPanel.Dock="Right" Classes="pill ok"><TextBlock Text="✓ 7.1" /></Border><TextBlock Text="Video tools (FFmpeg)" VerticalAlignment="Center" /></DockPanel>
+            <StackPanel Spacing="6">
+                <DockPanel><Border DockPanel.Dock="Right" Classes="pill warn"><TextBlock Text="Missing" /></Border><TextBlock Text="Metadata tool (ExifTool)" VerticalAlignment="Center" /></DockPanel>
+                <TextBlock Classes="muted" FontSize="11" Text="Embed and photo maps need it. One download of the pinned, checksum-verified version." />
+                <Button Classes="Flat" HorizontalAlignment="Left"><TextBlock Text="Install ExifTool" FontSize="12" /></Button>
+            </StackPanel>
+            <Border Height="1" Background="#14000000" />
+            <TextBlock Text="Full report · Look for new versions: off" FontSize="11" Opacity="0.6" />
+        </StackPanel>
+    </Border>
+    </Panel>
+</UserControl>

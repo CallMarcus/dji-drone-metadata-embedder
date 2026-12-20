@@ -1,0 +1,80 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:suki="clr-namespace:SukiUI.Controls;assembly=SukiUI"
+             xmlns:local="using:Mockups"
+             x:Class="Mockups.Idle">
+    <UserControl.Styles><StyleInclude Source="avares://Mockups/MockStyles.axaml" /></UserControl.Styles>
+    <Grid RowDefinitions="Auto,*" Margin="16">
+        <local:TopBar Name="Top" Grid.Row="0" Margin="0,0,0,14" />
+        <Grid Grid.Row="1" ColumnDefinitions="340,16,*">
+            <suki:GlassCard Grid.Column="0" Padding="18,16" Opacity="0.55">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
+                        <Button Classes="Flat" HorizontalAlignment="Stretch" IsEnabled="False"
+                                HorizontalContentAlignment="Center" Padding="0,12">
+                            <TextBlock Text="Save flight map" FontSize="15" FontWeight="SemiBold" />
+                        </Button>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="Show command ›" FontSize="12" Opacity="0.6" />
+                            <TextBlock Text="Pick footage to see a preview first" Classes="muted" FontSize="11" />
+                        </DockPanel>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="3" Margin="0,0,0,14">
+                        <TextBlock Text="Flight map" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Classes="muted" Text="Every flight on one map, with playback. Reads the .SRT logs, or the video itself when there's no log." />
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="14">
+                            <DockPanel><ToggleSwitch DockPanel.Dock="Right" IsChecked="True" /><TextBlock Text="Include subfolders" VerticalAlignment="Center" /></DockPanel>
+                            <DockPanel><ToggleSwitch DockPanel.Dock="Right" IsChecked="False" /><TextBlock Text="3D terrain map" VerticalAlignment="Center" /></DockPanel>
+                            <Grid ColumnDefinitions="*,12,*">
+                                <StackPanel Spacing="4"><TextBlock Classes="label" Text="Map style" /><ComboBox HorizontalAlignment="Stretch" SelectedIndex="0"><ComboBoxItem>Standard</ComboBoxItem></ComboBox></StackPanel>
+                                <StackPanel Grid.Column="2" Spacing="4"><TextBlock Classes="label" Text="Privacy" /><ComboBox HorizontalAlignment="Stretch" SelectedIndex="0"><ComboBoxItem>Exact</ComboBoxItem></ComboBox></StackPanel>
+                            </Grid>
+                            <CheckBox Content="Airspace zones" />
+                            <Expander Header="Advanced" HorizontalAlignment="Stretch" />
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </suki:GlassCard>
+            <!-- Right: the whole pane is the drop target; recents are cards -->
+            <Border Grid.Column="2" CornerRadius="14" ClipToBounds="True">
+                <Panel>
+                    <Image Source="avares://DjiEmbed.Gui/Assets/home-background.png" Stretch="UniformToFill" />
+                    <Border Background="#B30B121C" />
+                    <DockPanel Margin="28">
+                        <StackPanel DockPanel.Dock="Bottom" Spacing="10">
+                            <TextBlock Text="RECENT" Classes="zone" Foreground="White" />
+                            <UniformGrid Columns="3">
+                                <Border Background="#26FFFFFF" CornerRadius="10" Padding="14,10" Margin="0,0,10,0">
+                                    <StackPanel Spacing="2"><TextBlock Text="Bled, June" Foreground="White" FontWeight="SemiBold" /><TextBlock Text="3 flights · 12 photos · 6 days ago" Foreground="White" Opacity="0.7" FontSize="11" /></StackPanel>
+                                </Border>
+                                <Border Background="#26FFFFFF" CornerRadius="10" Padding="14,10" Margin="0,0,10,0">
+                                    <StackPanel Spacing="2"><TextBlock Text="Harbour panoramas" Foreground="White" FontWeight="SemiBold" /><TextBlock Text="8 panoramas · 3 weeks ago" Foreground="White" Opacity="0.7" FontSize="11" /></StackPanel>
+                                </Border>
+                                <Border Background="#26FFFFFF" CornerRadius="10" Padding="14,10">
+                                    <StackPanel Spacing="2"><TextBlock Text="Coast survey" Foreground="White" FontWeight="SemiBold" /><TextBlock Text="11 videos · 2 months ago" Foreground="White" Opacity="0.7" FontSize="11" /></StackPanel>
+                                </Border>
+                            </UniformGrid>
+                        </StackPanel>
+                        <Border BorderBrush="#99FFFFFF" BorderThickness="2" CornerRadius="14" Margin="0,0,0,24"
+                                Background="#14FFFFFF">
+                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12">
+                                <Image Source="avares://DjiEmbed.Gui/Assets/app-icon.png" Width="52" Height="52" />
+                                <TextBlock Text="Drop a folder of footage anywhere" Foreground="White"
+                                           FontSize="22" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                <TextBlock Text="Photos, drone videos, .SRT flight logs. You'll see the result before anything is saved, and everything stays on this computer."
+                                           Foreground="White" Opacity="0.75" FontSize="13" TextWrapping="Wrap"
+                                           TextAlignment="Center" MaxWidth="420" />
+                                <StackPanel Orientation="Horizontal" Spacing="10" HorizontalAlignment="Center" Margin="0,6,0,0">
+                                    <Button Classes="Flat"><TextBlock Text="Choose a folder…" /></Button>
+                                    <Button Background="#26FFFFFF"><TextBlock Text="Choose a file…" Foreground="White" /></Button>
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                    </DockPanel>
+                </Panel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

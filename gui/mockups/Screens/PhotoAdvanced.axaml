@@ -1,0 +1,76 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:suki="clr-namespace:SukiUI.Controls;assembly=SukiUI"
+             xmlns:local="using:Mockups"
+             x:Class="Mockups.PhotoAdvanced">
+    <UserControl.Styles><StyleInclude Source="avares://Mockups/MockStyles.axaml" /></UserControl.Styles>
+    <Panel>
+    <Grid RowDefinitions="Auto,*" Margin="16">
+        <local:TopBar Name="Top" Grid.Row="0" Margin="0,0,0,14" />
+        <Grid Grid.Row="1" ColumnDefinitions="340,16,*">
+            <suki:GlassCard Grid.Column="0" Padding="18,16">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Bottom" Spacing="8" Margin="0,12,0,0">
+                        <Button Classes="Flat" HorizontalAlignment="Stretch" HorizontalContentAlignment="Center" Padding="0,12">
+                            <TextBlock Text="Save photo map" FontSize="15" FontWeight="SemiBold" />
+                        </Button>
+                        <DockPanel>
+                            <TextBlock DockPanel.Dock="Right" Text="Show command ›" FontSize="12" Opacity="0.6" />
+                            <TextBlock Text="Saves to Desktop\holiday-map.html" Classes="muted" FontSize="11" />
+                        </DockPanel>
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="3" Margin="0,0,0,14">
+                        <TextBlock Text="Photo map" FontSize="18" FontWeight="SemiBold" />
+                        <TextBlock Classes="muted" Text="A pin for every photo with GPS, linked to the original." />
+                    </StackPanel>
+                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                        <StackPanel Spacing="14">
+                            <DockPanel><ToggleSwitch DockPanel.Dock="Right" IsChecked="True" /><TextBlock Text="Include subfolders" VerticalAlignment="Center" /></DockPanel>
+                            <StackPanel Spacing="4"><TextBlock Classes="label" Text="Map style" /><ComboBox HorizontalAlignment="Stretch" SelectedIndex="0"><ComboBoxItem>Standard</ComboBoxItem></ComboBox></StackPanel>
+                            <StackPanel Spacing="4"><TextBlock Classes="label" Text="Privacy" /><ComboBox HorizontalAlignment="Stretch" SelectedIndex="0"><ComboBoxItem>Fuzz to ~100 m</ComboBoxItem></ComboBox></StackPanel>
+                            <TextBlock Classes="muted" FontSize="11" Text="Linked originals still carry exact GPS in their EXIF." />
+                            <CheckBox Content="Link pins to the original photos" IsChecked="True" />
+                            <StackPanel Spacing="6">
+                                <TextBlock Classes="label" Text="Show in pop-ups" />
+                                <WrapPanel>
+                                    <CheckBox Content="Name" IsChecked="True" Margin="0,0,12,4" />
+                                    <CheckBox Content="Time" IsChecked="True" Margin="0,0,12,4" />
+                                    <CheckBox Content="Camera" Margin="0,0,12,4" />
+                                    <CheckBox Content="Altitude" Margin="0,0,12,4" />
+                                    <CheckBox Content="Credit" IsChecked="True" />
+                                </WrapPanel>
+                            </StackPanel>
+                            <Expander Header="Advanced" IsExpanded="True" HorizontalAlignment="Stretch">
+                                <StackPanel Spacing="12">
+                                    <CheckBox Content="Also export KML + GeoJSON" />
+                                    <CheckBox Content="Square pano thumbnails" />
+                                    <StackPanel Spacing="4"><TextBlock Classes="label" Text="Map title" /><TextBox PlaceholderText="(folder name)" /></StackPanel>
+                                    <StackPanel Spacing="4"><TextBlock Classes="label" Text="Save map to" />
+                                        <DockPanel><Button DockPanel.Dock="Right" Margin="8,0,0,0"><TextBlock Text="Choose…" FontSize="12" /></Button>
+                                        <TextBox Text="C:\Users\demo\Desktop\holiday-map.html" /></DockPanel></StackPanel>
+                                </StackPanel>
+                            </Expander>
+                        </StackPanel>
+                    </ScrollViewer>
+                </DockPanel>
+            </suki:GlassCard>
+            <suki:GlassCard Grid.Column="2" Padding="14">
+                <DockPanel>
+                    <DockPanel DockPanel.Dock="Top" Margin="2,0,0,10">
+                        <Button DockPanel.Dock="Right"><TextBlock Text="Open in browser ↗" FontSize="12" /></Button>
+                        <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                            <Border Classes="pill info"><TextBlock Text="DRAFT PREVIEW" /></Border>
+                            <TextBlock Text="3 photos mapped · 1 panorama" FontSize="12" Opacity="0.7" VerticalAlignment="Center" />
+                            <Border Classes="pill warn"><TextBlock Text="1 without GPS" /></Border>
+                        </StackPanel>
+                    </DockPanel>
+                    <Border CornerRadius="8" ClipToBounds="True">
+                        <Image Source="avares://Mockups/Assets/demo-photo.png" Stretch="UniformToFill" />
+                    </Border>
+                </DockPanel>
+            </suki:GlassCard>
+        </Grid>
+    </Grid>
+    
+    </Panel>
+</UserControl>
