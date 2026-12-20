@@ -47,6 +47,21 @@ public static class WorkspaceConverters
             return cut < 0 ? trimmed : trimmed[(cut + 1)..];
         });
 
+    /// <summary>A recent folder's parent path, the second line of its card
+    /// (#642). Split by hand like <see cref="FolderLeafName"/>; a root or a
+    /// bare name has no parent and shows nothing.</summary>
+    public static readonly FuncValueConverter<string?, string?> ParentFolder =
+        new(static p =>
+        {
+            if (p is null)
+            {
+                return null;
+            }
+            var trimmed = p.TrimEnd('/', '\\');
+            var cut = trimmed.LastIndexOfAny(['/', '\\']);
+            return cut < 0 ? "" : cut == 0 ? trimmed[..1] : trimmed[..cut];
+        });
+
     /// <summary>
     /// An existing map's age in words ("2 days ago"). The clock is read here
     /// so <see cref="RelativeTime"/> itself stays pure. It is read once per

@@ -1,3 +1,4 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
 using Avalonia.Input.Platform;
@@ -139,22 +140,26 @@ public class WorkspaceScreenTests
     }
 
     [AvaloniaFact]
-    public void Update_question_and_note_live_in_the_footer_and_hide_by_default()
+    public void Update_question_and_note_live_in_the_tools_panel_and_hide_by_default()
     {
-        // #319: nothing shows until the view model says so; the question
-        // brings its Yes/No, the note brings its release-page link, and
-        // neither disturbs the CLI escape-hatch link beside them.
+        // #319, moved by #642: nothing shows until the view model says so;
+        // the question brings its Yes/No, the note its release-page link.
         var vm = NewWorkspaceViewModel();
         var window = ShowWorkspace(vm);
-        var panels = window.GetVisualDescendants().OfType<StackPanel>().ToList();
-        var question = panels.Single(n => n.Name == "UpdateQuestion");
-        var note = panels.Single(n => n.Name == "UpdateNotePanel");
+        var chip = window.GetVisualDescendants().OfType<Button>()
+            .Single(b => b.Name == "ToolsChip");
+        chip.Flyout!.ShowAt(chip);
+        Dispatcher.UIThread.RunJobs();
+        var panel = (Control)((Flyout)chip.Flyout).Content!;
+        var panels = panel.GetVisualDescendants().OfType<StackPanel>().ToList();
+        var question = panels.Single(n => n.Name == "ToolsUpdateQuestion");
+        var note = panels.Single(n => n.Name == "ToolsUpdateNote");
         Assert.False(question.IsVisible);
         Assert.False(note.IsVisible);
 
         vm.Tools.ShowUpdateQuestion = true;
         Assert.True(question.IsVisible);
-        var labels = window.GetVisualDescendants().OfType<Button>()
+        var labels = panel.GetVisualDescendants().OfType<Button>()
             .Where(b => b.Name is "UpdateYes" or "UpdateNo")
             .Select(b => b.Command).ToList();
         Assert.Equal(2, labels.Count);
@@ -165,13 +170,80 @@ public class WorkspaceScreenTests
         var text = string.Join(" ", note.GetVisualDescendants()
             .OfType<TextBlock>().Select(t => t.Text ?? ""));
         Assert.Contains("99.0.0", text);
-        // The link's content is declared in XAML; its template only
-        // realises on the next layout pass, so read the Content directly.
-        var link = window.GetVisualDescendants().OfType<Button>()
+        var link = panel.GetVisualDescendants().OfType<Button>()
             .Single(b => b.Name == "UpdateReleaseLink");
         Assert.Contains("download page", ((TextBlock)link.Content!).Text);
+        // The left column keeps only the CLI escape-hatch link.
         Assert.Single(window.GetVisualDescendants().OfType<Button>(),
             b => b.Classes.Contains("footerLink"));
+    }
+
+    [AvaloniaFact]
+    public void Left_column_has_no_source_or_mode_cards()
+    {
+        var window = ShowWorkspace();
+        var names = window.GetVisualDescendants().OfType<Control>()
+            .Select(c => c.Name).ToHashSet();
+        foreach (var gone in new[] { "SourceCard", "ModeCard", "UpdateQuestion", "UpdateNotePanel" })
+        {
+            Assert.DoesNotContain(gone, names);
+        }
+    }
+
+    [AvaloniaFact]
+    public void Recent_cards_and_source_menu_share_the_choose_recent_command()
+    {
+        var (vm, folder, cleanup) = RecentsVm();
+        using var _ = cleanup;
+        var window = ShowWorkspace(vm);
+        Dispatcher.UIThread.RunJobs();
+        var card = window.GetVisualDescendants().OfType<ItemsControl>()
+            .Single(c => c.Name == "RecentFoldersList")
+            .GetVisualDescendants().OfType<Button>().Single();
+        Assert.Same(vm.ChooseRecentCommand, card.Command);
+        Assert.Equal(folder, card.CommandParameter);
+
+        var chip = window.GetVisualDescendants().OfType<Button>()
+            .Single(b => b.Name == "SourceChip");
+        chip.Flyout!.ShowAt(chip);
+        Dispatcher.UIThread.RunJobs();
+        var item = ((Control)((Flyout)chip.Flyout).Content!)
+            .GetVisualDescendants().OfType<ItemsControl>()
+            .Single(c => c.Name == "SourceMenuRecents")
+            .GetVisualDescendants().OfType<Button>().Single();
+        Assert.Same(vm.ChooseRecentCommand, item.Command);
+        Assert.Equal(folder, item.CommandParameter);
+    }
+
+    // #642's goal: at the default window size the action is reachable
+    // without scrolling, in every mode, with Advanced closed.
+    [AvaloniaFact]
+    public void Action_button_is_visible_without_scrolling_in_every_mode()
+    {
+        var dir = Directory.CreateTempSubdirectory("djiembed-fold").FullName;
+        try
+        {
+            foreach (var mode in WorkspaceMode.All)
+            {
+                var vm = NewWorkspaceViewModel();
+                vm.SelectedFolder = dir;
+                vm.SelectedMode = mode;
+                var window = ShowWorkspace(vm);
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+                var run = window.GetVisualDescendants().OfType<Button>()
+                    .Single(b => b.Name == "RunButton");
+                var bottom = run.TranslatePoint(
+                    new Avalonia.Point(0, run.Bounds.Height), window)!.Value.Y;
+                Assert.True(bottom <= 720 - 16,
+                    $"{mode.Title}: action ends at {bottom:0}");
+                window.Close();
+            }
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
     }
 
     [AvaloniaFact]
@@ -183,7 +255,7 @@ public class WorkspaceScreenTests
     }
 
     [AvaloniaFact]
-    public void Idle_pane_shows_the_welcome_hero()
+    public void Idle_pane_invites_a_drop()
     {
         var window = ShowWorkspace();
 
@@ -191,9 +263,7 @@ public class WorkspaceScreenTests
             i => i.Name == "IdleAppIcon" && i.Source is not null);
         var texts = window.GetVisualDescendants().OfType<TextBlock>()
             .Select(t => t.Text).ToList();
-        Assert.Contains("What do you want to make today?", texts);
-        Assert.Contains(texts, t =>
-            t?.Contains("GPS embedded into your videos") == true);
+        Assert.Contains("Drop a folder of footage anywhere", texts);
         Assert.Contains(texts, t =>
             t?.Contains("Everything stays on this computer") == true);
     }
@@ -1540,7 +1610,6 @@ public class WorkspaceScreenTests
 
             var byName = (string name) => window.GetVisualDescendants()
                 .OfType<Control>().Single(c => c.Name == name);
-            Assert.False(byName("SourceCard").IsEnabled);
             Assert.False(byName("ModeStrip").IsEnabled);
             Assert.False(byName("SourceChip").IsEnabled);
             Assert.False(byName("FlightOptionsPanel").IsEnabled);
@@ -1557,7 +1626,6 @@ public class WorkspaceScreenTests
             gate.SetResult();
             await run;
             Dispatcher.UIThread.RunJobs();
-            Assert.True(byName("SourceCard").IsEnabled);
             Assert.True(byName("ModeStrip").IsEnabled);
             Assert.True(byName("SourceChip").IsEnabled);
         }
