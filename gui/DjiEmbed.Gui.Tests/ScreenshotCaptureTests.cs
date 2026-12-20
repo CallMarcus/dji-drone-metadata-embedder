@@ -495,7 +495,6 @@ public class ScreenshotCaptureTests
         CaptureMode(pano, Png("mode-360-views"));
 
         var setup = NewVm();
-        setup.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Setup);
         setup.Step = FlowStep.Done;
         setup.AllGood = true;
         setup.SetupItems.Add(new SetupItem(

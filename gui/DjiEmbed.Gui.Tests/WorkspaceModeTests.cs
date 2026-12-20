@@ -6,13 +6,12 @@ namespace DjiEmbed.Gui.Tests;
 public class WorkspaceModeTests
 {
     [Fact]
-    public void Catalogue_has_the_seven_modes_in_strip_order() =>
+    public void Catalogue_has_the_six_modes_in_tab_order() =>
         Assert.Equal(
             [
                 WorkspaceModeKind.FlightMap, WorkspaceModeKind.PhotoMap,
                 WorkspaceModeKind.Embed, WorkspaceModeKind.Convert,
                 WorkspaceModeKind.Verify, WorkspaceModeKind.PanoEdit,
-                WorkspaceModeKind.Setup,
             ],
             WorkspaceMode.All.Select(m => m.Kind));
 
@@ -36,8 +35,6 @@ public class WorkspaceModeTests
         Assert.True(WorkspaceMode.Of(WorkspaceModeKind.Verify).Fits(photosOnly));
         Assert.False(WorkspaceMode.Of(WorkspaceModeKind.Convert).Fits(photosOnly));
         Assert.False(WorkspaceMode.Of(WorkspaceModeKind.FlightMap).Fits(photosOnly));
-        // Setup takes no source at all, so nothing ever fits it.
-        Assert.False(WorkspaceMode.Of(WorkspaceModeKind.Setup).Fits(photosOnly));
     }
 
     [Fact]
@@ -50,7 +47,6 @@ public class WorkspaceModeTests
     {
         Assert.All(WorkspaceMode.All, m => Assert.Equal(m.Kind switch
         {
-            WorkspaceModeKind.Setup => SourceKinds.None,
             WorkspaceModeKind.Convert or WorkspaceModeKind.Verify =>
                 SourceKinds.Folder | SourceKinds.File,
             _ => SourceKinds.Folder,

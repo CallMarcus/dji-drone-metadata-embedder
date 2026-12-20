@@ -15,10 +15,9 @@ namespace DjiEmbed.Gui.Services;
 /// </summary>
 public static class CommandBuilder
 {
-    /// <param name="folder">The source folder for modes that need one; ignored
-    /// for <see cref="WorkspaceModeKind.Setup"/>. Callers guarantee it is
-    /// non-null for folder-needing modes (a real path when running, or a
-    /// placeholder token when previewing).</param>
+    /// <param name="folder">The source folder. Callers guarantee it is
+    /// non-null (a real path when running, or a placeholder token when
+    /// previewing).</param>
     public static string[] Build(WorkspaceModeKind kind, string? folder) => kind switch
     {
         WorkspaceModeKind.FlightMap => FlightMap(folder!, FlightMapOptions.Defaults),
@@ -29,9 +28,11 @@ public static class CommandBuilder
         WorkspaceModeKind.Verify =>
             Verify(folder!, VerifyTelemetryOptions.Defaults),
         WorkspaceModeKind.PanoEdit => PanoEdit(folder!),
-        WorkspaceModeKind.Setup => ["doctor"],
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, null),
     };
+
+    /// <summary>The setup report's argv: plain doctor, no source.</summary>
+    public static string[] Doctor() => ["doctor"];
 
     /// <summary>
     /// The Flight map argv from typed <paramref name="opts"/> (GUI 2.0 spec,

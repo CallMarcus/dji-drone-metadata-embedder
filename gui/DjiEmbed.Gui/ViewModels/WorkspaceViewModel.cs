@@ -70,6 +70,14 @@ public partial class WorkspaceViewModel : FlowViewModel
         Tools = new ToolsViewModel(runner,
             () => CliPath ??= _cliResolver?.Invoke(), _stateStore,
             () => IsBusy);
+        Tools.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ToolsViewModel.IsInstalling))
+            {
+                OnPropertyChanged(nameof(CanRun));
+                RunCommand.NotifyCanExecuteChanged();
+            }
+        };
         foreach (var f in _stateStore.ExistingRecents())
         {
             RecentFolders.Add(f);
@@ -130,6 +138,29 @@ public partial class WorkspaceViewModel : FlowViewModel
     /// the clip).</summary>
     public string? SourceDisplay =>
         SelectedFolder ?? (SelectedFile is { } f ? Path.GetFileName(f) : null);
+
+    /// <summary>The source chip's first line: the folder or file name, or
+    /// an invitation while nothing is picked.</summary>
+    public string SourceTitle =>
+        SelectedFolder is { } d ? FolderName(d)
+        : SelectedFile is { } f ? Path.GetFileName(f)
+        : "No footage yet";
+
+    /// <summary>The source chip's second line: where the folder lives, or
+    /// that a single file is loaded.</summary>
+    public string SourceDetail =>
+        SelectedFolder is { } d ? Path.GetDirectoryName(TrimEnd(d)) ?? d
+        : SelectedFile is not null ? "Single file"
+        : "Drop a folder, or pick one";
+
+    public bool HasSource => SelectedFolder is not null || SelectedFile is not null;
+
+    private static string TrimEnd(string path) =>
+        path.Length > 1 ? path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar) : path;
+
+    /// <summary>A drive root ("D:\") has no file name; show it whole.</summary>
+    private static string FolderName(string path) =>
+        Path.GetFileName(TrimEnd(path)) is { Length: > 0 } n ? n : path;
 
     /// <summary>Recent folders that still exist — the hero's quick
     /// re-entry list (M5a), most-recent-first, rebuilt on every push.</summary>
@@ -196,6 +227,8 @@ public partial class WorkspaceViewModel : FlowViewModel
 
     partial void OnIsBusyChanged(bool value)
     {
+        Tools.InstallExifToolCommand.NotifyCanExecuteChanged();
+        ShowSetupReportCommand.NotifyCanExecuteChanged();
         OpenExistingMapCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(ShowRecentFolders));
     }
@@ -253,10 +286,12 @@ public partial class WorkspaceViewModel : FlowViewModel
 
     partial void OnPreviewUrlChanged(string? value) => RaiseGateChanged();
 
-    /// <summary>The action button lights up as soon as a run could work.</summary>
+    /// <summary>The action button lights up as soon as a run could work,
+    /// and stays dark while ExifTool installs (a run mid-install could
+    /// find half a tool).</summary>
     public bool CanRun =>
-        SelectedMode.Sources == SourceKinds.None
-        || SelectedFolder is not null || SelectedFile is not null;
+        (SelectedFolder is not null || SelectedFile is not null)
+        && !Tools.IsInstalling;
 
     /// <summary>Whether the Flight map options panel applies to the current mode.</summary>
     public bool IsFlightMapMode => SelectedMode.Kind == WorkspaceModeKind.FlightMap;
@@ -423,6 +458,9 @@ public partial class WorkspaceViewModel : FlowViewModel
         OnPropertyChanged(nameof(CommandPreview));
         OnPropertyChanged(nameof(PhotoLinksCannotReachOriginals));
         OnPropertyChanged(nameof(SourceDisplay));
+        OnPropertyChanged(nameof(SourceTitle));
+        OnPropertyChanged(nameof(SourceDetail));
+        OnPropertyChanged(nameof(HasSource));
         OnPropertyChanged(nameof(ConvertSaveApplies));
         OnPropertyChanged(nameof(VerifyValidateEnabled));
         OnPropertyChanged(nameof(VerifySunEnabled));
@@ -447,6 +485,9 @@ public partial class WorkspaceViewModel : FlowViewModel
         OnPropertyChanged(nameof(CanRun));
         OnPropertyChanged(nameof(CommandPreview));
         OnPropertyChanged(nameof(SourceDisplay));
+        OnPropertyChanged(nameof(SourceTitle));
+        OnPropertyChanged(nameof(SourceDetail));
+        OnPropertyChanged(nameof(HasSource));
         OnPropertyChanged(nameof(ConvertSaveApplies));
         OnPropertyChanged(nameof(VerifyValidateEnabled));
         OnPropertyChanged(nameof(VerifySunEnabled));
@@ -467,6 +508,7 @@ public partial class WorkspaceViewModel : FlowViewModel
         {
             _modeChosenByUser = true;
         }
+        DismissSetupReport();
         OnPropertyChanged(nameof(ShowModeSuggestion));
         OnPropertyChanged(nameof(CanRun));
         OnPropertyChanged(nameof(CommandPreview));
@@ -498,6 +540,7 @@ public partial class WorkspaceViewModel : FlowViewModel
     /// </summary>
     private void ResetDerivedSourceState()
     {
+        DismissSetupReport();
         ExistingMaps.Clear();
         Outputs.Clear();
         Warnings.Clear();
@@ -790,10 +833,9 @@ public partial class WorkspaceViewModel : FlowViewModel
     {
         // A run starting on a folder is the MRU signal (M5a) — before
         // anything can fail, so guard-blocked runs still count: the user
-        // chose to work with this folder. Setup ignores the source and
-        // file runs have no folder; neither pushes.
-        if (SelectedFile is null && SelectedFolder is { } mruFolder
-            && SelectedMode.Kind != WorkspaceModeKind.Setup)
+        // chose to work with this folder. File runs have no folder and
+        // don't push.
+        if (SelectedFile is null && SelectedFolder is { } mruFolder)
         {
             RememberFolder(mruFolder);
         }
@@ -826,12 +868,6 @@ public partial class WorkspaceViewModel : FlowViewModel
         // bare bindable property, so only captures guarantee a mid-scan
         // change cannot pair this run's folder with another mode.
         var mode = SelectedMode;
-        if (mode.Kind == WorkspaceModeKind.Setup)
-        {
-            ResetPreview();
-            await RunSetupAsync();
-            return;
-        }
         if (mode.Kind == WorkspaceModeKind.PanoEdit
             && SelectedFolder is { } panoFolder && SelectedFile is null)
         {
@@ -1124,10 +1160,61 @@ public partial class WorkspaceViewModel : FlowViewModel
             return true;
         });
 
+    /// <summary>The Tools popup's "Full report": today's setup checklist
+    /// in the right pane, from a fresh doctor run, without touching the
+    /// selected mode. A mode change, a new source or a run returns the
+    /// pane to normal, as after any other done state.</summary>
+    [RelayCommand(CanExecute = nameof(CanShowSetupReport))]
+    private async Task ShowSetupReport()
+    {
+        CliPath ??= _cliResolver?.Invoke();
+        if (!EnsureCli())
+        {
+            return;
+        }
+        IsBusy = true;
+        try
+        {
+            SetupItems.Clear();
+            VerifyCards.Clear();
+            VerifyHeadline = null;
+            AllGood = false;
+            ResetPreview();
+            await RunSetupAsync();
+            _showingSetupReport = Step == FlowStep.Done;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool CanShowSetupReport() => !IsBusy;
+
+    /// <summary>True while the pane shows the setup report rather than a
+    /// run's result: the report isn't tied to the mode or source, so
+    /// changing either takes it away.</summary>
+    private bool _showingSetupReport;
+
+    private void DismissSetupReport()
+    {
+        if (!_showingSetupReport)
+        {
+            return;
+        }
+        _showingSetupReport = false;
+        SetupItems.Clear();
+        AllGood = false;
+        if (Step == FlowStep.Done)
+        {
+            Step = FlowStep.Pick;
+        }
+    }
+
     private Task RunSetupAsync() => ExecuteFlowAsync(async () =>
     {
         var result = await RunCliAsync(
-            "Checking…", CommandBuilder.Build(WorkspaceModeKind.Setup, null));
+            "Checking…", CommandBuilder.Doctor());
         if (result.ExitCode != 0
             || result.Terminal is not { Kind: ProgressEventKind.Result } t)
         {
@@ -1139,6 +1226,8 @@ public partial class WorkspaceViewModel : FlowViewModel
             SetupItems.Add(item);
         }
         AllGood = t.Ok == true;
+        // The report is the freshest health check there is: the chip follows.
+        Tools.Apply(t.Summary);
         return true;
     });
 

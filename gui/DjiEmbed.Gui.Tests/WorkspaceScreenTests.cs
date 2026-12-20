@@ -100,12 +100,12 @@ public class WorkspaceScreenTests
     }
 
     [AvaloniaFact]
-    public void Mode_strip_shows_exactly_the_seven_modes()
+    public void Mode_strip_shows_exactly_the_six_modes()
     {
         var window = ShowWorkspace();
         var strip = window.GetVisualDescendants().OfType<ListBox>()
             .Single(l => l.Name == "ModeStrip");
-        Assert.Equal(7, strip.ItemCount);
+        Assert.Equal(6, strip.ItemCount);
     }
 
     [AvaloniaFact]
@@ -586,7 +586,7 @@ public class WorkspaceScreenTests
     {
         var window = ShowWorkspace();
         var vm = (WorkspaceViewModel)((WorkspaceView)window.Content!).DataContext!;
-        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Setup);
+        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Embed);
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
         var panel = window.GetVisualDescendants().OfType<Border>()

@@ -30,10 +30,10 @@ public class CommandBuilderTests
     }
 
     [Fact]
-    public void Setup_is_doctor_and_ignores_the_folder()
+    public void Doctor_is_the_bare_doctor_command()
     {
         string[] expected = ["doctor"];
-        Assert.Equal(expected, CommandBuilder.Build(WorkspaceModeKind.Setup, null));
+        Assert.Equal(expected, CommandBuilder.Doctor());
     }
 
     [Fact]

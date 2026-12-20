@@ -14,11 +14,10 @@ public enum WorkspaceModeKind
     Convert,
     Verify,
     PanoEdit,
-    Setup,
 }
 
-/// <summary>What the SOURCE area may hold for a mode (GUI 2.0 spec, M4a):
-/// a folder, a single telemetry file, or nothing (Setup).</summary>
+/// <summary>What the source may hold for a mode (GUI 2.0 spec, M4a):
+/// a folder or a single telemetry file.</summary>
 [Flags]
 public enum SourceKinds
 {
@@ -93,9 +92,6 @@ public sealed record WorkspaceMode(
         new(WorkspaceModeKind.PanoEdit, "360° views", "Open view editor",
             Sources: SourceKinds.Folder, Needs: MediaKinds.Photos,
             "The 360° view editor could not be started."),
-        new(WorkspaceModeKind.Setup, "Setup", "Check my setup",
-            Sources: SourceKinds.None, Needs: MediaKinds.None,
-            "The setup check could not be completed."),
     ];
 
     public static WorkspaceMode Of(WorkspaceModeKind kind) =>
