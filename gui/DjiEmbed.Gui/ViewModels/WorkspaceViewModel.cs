@@ -67,6 +67,17 @@ public partial class WorkspaceViewModel : FlowViewModel
             OnPropertyChanged(nameof(ShowDoneWarnings));
 
         _stateStore = stateStore ?? GuiStateStore.Ephemeral();
+        Tools = new ToolsViewModel(runner,
+            () => CliPath ??= _cliResolver?.Invoke(), _stateStore,
+            () => IsBusy);
+        Tools.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(ToolsViewModel.IsInstalling))
+            {
+                OnPropertyChanged(nameof(CanRun));
+                RunCommand.NotifyCanExecuteChanged();
+            }
+        };
         foreach (var f in _stateStore.ExistingRecents())
         {
             RecentFolders.Add(f);
@@ -110,6 +121,10 @@ public partial class WorkspaceViewModel : FlowViewModel
     /// <see cref="CommandPreview"/>.</summary>
     public PanoEditOptionsViewModel PanoOptions { get; } = new();
 
+    /// <summary>The top bar's Tools chip: tool health, the ExifTool
+    /// install and the launch update question (#642).</summary>
+    public ToolsViewModel Tools { get; }
+
     public IReadOnlyList<WorkspaceMode> Modes => WorkspaceMode.All;
 
     [ObservableProperty]
@@ -123,6 +138,22 @@ public partial class WorkspaceViewModel : FlowViewModel
     /// the clip).</summary>
     public string? SourceDisplay =>
         SelectedFolder ?? (SelectedFile is { } f ? Path.GetFileName(f) : null);
+
+    /// <summary>The source chip's first line: the folder or file name, or
+    /// an invitation while nothing is picked.</summary>
+    public string SourceTitle =>
+        SelectedFolder is { } d ? DisplayPath.Leaf(d)
+        : SelectedFile is { } f ? DisplayPath.Leaf(f)
+        : "No footage yet";
+
+    /// <summary>The source chip's second line: where the folder lives, or
+    /// that a single file is loaded.</summary>
+    public string SourceDetail =>
+        SelectedFolder is { } d ? DisplayPath.Parent(d)
+        : SelectedFile is not null ? "Single file"
+        : "Drop a folder, or pick one";
+
+    public bool HasSource => SelectedFolder is not null || SelectedFile is not null;
 
     /// <summary>Recent folders that still exist — the hero's quick
     /// re-entry list (M5a), most-recent-first, rebuilt on every push.</summary>
@@ -189,6 +220,8 @@ public partial class WorkspaceViewModel : FlowViewModel
 
     partial void OnIsBusyChanged(bool value)
     {
+        Tools.InstallExifToolCommand.NotifyCanExecuteChanged();
+        ShowSetupReportCommand.NotifyCanExecuteChanged();
         OpenExistingMapCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(ShowRecentFolders));
     }
@@ -246,10 +279,12 @@ public partial class WorkspaceViewModel : FlowViewModel
 
     partial void OnPreviewUrlChanged(string? value) => RaiseGateChanged();
 
-    /// <summary>The action button lights up as soon as a run could work.</summary>
+    /// <summary>The action button lights up as soon as a run could work,
+    /// and stays dark while ExifTool installs (a run mid-install could
+    /// find half a tool).</summary>
     public bool CanRun =>
-        SelectedMode.Sources == SourceKinds.None
-        || SelectedFolder is not null || SelectedFile is not null;
+        (SelectedFolder is not null || SelectedFile is not null)
+        && !Tools.IsInstalling;
 
     /// <summary>Whether the Flight map options panel applies to the current mode.</summary>
     public bool IsFlightMapMode => SelectedMode.Kind == WorkspaceModeKind.FlightMap;
@@ -416,6 +451,9 @@ public partial class WorkspaceViewModel : FlowViewModel
         OnPropertyChanged(nameof(CommandPreview));
         OnPropertyChanged(nameof(PhotoLinksCannotReachOriginals));
         OnPropertyChanged(nameof(SourceDisplay));
+        OnPropertyChanged(nameof(SourceTitle));
+        OnPropertyChanged(nameof(SourceDetail));
+        OnPropertyChanged(nameof(HasSource));
         OnPropertyChanged(nameof(ConvertSaveApplies));
         OnPropertyChanged(nameof(VerifyValidateEnabled));
         OnPropertyChanged(nameof(VerifySunEnabled));
@@ -440,6 +478,9 @@ public partial class WorkspaceViewModel : FlowViewModel
         OnPropertyChanged(nameof(CanRun));
         OnPropertyChanged(nameof(CommandPreview));
         OnPropertyChanged(nameof(SourceDisplay));
+        OnPropertyChanged(nameof(SourceTitle));
+        OnPropertyChanged(nameof(SourceDetail));
+        OnPropertyChanged(nameof(HasSource));
         OnPropertyChanged(nameof(ConvertSaveApplies));
         OnPropertyChanged(nameof(VerifyValidateEnabled));
         OnPropertyChanged(nameof(VerifySunEnabled));
@@ -460,6 +501,7 @@ public partial class WorkspaceViewModel : FlowViewModel
         {
             _modeChosenByUser = true;
         }
+        DismissSetupReport();
         OnPropertyChanged(nameof(ShowModeSuggestion));
         OnPropertyChanged(nameof(CanRun));
         OnPropertyChanged(nameof(CommandPreview));
@@ -491,6 +533,7 @@ public partial class WorkspaceViewModel : FlowViewModel
     /// </summary>
     private void ResetDerivedSourceState()
     {
+        DismissSetupReport();
         ExistingMaps.Clear();
         Outputs.Clear();
         Warnings.Clear();
@@ -602,122 +645,6 @@ public partial class WorkspaceViewModel : FlowViewModel
 
     [RelayCommand]
     private void OpenCliDiscovery() => _openCliDiscovery();
-
-    // ----- launch update note (#319) ------------------------------------
-    //
-    // Doctor's opt-in online check, reused: the app never has a consent of
-    // its own. At most once per UpdateCheck.MinInterval it runs a plain
-    // (offline) doctor to read the remembered choice; unknown → doctor's
-    // one-time question appears in the footer, and the answer goes back as
-    // `doctor --online` / `--offline` (the flag persists it, CLI and app
-    // agree from then on); yes → `doctor --online` and, if PyPI knows a
-    // newer version, a one-line note linking to the release page. Nothing
-    // is downloaded, nothing blocks, and every failure is silence.
-
-    /// <summary>Doctor's one-time question, shown only while the remembered
-    /// choice is unknown and this launch was due to ask.</summary>
-    [ObservableProperty]
-    public partial bool ShowUpdateQuestion { get; set; }
-
-    /// <summary>"Version X.Y.Z is available", or null when there is nothing
-    /// to say (current, offline, declined, not due).</summary>
-    [ObservableProperty]
-    public partial string? UpdateNote { get; set; }
-
-    private string _releasesUrl =
-        "https://github.com/CallMarcus/dji-drone-metadata-embedder/releases/latest";
-
-    /// <summary>The launch-time entry point; fire-and-forget from the app
-    /// shell, awaited by tests. <paramref name="now"/> is injectable so the
-    /// once-a-day gate is assertable.</summary>
-    internal async Task CheckForUpdatesAsync(DateTimeOffset? now = null)
-    {
-        var at = now ?? DateTimeOffset.UtcNow;
-        if (!UpdateCheck.IsDue(_stateStore.State.LastUpdateCheck, at))
-        {
-            return;
-        }
-        var status = await DoctorUpdateStatusAsync(online: null);
-        if (status is null)
-        {
-            return;
-        }
-        if (status.HardDisabled)
-        {
-            // DJIEMBED_NO_UPDATE_CHECK=1: settled for today, no question.
-            _stateStore.MarkUpdateCheck(at);
-            return;
-        }
-        switch (status.Consent)
-        {
-            case null:
-                ShowUpdateQuestion = true;
-                break;
-            case false:
-                _stateStore.MarkUpdateCheck(at);
-                break;
-            case true:
-                await RunOnlineCheckAsync(at);
-                break;
-        }
-    }
-
-    [RelayCommand]
-    private async Task AllowUpdateChecks()
-    {
-        ShowUpdateQuestion = false;
-        await RunOnlineCheckAsync(DateTimeOffset.UtcNow);
-    }
-
-    [RelayCommand]
-    private async Task DeclineUpdateChecks()
-    {
-        ShowUpdateQuestion = false;
-        await DoctorUpdateStatusAsync(online: false);
-        _stateStore.MarkUpdateCheck(DateTimeOffset.UtcNow);
-    }
-
-    [RelayCommand]
-    private void OpenReleasePage() => UrlLauncher(_releasesUrl);
-
-    private async Task RunOnlineCheckAsync(DateTimeOffset at)
-    {
-        var status = await DoctorUpdateStatusAsync(online: true);
-        _stateStore.MarkUpdateCheck(at);
-        if (status is { Newer: true, Latest: { } latest })
-        {
-            _releasesUrl = status.ReleasesUrl ?? _releasesUrl;
-            UpdateNote = $"Version {latest} is available";
-        }
-    }
-
-    /// <summary>One doctor run outside the flow's busy state: the UI keeps
-    /// working while it spawns. A missing CLI, a crash, or an older CLI
-    /// without the block all come back null — the note simply stays off.</summary>
-    private async Task<UpdateStatus?> DoctorUpdateStatusAsync(bool? online)
-    {
-        CliPath ??= _cliResolver?.Invoke();
-        if (CliPath is not { } cli)
-        {
-            return null;
-        }
-        string[] args = online switch
-        {
-            true => ["doctor", "--online"],
-            false => ["doctor", "--offline"],
-            null => ["doctor"],
-        };
-        try
-        {
-            var result = await Runner.RunAsync(cli, args);
-            return UpdateCheck.Parse(result.Terminal?.Summary);
-        }
-        catch (Exception e) when (e is System.ComponentModel.Win32Exception
-            or InvalidOperationException or IOException)
-        {
-            return null;
-        }
-    }
 
     [RelayCommand]
     private void ShowInFolder()
@@ -899,10 +826,9 @@ public partial class WorkspaceViewModel : FlowViewModel
     {
         // A run starting on a folder is the MRU signal (M5a) — before
         // anything can fail, so guard-blocked runs still count: the user
-        // chose to work with this folder. Setup ignores the source and
-        // file runs have no folder; neither pushes.
-        if (SelectedFile is null && SelectedFolder is { } mruFolder
-            && SelectedMode.Kind != WorkspaceModeKind.Setup)
+        // chose to work with this folder. File runs have no folder and
+        // don't push.
+        if (SelectedFile is null && SelectedFolder is { } mruFolder)
         {
             RememberFolder(mruFolder);
         }
@@ -935,12 +861,6 @@ public partial class WorkspaceViewModel : FlowViewModel
         // bare bindable property, so only captures guarantee a mid-scan
         // change cannot pair this run's folder with another mode.
         var mode = SelectedMode;
-        if (mode.Kind == WorkspaceModeKind.Setup)
-        {
-            ResetPreview();
-            await RunSetupAsync();
-            return;
-        }
         if (mode.Kind == WorkspaceModeKind.PanoEdit
             && SelectedFolder is { } panoFolder && SelectedFile is null)
         {
@@ -1233,10 +1153,61 @@ public partial class WorkspaceViewModel : FlowViewModel
             return true;
         });
 
+    /// <summary>The Tools popup's "Full report": today's setup checklist
+    /// in the right pane, from a fresh doctor run, without touching the
+    /// selected mode. A mode change, a new source or a run returns the
+    /// pane to normal, as after any other done state.</summary>
+    [RelayCommand(CanExecute = nameof(CanShowSetupReport))]
+    private async Task ShowSetupReport()
+    {
+        CliPath ??= _cliResolver?.Invoke();
+        if (!EnsureCli())
+        {
+            return;
+        }
+        IsBusy = true;
+        try
+        {
+            SetupItems.Clear();
+            VerifyCards.Clear();
+            VerifyHeadline = null;
+            AllGood = false;
+            ResetPreview();
+            await RunSetupAsync();
+            _showingSetupReport = Step == FlowStep.Done;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool CanShowSetupReport() => !IsBusy;
+
+    /// <summary>True while the pane shows the setup report rather than a
+    /// run's result: the report isn't tied to the mode or source, so
+    /// changing either takes it away.</summary>
+    private bool _showingSetupReport;
+
+    private void DismissSetupReport()
+    {
+        if (!_showingSetupReport)
+        {
+            return;
+        }
+        _showingSetupReport = false;
+        SetupItems.Clear();
+        AllGood = false;
+        if (Step == FlowStep.Done)
+        {
+            Step = FlowStep.Pick;
+        }
+    }
+
     private Task RunSetupAsync() => ExecuteFlowAsync(async () =>
     {
         var result = await RunCliAsync(
-            "Checking…", CommandBuilder.Build(WorkspaceModeKind.Setup, null));
+            "Checking…", CommandBuilder.Doctor());
         if (result.ExitCode != 0
             || result.Terminal is not { Kind: ProgressEventKind.Result } t)
         {
@@ -1248,6 +1219,8 @@ public partial class WorkspaceViewModel : FlowViewModel
             SetupItems.Add(item);
         }
         AllGood = t.Ok == true;
+        // The report is the freshest health check there is: the chip follows.
+        Tools.Apply(t.Summary);
         return true;
     });
 

@@ -8,7 +8,9 @@
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              mc:Ignorable="d" d:DesignWidth="1140" d:DesignHeight="720"
              x:Class="DjiEmbed.Gui.Views.WorkspaceView"
-             x:DataType="vm:WorkspaceViewModel">
+             x:DataType="vm:WorkspaceViewModel"
+             Background="Transparent"
+             DragDrop.AllowDrop="True">
 
     <UserControl.Styles>
         <Style Selector="TextBlock.zone">
@@ -18,10 +20,19 @@
             <Setter Property="Margin" Value="2,14,0,6" />
         </Style>
         <Style Selector="Rectangle.dropOutline">
-            <Setter Property="Stroke" Value="#809aa7c8" />
+            <Setter Property="Stroke" Value="#99FFFFFF" />
         </Style>
         <Style Selector="Border#DropZone.dragover Rectangle.dropOutline">
             <Setter Property="Stroke" Value="#6366f1" />
+        </Style>
+        <Style Selector="Button.recentCard">
+            <Setter Property="Background" Value="#26FFFFFF" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="14,10" />
+            <Setter Property="Margin" Value="0,0,10,0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
         </Style>
         <Style Selector="Button.footerLink, Button.copyLink, Button.quietLink">
             <Setter Property="Background" Value="Transparent" />
@@ -72,7 +83,9 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid ColumnDefinitions="420,*" Margin="16">
+    <Grid RowDefinitions="Auto,*" Margin="16">
+    <views:TopBar Grid.Row="0" Name="TopBar" Margin="0,0,0,12" />
+    <Grid Grid.Row="1" ColumnDefinitions="420,*">
 
         <!-- Left column: Source → Mode → Action -->
         <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto"
@@ -86,154 +99,7 @@
                                Opacity="0.7" FontSize="12"
                                TextWrapping="Wrap" TextDecorations="Underline" />
                 </Button>
-                <!-- Launch update note (#319): doctor's one-time question
-                     while the remembered choice is unknown, otherwise at
-                     most one quiet line with a link. Never a download. -->
-                <StackPanel DockPanel.Dock="Bottom" Name="UpdateQuestion"
-                            Margin="2,18,0,0" Spacing="6"
-                            IsVisible="{Binding ShowUpdateQuestion}">
-                    <TextBlock Text="Look for new versions when the app starts? One request to pypi.org for the latest version number; nothing about you or your files is sent."
-                               Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
-                    <StackPanel Orientation="Horizontal" Spacing="14">
-                        <Button Classes="quietLink" Name="UpdateYes"
-                                AutomationProperties.Name="Yes, look for new versions"
-                                Command="{Binding AllowUpdateChecksCommand}">
-                            <TextBlock Text="Yes" FontSize="12" TextDecorations="Underline" />
-                        </Button>
-                        <Button Classes="quietLink" Name="UpdateNo"
-                                AutomationProperties.Name="No, stay offline"
-                                Command="{Binding DeclineUpdateChecksCommand}">
-                            <TextBlock Text="No" FontSize="12" TextDecorations="Underline" />
-                        </Button>
-                    </StackPanel>
-                </StackPanel>
-                <StackPanel DockPanel.Dock="Bottom" Name="UpdateNotePanel"
-                            Orientation="Horizontal" Spacing="8" Margin="2,18,0,0"
-                            IsVisible="{Binding UpdateNote, Converter={x:Static ObjectConverters.IsNotNull}}">
-                    <TextBlock Text="{Binding UpdateNote}" FontSize="12"
-                               VerticalAlignment="Center" />
-                    <Button Classes="quietLink" Name="UpdateReleaseLink"
-                            AutomationProperties.Name="Open the download page"
-                            Command="{Binding OpenReleasePageCommand}">
-                        <TextBlock Text="open the download page →" FontSize="12"
-                                   Opacity="0.8" TextDecorations="Underline" />
-                    </Button>
-                </StackPanel>
-
                 <StackPanel>
-                    <TextBlock Classes="zone" Text="SOURCE" Margin="2,0,0,6" />
-                    <!-- SOURCE, MODE and the options panels freeze while a
-                         run is in flight (#340): the CLI strip's promise is
-                         "what is shown is what runs", so nothing that feeds
-                         it may change until the run ends. -->
-                    <suki:GlassCard Name="SourceCard" Padding="14"
-                                    IsEnabled="{Binding !IsBusy}">
-                        <StackPanel Spacing="10">
-                            <!-- Background must not be null: a null-background
-                                 Border is invisible to hit-testing, so drags
-                                 over the empty middle of the zone would never
-                                 reach AllowDrop (only the text would). -->
-                            <Border Name="DropZone" DragDrop.AllowDrop="True"
-                                    Background="Transparent"
-                                    CornerRadius="10">
-                                <Panel>
-                                    <Rectangle Classes="dropOutline"
-                                               StrokeThickness="2" StrokeDashArray="5,3"
-                                               RadiusX="10" RadiusY="10" />
-                                    <StackPanel Margin="20,30" Spacing="8"
-                                                HorizontalAlignment="Center">
-                                        <TextBlock Text="Drop a folder of footage here"
-                                                   FontSize="15"
-                                                   HorizontalAlignment="Center" />
-                                        <TextBlock Text="photos, drone videos with or without .SRT flight logs, or both — or a single .SRT/.MP4 to convert"
-                                                   Opacity="0.6" FontSize="12"
-                                                   HorizontalAlignment="Center"
-                                                   TextWrapping="Wrap"
-                                                   TextAlignment="Center" />
-                                    </StackPanel>
-                                </Panel>
-                            </Border>
-                            <StackPanel Name="RecentFoldersSection" Spacing="4"
-                                        IsVisible="{Binding ShowRecentFolders}">
-                                <TextBlock Text="Recent folders"
-                                           Opacity="0.6" FontSize="12" />
-                                <ItemsControl Name="RecentFoldersList"
-                                              ItemsSource="{Binding RecentFolders}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Spacing="2" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="x:String">
-                                            <Button Command="{Binding $parent[ItemsControl].((vm:WorkspaceViewModel)DataContext).ChooseRecentCommand}"
-                                                    CommandParameter="{Binding}"
-                                                    ToolTip.Tip="{Binding}"
-                                                    AutomationProperties.Name="{Binding}"
-                                                    HorizontalAlignment="Stretch"
-                                                    Background="Transparent"
-                                                    Padding="6,3">
-                                                <TextBlock Text="{Binding Converter={x:Static views:WorkspaceConverters.FolderLeafName}}"
-                                                           FontSize="12"
-                                                           TextTrimming="CharacterEllipsis" />
-                                            </Button>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                            <DockPanel IsVisible="{Binding SourceDisplay,
-                                           Converter={x:Static ObjectConverters.IsNotNull}}">
-                                <Button DockPanel.Dock="Right"
-                                        Command="{Binding ClearSourceCommand}"
-                                        AutomationProperties.Name="Remove source"
-                                        ToolTip.Tip="Remove">
-                                    <TextBlock Text="✕" FontSize="12" />
-                                </Button>
-                                <TextBlock Text="{Binding SourceDisplay}"
-                                           VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis"
-                                           Opacity="0.8" FontSize="12" />
-                            </DockPanel>
-                            <StackPanel Orientation="Horizontal" Spacing="8"
-                                        HorizontalAlignment="Center">
-                                <Button Name="ChooseFolderButton"
-                                        Click="OnChooseFolderClick">
-                                    <TextBlock Text="Choose a folder…" />
-                                </Button>
-                                <Button Name="ChooseFileButton"
-                                        Click="OnChooseFileClick">
-                                    <TextBlock Text="Choose a file…" />
-                                </Button>
-                            </StackPanel>
-                        </StackPanel>
-                    </suki:GlassCard>
-
-                    <TextBlock Classes="zone" Text="MODE" />
-                    <suki:GlassCard Name="ModeCard" Padding="8"
-                                    IsEnabled="{Binding !IsBusy}">
-                        <StackPanel Spacing="6">
-                            <ListBox Name="ModeStrip"
-                                     ItemsSource="{Binding Modes}"
-                                     SelectedItem="{Binding SelectedMode, Mode=TwoWay}">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:WorkspaceMode">
-                                        <TextBlock Text="{Binding Title}" Margin="4,2" />
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                            <!-- Shown only when the suggestion differs from
-                                 the selection: an explicit choice is kept
-                                 and the hint is how the guess is offered
-                                 instead of imposed (#476). -->
-                            <TextBlock Name="ModeSuggestionHint"
-                                       FontSize="11" Opacity="0.65" Margin="6,0,0,4"
-                                       TextWrapping="Wrap"
-                                       IsVisible="{Binding ShowModeSuggestion}"
-                                       Text="{Binding SuggestedMode,
-                                           Converter={x:Static views:WorkspaceConverters.SuggestedModeHint}}" />
-                        </StackPanel>
-                    </suki:GlassCard>
-
                     <Border Name="ExistingMapsPanel"
                             IsVisible="{Binding !!ExistingMaps.Count}">
                         <StackPanel>
@@ -685,7 +551,7 @@
                                                 <CheckBox Name="ExifToolCheck"
                                                           IsChecked="{Binding EmbedOptions.UseExifTool}"
                                                           Content="Also write GPS with ExifTool" />
-                                                <TextBlock Text="Writes GPS tags with ExifTool as well as ffmpeg. Embed needs ExifTool installed either way — the Setup mode checks for it."
+                                                <TextBlock Text="Writes GPS tags with ExifTool as well as ffmpeg. Embed needs ExifTool installed either way — the Tools button at the top right checks for it."
                                                            TextWrapping="Wrap"
                                                            Opacity="0.5" FontSize="11" />
                                                 <TextBlock Name="ExifToolMkvNote"
@@ -1021,10 +887,12 @@
         </ScrollViewer>
 
         <!-- Right column: the preview pane's four states -->
-        <suki:GlassCard Grid.Column="1" Margin="4,0,0,0" Padding="0">
+        <suki:GlassCard Grid.Column="1" Name="PreviewPane" Margin="4,0,0,0" Padding="0">
             <Panel>
 
-                <!-- Idle: the home screen reborn as the empty state. -->
+                <!-- Idle (#642): pick and drop live here. The whole window
+                     takes drops; this zone is the visible invitation and
+                     highlights while something is dragged over it. -->
                 <Panel IsVisible="{Binding ShowIdle}">
                     <Image Source="avares://DjiEmbed.Gui/Assets/home-background.png"
                            Stretch="UniformToFill" />
@@ -1032,26 +900,86 @@
                         <Border.Background>
                             <LinearGradientBrush StartPoint="0%,0%" EndPoint="0%,100%">
                                 <GradientStop Offset="0" Color="#990B121C" />
-                                <GradientStop Offset="1" Color="#660B121C" />
+                                <GradientStop Offset="1" Color="#B30B121C" />
                             </LinearGradientBrush>
                         </Border.Background>
                     </Border>
-                    <StackPanel VerticalAlignment="Bottom" Margin="28,0,28,28"
-                                Spacing="10">
-                        <Image Name="IdleAppIcon"
-                               Source="avares://DjiEmbed.Gui/Assets/app-icon.png"
-                               Width="52" Height="52"
-                               HorizontalAlignment="Left" />
-                        <TextBlock Text="What do you want to make today?"
-                                   FontSize="22" FontWeight="SemiBold"
-                                   Foreground="White" />
-                        <TextBlock Text="Flight maps and photo maps from your footage, GPS embedded into your videos, telemetry converted and verified."
-                                   Foreground="White" Opacity="0.85"
-                                   TextWrapping="Wrap" FontSize="13" />
-                        <TextBlock Text="Drop a folder on the left — the likely mode is picked for you. Everything stays on this computer."
-                                   Foreground="White" Opacity="0.75"
-                                   TextWrapping="Wrap" FontSize="13" />
-                    </StackPanel>
+                    <DockPanel Margin="28">
+                        <StackPanel DockPanel.Dock="Bottom" Name="RecentFoldersSection"
+                                    Spacing="8" Margin="0,20,0,0"
+                                    IsVisible="{Binding ShowRecentFolders}">
+                            <TextBlock Text="Recent folders" Foreground="White"
+                                       Opacity="0.7" FontSize="12" FontWeight="SemiBold" />
+                            <ItemsControl Name="RecentFoldersList"
+                                          ItemsSource="{Binding RecentFolders}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <UniformGrid Rows="1" Columns="3" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <Button Classes="recentCard"
+                                                Command="{Binding $parent[ItemsControl].((vm:WorkspaceViewModel)DataContext).ChooseRecentCommand}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip.Tip="{Binding}"
+                                                AutomationProperties.Name="{Binding}">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Text="{Binding Converter={x:Static views:WorkspaceConverters.FolderLeafName}}"
+                                                           Foreground="White" FontWeight="SemiBold"
+                                                           FontSize="13" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Converter={x:Static views:WorkspaceConverters.ParentFolder}}"
+                                                           Foreground="White" Opacity="0.65"
+                                                           FontSize="11" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </StackPanel>
+                        <!-- Background must not be null: a null-background
+                             Border is invisible to hit-testing (2026-08-09). -->
+                        <Border Name="DropZone" Background="#0DFFFFFF"
+                                CornerRadius="14">
+                            <Panel>
+                                <Rectangle Classes="dropOutline"
+                                           StrokeThickness="2" StrokeDashArray="5,3"
+                                           RadiusX="14" RadiusY="14" />
+                                <StackPanel Spacing="12" Margin="24"
+                                            HorizontalAlignment="Center"
+                                            VerticalAlignment="Center">
+                                    <Image Name="IdleAppIcon"
+                                           Source="avares://DjiEmbed.Gui/Assets/app-icon.png"
+                                           Width="48" Height="48"
+                                           HorizontalAlignment="Center" />
+                                    <TextBlock Text="Drop a folder of footage anywhere"
+                                               FontSize="22" FontWeight="SemiBold"
+                                               Foreground="White"
+                                               HorizontalAlignment="Center" />
+                                    <TextBlock Text="photos, drone videos with or without .SRT flight logs, or both — or a single .SRT/.MP4 to convert"
+                                               Foreground="White" Opacity="0.8" FontSize="13"
+                                               MaxWidth="460" TextWrapping="Wrap"
+                                               TextAlignment="Center"
+                                               HorizontalAlignment="Center" />
+                                    <TextBlock Text="Everything stays on this computer."
+                                               Foreground="White" Opacity="0.65" FontSize="12"
+                                               HorizontalAlignment="Center" />
+                                    <StackPanel Orientation="Horizontal" Spacing="10"
+                                                HorizontalAlignment="Center" Margin="0,6,0,0">
+                                        <Button Name="ChooseFolderButton" Classes="Flat"
+                                                Click="OnChooseFolderClick">
+                                            <TextBlock Text="Choose a folder…" />
+                                        </Button>
+                                        <Button Name="ChooseFileButton"
+                                                Background="#26FFFFFF" BorderBrush="#66FFFFFF"
+                                                Click="OnChooseFileClick">
+                                            <TextBlock Text="Choose a file…" Foreground="White" />
+                                        </Button>
+                                    </StackPanel>
+                                </StackPanel>
+                            </Panel>
+                        </Border>
+                    </DockPanel>
                 </Panel>
 
                 <!-- Running -->
@@ -1280,6 +1208,7 @@
 
             </Panel>
         </suki:GlassCard>
+    </Grid>
     </Grid>
 
 </UserControl>

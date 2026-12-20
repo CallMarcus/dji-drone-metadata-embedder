@@ -205,7 +205,8 @@ public abstract partial class FlowViewModel(
         {
             return stderr;
         }
-        const string pointer = "The Setup mode shows whether ExifTool is available.";
+        const string pointer =
+            "The Tools button at the top right shows whether ExifTool is available, and can install it.";
         return stderr is null ? pointer : pointer + "\n\n" + stderr;
     }
 

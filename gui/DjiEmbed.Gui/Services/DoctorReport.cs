@@ -38,6 +38,30 @@ public static class DoctorReport
         return items;
     }
 
+    /// <summary>Whether doctor reported <paramref name="tool"/> present
+    /// (true), reported it missing (false), or said nothing about it
+    /// (null: an older CLI, a malformed summary). Only an explicit
+    /// <c>present: false</c> counts as missing, so a key the CLI never
+    /// sent can't put a false alarm on the Tools chip.</summary>
+    public static bool? ToolPresence(JsonElement? summary, string tool)
+    {
+        if (summary is not { ValueKind: JsonValueKind.Object } s
+            || !s.TryGetProperty("tools", out var tools)
+            || tools.ValueKind != JsonValueKind.Object
+            || !tools.TryGetProperty(tool, out var t)
+            || t.ValueKind != JsonValueKind.Object
+            || !t.TryGetProperty("present", out var p))
+        {
+            return null;
+        }
+        return p.ValueKind switch
+        {
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            _ => null,
+        };
+    }
+
     /// <summary>The Windows installer bundles FFmpeg and ExifTool, so a
     /// reinstall restores them; the macOS app relies on Homebrew, and
     /// telling a Mac user to reinstall would send them nowhere (#572).

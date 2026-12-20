@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Controls.Shapes;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -65,6 +66,31 @@ public class DropZoneAffordanceTests
         var zone = window.GetVisualDescendants().OfType<Border>()
             .FirstOrDefault(b => b.Name == "DropZone");
         Assert.NotNull(zone);
+    }
+
+    // #642: pick and drop live in the preview pane's idle state now, not
+    // in the left column.
+    [AvaloniaFact]
+    public void Drop_zone_lives_in_the_preview_pane()
+    {
+        var window = ShowView(PickView());
+        var zone = window.GetVisualDescendants().OfType<Border>()
+            .Single(b => b.Name == "DropZone");
+        var pane = zone.GetVisualAncestors().OfType<Control>()
+            .First(a => a.Name == "PreviewPane");
+        Assert.Equal(1, Grid.GetColumn(pane));
+    }
+
+    // #642: a folder can be dropped anywhere in the window, so the whole
+    // view takes drops and hit-tests everywhere (a null background would
+    // let drags over empty space fall through).
+    [AvaloniaFact]
+    public void Whole_view_accepts_drops()
+    {
+        var view = PickView();
+        ShowView(view);
+        Assert.True(DragDrop.GetAllowDrop(view));
+        Assert.NotNull(view.Background);
     }
 
     [AvaloniaFact]

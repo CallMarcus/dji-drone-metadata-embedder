@@ -495,7 +495,6 @@ public class ScreenshotCaptureTests
         CaptureMode(pano, Png("mode-360-views"));
 
         var setup = NewVm();
-        setup.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Setup);
         setup.Step = FlowStep.Done;
         setup.AllGood = true;
         setup.SetupItems.Add(new SetupItem(
@@ -506,9 +505,19 @@ public class ScreenshotCaptureTests
     }
 
     private static void CaptureView(
-        Control view, string outPath, double width = 1140, double height = 720) =>
+        Control view, string outPath, double width = 1140, double height = 720)
+    {
+        // Doc pictures show a settled Tools chip, not the launch-time
+        // "Checking tools…" that no probe will ever answer here.
+        if (view.DataContext is WorkspaceViewModel { Tools.State: ToolsState.Checking } vm)
+        {
+            using var tools = System.Text.Json.JsonDocument.Parse(
+                """{"tools": {"ffmpeg": {"present": true, "version": "7.1"}, "exiftool": {"present": true, "version": "13.69"}}}""");
+            vm.Tools.Apply(tools.RootElement.Clone());
+        }
         Capture(new Window { Width = width, Height = height, Content = view },
             outPath);
+    }
 
     private static void Capture(Window window, string outPath)
     {

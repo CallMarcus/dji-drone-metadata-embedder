@@ -32,20 +32,12 @@ public static class WorkspaceConverters
     /// are wire-format text (the VerifyReport.FileName lesson). A bare
     /// root ("/", "\") has no leaf and falls back to the path itself.</summary>
     public static readonly FuncValueConverter<string?, string?> FolderLeafName =
-        new(static p =>
-        {
-            if (p is null)
-            {
-                return null;
-            }
-            var trimmed = p.TrimEnd('/', '\\');
-            if (trimmed.Length == 0)
-            {
-                return p;
-            }
-            var cut = trimmed.LastIndexOfAny(['/', '\\']);
-            return cut < 0 ? trimmed : trimmed[(cut + 1)..];
-        });
+        new(static p => p is null ? null : DisplayPath.Leaf(p));
+
+    /// <summary>A recent folder's parent path, the second line of its card
+    /// (#642). A root or a bare name has no parent and shows nothing.</summary>
+    public static readonly FuncValueConverter<string?, string?> ParentFolder =
+        new(static p => p is null ? null : DisplayPath.Parent(p));
 
     /// <summary>
     /// An existing map's age in words ("2 days ago"). The clock is read here

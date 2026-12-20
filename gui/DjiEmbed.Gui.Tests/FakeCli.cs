@@ -137,6 +137,44 @@ internal static class FakeCli
         string.Concat(lines.Select(l =>
             "echo '" + l.Replace("'", "'\\''") + "'\n"));
 
+    /// <summary>
+    /// A fake CLI for the ExifTool install flow: every invocation appends
+    /// its whole argv as one line to <paramref name="argsFile"/>. A
+    /// <c>doctor --install …</c> call either succeeds (plays
+    /// <paramref name="installLines"/>, drops a marker file) or fails with
+    /// <paramref name="installStderr"/> and exit 1; any other call plays
+    /// <paramref name="afterLines"/> once the marker exists, else
+    /// <paramref name="beforeLines"/>.
+    /// </summary>
+    internal static string WriteInstallable(string dir, string argsFile,
+        IEnumerable<string> beforeLines, IEnumerable<string> afterLines,
+        IEnumerable<string> installLines, bool installSucceeds,
+        string installStderr = "install failed")
+    {
+        var marker = Path.Combine(dir, "installed-" + Guid.NewGuid().ToString("N")[..6]);
+        if (IsWindows)
+        {
+            var install = installSucceeds
+                ? EchoLinesCmd(installLines) + $"type nul > \"{marker}\"\r\nexit /b 0\r\n"
+                : $"echo {installStderr} 1>&2\r\nexit /b 1\r\n";
+            return WriteScript(dir, "@echo off\r\n"
+                + $">> \"{argsFile}\" echo %*\r\n"
+                + "if \"%2\"==\"--install\" (\r\n" + install + ")\r\n"
+                + $"if exist \"{marker}\" (\r\n" + EchoLinesCmd(afterLines)
+                + "exit /b 0\r\n)\r\n"
+                + EchoLinesCmd(beforeLines) + "exit /b 0\r\n");
+        }
+        var installSh = installSucceeds
+            ? EchoLinesSh(installLines) + $"touch '{marker}'\nexit 0\n"
+            : $"echo '{installStderr}' >&2\nexit 1\n";
+        return WriteScript(dir, "#!/bin/sh\n"
+            + $"printf '%s\\n' \"$*\" >> '{argsFile}'\n"
+            + "if [ \"$2\" = \"--install\" ]; then\n" + installSh + "fi\n"
+            + $"if [ -f '{marker}' ]; then\n" + EchoLinesSh(afterLines)
+            + "exit 0\nfi\n"
+            + EchoLinesSh(beforeLines) + "exit 0\n");
+    }
+
     internal static string WriteScript(string dir, string body)
     {
         var path = Path.Combine(dir,

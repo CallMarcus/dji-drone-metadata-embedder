@@ -15,4 +15,17 @@ public class WorkspaceConvertersTests
         string path, string expected) =>
         Assert.Equal(expected, WorkspaceConverters.FolderLeafName.Convert(
             path, typeof(string), null, CultureInfo.InvariantCulture));
+
+    // #642's recent cards: the parent path under the leaf name, split the
+    // same wire-format way as FolderLeafName.
+    [Theory]
+    [InlineData(@"C:\Drone\alps-trip", @"C:\Drone")]
+    [InlineData("/home/marcus/footage/", "/home/marcus")]
+    [InlineData("/footage", "/")]
+    [InlineData(@"C:\", "")]
+    [InlineData("/", "")]
+    public void ParentFolder_is_the_path_above_the_leaf(
+        string path, string expected) =>
+        Assert.Equal(expected, WorkspaceConverters.ParentFolder.Convert(
+            path, typeof(string), null, CultureInfo.InvariantCulture));
 }

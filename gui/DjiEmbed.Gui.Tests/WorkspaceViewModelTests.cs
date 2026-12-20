@@ -86,12 +86,90 @@ public class WorkspaceViewModelTests : IDisposable
     }
 
     [Fact]
-    public void Setup_mode_can_run_without_a_folder_others_cannot()
+    public void Every_mode_needs_a_source_to_run()
     {
         var vm = Vm("unused");
-        Assert.False(vm.CanRun);
-        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Setup);
+        foreach (var mode in WorkspaceMode.All)
+        {
+            vm.SelectedMode = mode;
+            Assert.False(vm.CanRun);
+        }
+    }
+
+    [Fact]
+    public async Task Setup_report_leaves_the_selected_mode_alone()
+    {
+        var cli = FakeCli.WritePerCommand(_dir, new Dictionary<string, (string[], int)>
+        {
+            ["doctor"] = (DoctorStream, 0),
+        });
+        var vm = Vm(cli);
+        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Embed);
+        await vm.ShowSetupReportCommand.ExecuteAsync(null);
+        Assert.Equal(WorkspaceModeKind.Embed, vm.SelectedMode.Kind);
+        Assert.Equal(FlowStep.Done, vm.Step);
+        Assert.NotEmpty(vm.SetupItems);
+
+        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.PhotoMap);
+        Assert.Equal(FlowStep.Pick, vm.Step);
+        Assert.Empty(vm.SetupItems);
+    }
+
+    [Fact]
+    public async Task Run_is_disabled_while_exiftool_installs()
+    {
+        // The whole fake CLI sleeps, so the install is still running when
+        // the assertions look; it then fails, which is fine here.
+        var cli = FakeCli.WriteEventStream(_dir, [], exitCode: 1, sleepSeconds: 2);
+        var vm = Vm(cli);
+        await vm.SetFolderAsync(MakeFolder(srt: true));
         Assert.True(vm.CanRun);
+        using var doc = System.Text.Json.JsonDocument.Parse(
+            """{"tools": {"ffmpeg": {"present": true}, "exiftool": {"present": false}}}""");
+        vm.Tools.Apply(doc.RootElement.Clone());
+
+        var install = vm.Tools.InstallExifToolCommand.ExecuteAsync(null);
+        Assert.True(vm.Tools.IsInstalling);
+        Assert.False(vm.CanRun);
+        Assert.False(vm.RunCommand.CanExecute(null));
+        await install;
+        Assert.True(vm.CanRun);
+    }
+
+    [Fact]
+    public async Task Source_title_and_detail_follow_the_source()
+    {
+        var vm = Vm("unused");
+        Assert.False(vm.HasSource);
+        Assert.Equal("No footage yet", vm.SourceTitle);
+        Assert.Equal("Drop a folder, or pick one", vm.SourceDetail);
+
+        var folder = MakeFolder(srt: true);
+        await vm.SetFolderAsync(folder);
+        Assert.True(vm.HasSource);
+        Assert.Equal(Path.GetFileName(folder), vm.SourceTitle);
+        Assert.Equal(Path.GetDirectoryName(folder), vm.SourceDetail);
+
+        vm.SetFile(Path.Combine(_dir, "DJI_0001.SRT"));
+        Assert.Equal("DJI_0001.SRT", vm.SourceTitle);
+        Assert.Equal("Single file", vm.SourceDetail);
+    }
+
+    // Stored and shown paths are wire-format text: a Windows path must
+    // split the same on every OS, as the recent cards already do.
+    [Fact]
+    public void Source_chip_splits_either_separator()
+    {
+        var vm = Vm("unused");
+        vm.SelectedFolder = @"C:\Users\demo\flight";
+        Assert.Equal("flight", vm.SourceTitle);
+        Assert.Equal(@"C:\Users\demo", vm.SourceDetail);
+        vm.SelectedFolder = "/home/demo/flight/";
+        Assert.Equal("flight", vm.SourceTitle);
+        Assert.Equal("/home/demo", vm.SourceDetail);
+        vm.SelectedFolder = @"D:\";
+        Assert.Equal("D:", vm.SourceTitle);
+        Assert.Equal("", vm.SourceDetail);
     }
 
     [Fact]
@@ -175,15 +253,6 @@ public class WorkspaceViewModelTests : IDisposable
         await vm.SetFolderAsync(MakeFolder(photos: true));
         Assert.Equal(WorkspaceModeKind.PhotoMap, vm.SelectedMode.Kind);
         Assert.False(vm.ShowModeSuggestion);
-    }
-
-    [Fact]
-    public async Task Setup_always_gives_way_to_a_folder_pick()
-    {
-        var vm = Vm("unused");
-        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Setup);
-        await vm.SetFolderAsync(MakeFolder(photos: true));
-        Assert.Equal(WorkspaceModeKind.PhotoMap, vm.SelectedMode.Kind);
     }
 
     [Fact]
@@ -468,144 +537,6 @@ public class WorkspaceViewModelTests : IDisposable
         """{"v": 1, "event": "result", "ok": true, "outputs": [], "summary": {"tools": {"ffmpeg": {"present": true, "version": "7.1"}}}}""",
     ];
 
-    // ----- launch update note (#319) -----------------------------------
-
-    private static string DoctorWithUpdate(string updateBlock) =>
-        """{"v": 1, "event": "result", "ok": true, "outputs": [], "summary": {"tools": {"ffmpeg": {"present": true}}, "update_check": """
-        + updateBlock + "}}";
-
-    private const string Rel = "https://example.invalid/releases";
-
-    private static readonly DateTimeOffset Noon =
-        new(2026, 8, 22, 12, 0, 0, TimeSpan.Zero);
-
-    private (string Cli, string ArgsFile) UpdateCli(string updateBlock)
-    {
-        var argsFile = Path.Combine(_dir, "argv-" + Guid.NewGuid().ToString("N")[..6] + ".txt");
-        var cli = FakeCli.WriteArgvLinesRecorder(_dir, argsFile,
-        [
-            """{"v": 1, "event": "start", "command": "doctor"}""",
-            DoctorWithUpdate(updateBlock),
-        ]);
-        return (cli, argsFile);
-    }
-
-    private static string[] Argv(string argsFile) =>
-        File.Exists(argsFile) ? File.ReadAllLines(argsFile) : [];
-
-    [Fact]
-    public async Task Update_check_asks_doctors_question_once_when_consent_is_unknown()
-    {
-        var (cli, argsFile) = UpdateCli(
-            $$$"""{"consent": null, "hard_disabled": false, "current": "2.11.0", "releases_url": "{{{Rel}}}"}""");
-        var store = new GuiStateStore(Path.Combine(_dir, "state.json"));
-        var vm = Vm(cli, stateStore: store);
-        await vm.CheckForUpdatesAsync(Noon);
-        Assert.True(vm.ShowUpdateQuestion);
-        Assert.Null(vm.UpdateNote);
-        // The probe was plain doctor — no flag, no network — and nothing
-        // was stamped: an unanswered question is not a check.
-        Assert.Equal(["doctor", "--progress", "jsonl"], Argv(argsFile));
-        Assert.Null(store.State.LastUpdateCheck);
-    }
-
-    [Fact]
-    public async Task Answering_yes_runs_the_online_check_and_notes_a_newer_version()
-    {
-        var (cli, argsFile) = UpdateCli(
-            $$$"""{"consent": null, "hard_disabled": false, "current": "2.11.0", "latest": "99.0.0", "newer": true, "releases_url": "{{{Rel}}}"}""");
-        var store = new GuiStateStore(Path.Combine(_dir, "state.json"));
-        var vm = Vm(cli, stateStore: store);
-        await vm.CheckForUpdatesAsync(Noon);
-        await vm.AllowUpdateChecksCommand.ExecuteAsync(null);
-        Assert.False(vm.ShowUpdateQuestion);
-        Assert.Equal("Version 99.0.0 is available", vm.UpdateNote);
-        Assert.Contains("--online", Argv(argsFile));
-        Assert.NotNull(store.State.LastUpdateCheck);
-        string? opened = null;
-        vm.UrlLauncher = u => opened = u;
-        vm.OpenReleasePageCommand.Execute(null);
-        Assert.Equal(Rel, opened);
-    }
-
-    [Fact]
-    public async Task Answering_no_persists_through_doctor_offline_and_stamps_the_day()
-    {
-        var (cli, argsFile) = UpdateCli(
-            $$$"""{"consent": null, "hard_disabled": false, "current": "2.11.0", "releases_url": "{{{Rel}}}"}""");
-        var store = new GuiStateStore(Path.Combine(_dir, "state.json"));
-        var vm = Vm(cli, stateStore: store);
-        await vm.CheckForUpdatesAsync(Noon);
-        await vm.DeclineUpdateChecksCommand.ExecuteAsync(null);
-        Assert.False(vm.ShowUpdateQuestion);
-        Assert.Null(vm.UpdateNote);
-        Assert.Contains("--offline", Argv(argsFile));
-        Assert.DoesNotContain("--online", Argv(argsFile));
-        Assert.NotNull(store.State.LastUpdateCheck);
-    }
-
-    [Fact]
-    public async Task Remembered_consent_checks_online_once_a_day_and_links_the_release_page()
-    {
-        var (cli, argsFile) = UpdateCli(
-            $$$"""{"consent": true, "hard_disabled": false, "current": "2.11.0", "latest": "99.0.0", "newer": true, "releases_url": "{{{Rel}}}"}""");
-        var store = new GuiStateStore(Path.Combine(_dir, "state.json"));
-        var vm = Vm(cli, stateStore: store);
-        await vm.CheckForUpdatesAsync(Noon);
-        Assert.False(vm.ShowUpdateQuestion);
-        Assert.Equal("Version 99.0.0 is available", vm.UpdateNote);
-        // Offline probe first, then the explicit flag — the flag is the consent.
-        Assert.Equal(
-            ["doctor", "--progress", "jsonl", "doctor", "--online", "--progress", "jsonl"],
-            Argv(argsFile));
-        Assert.Equal(Noon, store.State.LastUpdateCheck);
-
-        // Same day: nothing spawns. Next day: the probe runs again.
-        var before = Argv(argsFile).Length;
-        await vm.CheckForUpdatesAsync(Noon.AddHours(6));
-        Assert.Equal(before, Argv(argsFile).Length);
-        await vm.CheckForUpdatesAsync(Noon.AddHours(25));
-        Assert.True(Argv(argsFile).Length > before);
-    }
-
-    [Fact]
-    public async Task Remembered_refusal_and_the_kill_switch_stay_offline_and_silent()
-    {
-        foreach (var block in new[]
-        {
-            $$$"""{"consent": false, "hard_disabled": false, "current": "2.11.0", "releases_url": "{{{Rel}}}"}""",
-            $$$"""{"consent": true, "hard_disabled": true, "current": "2.11.0", "releases_url": "{{{Rel}}}"}""",
-        })
-        {
-            var (cli, argsFile) = UpdateCli(block);
-            var store = new GuiStateStore(Path.Combine(_dir, Guid.NewGuid().ToString("N") + ".json"));
-            var vm = Vm(cli, stateStore: store);
-            await vm.CheckForUpdatesAsync(Noon);
-            Assert.False(vm.ShowUpdateQuestion);
-            Assert.Null(vm.UpdateNote);
-            Assert.Equal(["doctor", "--progress", "jsonl"], Argv(argsFile));
-            Assert.Equal(Noon, store.State.LastUpdateCheck);
-        }
-    }
-
-    [Fact]
-    public async Task Update_check_is_silent_without_a_cli_or_without_the_block()
-    {
-        var store = new GuiStateStore(Path.Combine(_dir, "state.json"));
-        await Vm(null, stateStore: store).CheckForUpdatesAsync(Noon);
-        Assert.Null(store.State.LastUpdateCheck);
-        // An older CLI whose doctor summary predates the block: nothing to
-        // act on, and no stamp either — the newer CLI gets asked next time.
-        var cli = FakeCli.WritePerCommand(_dir, new Dictionary<string, (string[], int)>
-        {
-            ["doctor"] = (DoctorStream, 0),
-        });
-        var vm = Vm(cli, stateStore: store);
-        await vm.CheckForUpdatesAsync(Noon);
-        Assert.False(vm.ShowUpdateQuestion);
-        Assert.Null(vm.UpdateNote);
-    }
-
     [Fact]
     public async Task Missing_cli_fails_with_novice_wording()
     {
@@ -624,8 +555,7 @@ public class WorkspaceViewModelTests : IDisposable
             ["doctor"] = (DoctorStream, 0),
         });
         var vm = Vm(null, cliResolver: () => cli);
-        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Setup);
-        await vm.RunCommand.ExecuteAsync(null);
+        await vm.ShowSetupReportCommand.ExecuteAsync(null);
         Assert.Equal(FlowStep.Done, vm.Step);
     }
 
@@ -939,19 +869,20 @@ public class WorkspaceViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Setup_mode_parses_the_doctor_checklist()
+    public async Task Setup_report_parses_the_doctor_checklist()
     {
         var cli = FakeCli.WritePerCommand(_dir, new Dictionary<string, (string[], int)>
         {
             ["doctor"] = (DoctorStream, 0),
         });
         var vm = Vm(cli);
-        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Setup);
-        await vm.RunCommand.ExecuteAsync(null);
+        await vm.ShowSetupReportCommand.ExecuteAsync(null);
         Assert.Equal(FlowStep.Done, vm.Step);
         Assert.True(vm.AllGood);
         var item = Assert.Single(vm.SetupItems);
         Assert.Equal("Video tools (FFmpeg)", item.Label);
+        // The report refreshes the Tools chip too.
+        Assert.Equal(ToolsState.Ready, vm.Tools.State);
     }
 
     [Fact]
@@ -974,7 +905,7 @@ public class WorkspaceViewModelTests : IDisposable
     // the details gain a pointer to the app's own place for that, above
     // the stderr text the CLI wrote.
     [Fact]
-    public async Task Exiftool_missing_error_points_at_setup_above_stderr()
+    public async Task Exiftool_missing_error_points_at_the_tools_button_above_stderr()
     {
         var cli = FakeCli.WriteEventStream(_dir,
         [
@@ -987,7 +918,7 @@ public class WorkspaceViewModelTests : IDisposable
         Assert.Equal(FlowStep.Failed, vm.Step);
         Assert.Contains("ExifTool is missing", vm.ErrorMessage);
         Assert.StartsWith(
-            "The Setup mode shows whether ExifTool is available.\n\n",
+            "The Tools button at the top right shows whether ExifTool is available, and can install it.\n\n",
             vm.ErrorDetails);
         Assert.Contains("Note: 3 videos", vm.ErrorDetails);
     }
@@ -998,13 +929,13 @@ public class WorkspaceViewModelTests : IDisposable
         Assert.Null(FlowViewModel.FailureDetailsFor("boom", null));
         Assert.Equal("stderr", FlowViewModel.FailureDetailsFor("boom", "stderr"));
         Assert.Equal(
-            "The Setup mode shows whether ExifTool is available.",
+            "The Tools button at the top right shows whether ExifTool is available, and can install it.",
             FlowViewModel.FailureDetailsFor("… because ExifTool is missing.", null));
         Assert.Equal(
-            "The Setup mode shows whether ExifTool is available.\n\nstderr",
+            "The Tools button at the top right shows whether ExifTool is available, and can install it.\n\nstderr",
             FlowViewModel.FailureDetailsFor("… because ExifTool is missing.", "stderr"));
         Assert.Equal(
-            "The Setup mode shows whether ExifTool is available.",
+            "The Tools button at the top right shows whether ExifTool is available, and can install it.",
             FlowViewModel.FailureDetailsFor("ExifTool not found. Install it and try again.", null));
     }
 
@@ -1052,8 +983,7 @@ public class WorkspaceViewModelTests : IDisposable
             ["flightmap"] = (FlightmapStream, 0),
         });
         var vm = Vm(cli);
-        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Setup);
-        await vm.RunCommand.ExecuteAsync(null);
+        await vm.ShowSetupReportCommand.ExecuteAsync(null);
         Assert.True(vm.AllGood);
         await vm.SetFolderAsync(MakeFolder(srt: true));
         await vm.RunCommand.ExecuteAsync(null);
@@ -1114,7 +1044,7 @@ public class WorkspaceViewModelTests : IDisposable
     // shared RunStepAsync path the map/embed modes use above — cover its
     // ok:false-but-exit-0 (red checklist item) and crashed-exit branches.
     [Fact]
-    public async Task Setup_mode_missing_tool_still_lands_on_done_with_a_red_item()
+    public async Task Setup_report_missing_tool_still_lands_on_done_with_a_red_item()
     {
         var cli = FakeCli.WriteEventStream(_dir,
         [
@@ -1123,8 +1053,7 @@ public class WorkspaceViewModelTests : IDisposable
             """{"v": 1, "event": "result", "ok": false, "outputs": [], "summary": {"ok": false, "tools": {"ffmpeg": {"present": false}, "exiftool": {"present": true}}, "system": {}}}""",
         ]);
         var vm = Vm(cli);
-        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Setup);
-        await vm.RunCommand.ExecuteAsync(null);
+        await vm.ShowSetupReportCommand.ExecuteAsync(null);
         Assert.Equal(FlowStep.Done, vm.Step);
         Assert.False(vm.AllGood);
         var ffmpeg = Assert.Single(vm.SetupItems, i => i.Label.Contains("FFmpeg"));
@@ -1132,14 +1061,13 @@ public class WorkspaceViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Setup_mode_crashed_doctor_lands_on_failed()
+    public async Task Setup_report_crashed_doctor_lands_on_failed()
     {
         var cli = FakeCli.WriteEventStream(_dir,
             ["""{"v": 1, "event": "start", "command": "doctor"}"""],
             exitCode: 3, stderrLine: "Traceback");
         var vm = Vm(cli);
-        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Setup);
-        await vm.RunCommand.ExecuteAsync(null);
+        await vm.ShowSetupReportCommand.ExecuteAsync(null);
         Assert.Equal(FlowStep.Failed, vm.Step);
         Assert.Contains("Traceback", vm.ErrorDetails);
     }
@@ -1251,8 +1179,7 @@ public class WorkspaceViewModelTests : IDisposable
         });
         var server = new FakeMapServer("http://127.0.0.1:8/x.html");
         var vm = Vm(cli, mapServer: server, previewAvailable: static () => true);
-        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Setup);
-        await vm.RunCommand.ExecuteAsync(null);
+        await vm.ShowSetupReportCommand.ExecuteAsync(null);
         Assert.Equal(FlowStep.Done, vm.Step);
         Assert.Null(vm.PreviewUrl);
         Assert.False(vm.PreviewUnavailable);
@@ -1292,8 +1219,7 @@ public class WorkspaceViewModelTests : IDisposable
         await vm.SetFolderAsync(MakeFolder(srt: true));
         await vm.RunCommand.ExecuteAsync(null);
         Assert.NotNull(vm.PreviewUrl);
-        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Setup);
-        await vm.RunCommand.ExecuteAsync(null);
+        await vm.ShowSetupReportCommand.ExecuteAsync(null);
         Assert.Null(vm.PreviewUrl);         // the doctor run wiped the old map
         Assert.False(vm.PreviewUnavailable);
     }
@@ -1418,8 +1344,9 @@ public class WorkspaceViewModelTests : IDisposable
     public void Command_preview_tracks_the_selected_mode()
     {
         var vm = Vm("unused");
-        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Setup);
-        Assert.Equal("dji-embed doctor", vm.CommandPreview);
+        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Embed);
+        Assert.StartsWith("dji-embed embed", vm.CommandPreview);
+        Assert.Contains("<folder>", vm.CommandPreview);
     }
 
     [Fact]
@@ -2521,15 +2448,14 @@ public class WorkspaceViewModelTests : IDisposable
     }
 
     [Fact]
-    public async Task Setup_runs_remember_nothing()
+    public async Task Setup_report_remembers_nothing()
     {
         var store = GuiStateStore.Ephemeral();
         var vm = Vm(cli: null, stateStore: store,
             folderInspector: _ => Contents(logs: true, topLogs: true));
         await vm.SetFolderAsync(MakeFolder(srt: true));
-        vm.SelectedMode = WorkspaceMode.All[^1];   // Setup ignores the source
 
-        await vm.RunCommand.ExecuteAsync(null);
+        await vm.ShowSetupReportCommand.ExecuteAsync(null);   // ignores the source
 
         Assert.Empty(store.State.RecentFolders);
     }

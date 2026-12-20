@@ -77,7 +77,7 @@ newer — that floor is deliberate. On Intel Macs or older macOS, use the
 pipx route below.
 
 FFmpeg and ExifTool come from Homebrew: `brew install ffmpeg exiftool`.
-The app's Setup screen confirms it found them.
+The app's Tools button (top right) confirms it found them.
 
 To use the bundled CLI from a terminal, symlink it rather than extending
 `PATH` — the directory also holds the app's two hundred runtime libraries:
