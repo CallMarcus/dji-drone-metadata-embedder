@@ -144,6 +144,33 @@ public class ToolsViewModelTests : IDisposable
         Assert.Null(vm.InstallError);
     }
 
+    // Sandbox, 2026-12-20: with FFmpeg also missing, doctor's install run
+    // ends ok:false (ok is overall tool health) although ExifTool did
+    // install. Success is ExifTool present afterwards, not doctor's ok.
+    [Fact]
+    public async Task Install_succeeds_even_while_ffmpeg_is_still_missing()
+    {
+        var argsFile = Path.Combine(_dir, "argv.txt");
+        const string bothMissing = BothMissing;
+        const string ffmpegMissing =
+            """{"ffmpeg": {"present": false}, "exiftool": {"present": true, "version": "13.69"}}""";
+        var installNotOk =
+            """{"v": 1, "event": "result", "ok": false, "outputs": [], "summary": {"ok": false, "tools": """
+            + ffmpegMissing + "}}";
+        var cli = FakeCli.WriteInstallable(_dir, argsFile,
+            [Start, Doctor(bothMissing)], [Start, Doctor(ffmpegMissing)],
+            [Start, installNotOk], installSucceeds: true);
+        var vm = Tools(cli);
+        await vm.StartAsync(Noon);
+        Assert.True(vm.ExifToolMissing);
+
+        await vm.InstallExifToolCommand.ExecuteAsync(null);
+
+        Assert.Null(vm.InstallError);
+        Assert.False(vm.ExifToolMissing);
+        Assert.Equal("FFmpeg missing", vm.ChipText);
+    }
+
     [Fact]
     public async Task Failed_install_keeps_missing_and_explains()
     {

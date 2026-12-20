@@ -177,7 +177,11 @@ public partial class ToolsViewModel : ViewModelBase
             {
                 InstallErrorDetails = e.Message;
             }
-            if (result is { Success: true })
+            // Success is ExifTool present afterwards. Doctor's own `ok` is
+            // overall tool health, so it stays false while FFmpeg is
+            // missing even though the install worked (sandbox, #642).
+            if (result is { ExitCode: 0, Terminal: { Kind: ProgressEventKind.Result } t }
+                && DoctorReport.ToolPresence(t.Summary, "exiftool") == true)
             {
                 var summary = await RunDoctorAsync([]);
                 if (summary is null)
