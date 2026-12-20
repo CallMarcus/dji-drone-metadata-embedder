@@ -48,15 +48,16 @@ Free, open-source (MIT) tool for DJI drone footage. Everything runs locally.
 Two ways to use it — same engine:
 
 1. **Desktop app** ("DJI Metadata Embedder", Windows and macOS): install, open, drop a folder,
-   pick a mode (*Flight map*, *Photo map*, *Embed telemetry*,
-   *Convert telemetry*, *Verify footage*, *360° views*, *Setup*), and
+   pick a mode from the tabs along the top (*Flight map*, *Photo map*,
+   *Embed*, *Convert*, *Verify*, *360° views*), and
    press the action button; finished maps render right in the app's
    preview pane, with an *Open in browser* pop-out. The Flight map mode
    has a *3D terrain map* toggle for a MapLibre terrain view
    (`flightmap-3d.html`) and an *Airspace* toggle for the official-zones
    overlay. Flight map also takes folders of videos that carry their
    telemetry inside (Parrot Anafi, sidecar-less DJI); when ExifTool is
-   missing the failure card points at *Setup*. The *360° views* mode opens
+   missing the failure card points at the *Tools* button (top right),
+   which shows each tool's status and can install ExifTool. The *360° views* mode opens
    a local editor for setting each panorama's opening view. No terminal.
    The workspace also accepts a
    single telemetry file (`.SRT`/`.MP4`/`.MOV`) as the source, and

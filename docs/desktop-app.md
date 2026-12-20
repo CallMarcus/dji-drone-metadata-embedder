@@ -1,9 +1,10 @@
 # Desktop App
 
 The **DJI Metadata Embedder** desktop app is a Windows and macOS
-front-end for the `dji-embed` command line: drop a folder of footage,
-pick what to make, and watch the exact CLI command it runs in the strip
-under the Run button — everything the app does, the terminal can do too.
+front-end for the `dji-embed` command line: drop a folder of footage
+anywhere in the window, pick what to make from the tabs along the top,
+and watch the exact CLI command it runs in the strip under the action
+button. Everything the app does, the terminal can do too.
 
 ![The workspace](assets/gui/workspace-home.png)
 
@@ -23,13 +24,15 @@ installer.
 **macOS** (Apple Silicon, macOS 14+): download the signed, notarized DMG
 (`dji-metadata-embedder-<version>-macos-arm64.dmg`) from the same page
 and drag the app to Applications. FFmpeg and ExifTool come from Homebrew
-(`brew install ffmpeg exiftool`) — the Setup screen confirms the app
-found them. Full details in [Installation](installation.md#macos).
+(`brew install ffmpeg exiftool`); the Tools button at the top right
+confirms the app found them. Full details in [Installation](installation.md#macos).
 
-## The seven modes
+## The six modes
 
-Drop a folder (or a single `.SRT`/`.MP4` file) into **Source** and the
-likely mode is picked for you. The **Mode** strip offers:
+Drop a folder (or a single `.SRT`/`.MP4` file) anywhere in the window, or
+pick one from the source button at the top left (it also lists your recent
+folders), and the likely mode is picked for you. The tabs along the top
+offer:
 
 - **Flight map** — one interactive map of every flight in the folder,
   with playback. Needs your flight logs, your drone videos, or both.
@@ -67,8 +70,6 @@ likely mode is picked for you. The **Mode** strip offers:
   `<name>_original`; the app has no control for removing those copies,
   so once the views are right run `dji-embed panoedit --clean-backups`
   on the folder (see [Setting the opening view](geospatial.md#setting-the-opening-view)).
-- **Setup** — confirms FFmpeg and ExifTool are ready, and tells you how
-  to install what's missing.
 
 ![Photo map options](assets/gui/workspace-photo-options.png)
 
@@ -87,6 +88,15 @@ Windows 11 on) and the system WKWebView on macOS (always present).
 Without a usable WebView the app quietly opens results in your browser
 instead — nothing is lost.
 
+## Tools
+
+The button at the top right says whether the app has what it needs:
+*Tools ready*, or which tool is missing. Click it to see each tool and
+its version. When ExifTool is missing, **Install ExifTool** downloads the
+pinned, checksum-verified version for you (the same as
+`dji-embed doctor --install exiftool`). **Full report** shows the complete
+setup check in the preview pane.
+
 ![Setup check](assets/gui/workspace-setup-done.png)
 
 ## Privacy and stored state
@@ -101,8 +111,8 @@ newer version (below). Delete that file to reset all three.
 ### Looking for new versions
 
 The one thing the app may do online is ask whether a newer version
-exists, and only if you said yes. The first time it is due, a quiet
-question appears at the bottom of the left column: *Look for new versions
+exists, and only if you said yes. The first time it is due, a small dot
+appears on the Tools button, and its panel asks: *Look for new versions
 when the app starts?* That is the same question `dji-embed doctor` asks
 once in a terminal, and the answer is shared: Yes in the app is
 `dji-embed doctor --online`, No is `dji-embed doctor --offline`, and
@@ -110,8 +120,8 @@ either command changes your mind later (there is no settings screen). With
 a yes, at most once a day the app makes one request to pypi.org (the same
 index `pip` uses) for the latest version number, nothing else; nothing
 about you or your files is sent. If a newer version exists, one line
-appears in the same spot, *Version X.Y.Z is available*, with a link to the
-release page. The app never downloads or installs anything itself. No
+appears in the same panel, *Version X.Y.Z is available*, with a link to the
+release page. The app never downloads or installs a new version itself. No
 network, or pypi.org unreachable, means no line at all, never an error.
 Setting `DJIEMBED_NO_UPDATE_CHECK=1` in the environment switches the
 whole thing off regardless of the stored answer.
