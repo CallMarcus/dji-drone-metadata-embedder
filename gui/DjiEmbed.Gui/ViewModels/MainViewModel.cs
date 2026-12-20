@@ -28,10 +28,11 @@ public partial class MainViewModel : ViewModelBase
         CurrentPage = _workspace;
     }
 
-    /// <summary>The launch update note (#319): started by the app shell
-    /// once the window exists, never by construction — tests build this
-    /// view model freely and must not spawn the CLI as a side effect.</summary>
-    public Task StartUpdateCheckAsync() => _workspace.CheckForUpdatesAsync();
+    /// <summary>The launch tools probe and update note (#319, #642):
+    /// started by the app shell once the window exists, never by
+    /// construction — tests build this view model freely and must not
+    /// spawn the CLI as a side effect.</summary>
+    public Task StartToolsAsync() => _workspace.Tools.StartAsync();
 
     private void OpenCliDiscovery() => CurrentPage =
         new CliDiscoveryViewModel(CliLocator.Find(),

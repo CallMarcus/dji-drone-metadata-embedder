@@ -91,30 +91,30 @@
                      most one quiet line with a link. Never a download. -->
                 <StackPanel DockPanel.Dock="Bottom" Name="UpdateQuestion"
                             Margin="2,18,0,0" Spacing="6"
-                            IsVisible="{Binding ShowUpdateQuestion}">
+                            IsVisible="{Binding Tools.ShowUpdateQuestion}">
                     <TextBlock Text="Look for new versions when the app starts? One request to pypi.org for the latest version number; nothing about you or your files is sent."
                                Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
                     <StackPanel Orientation="Horizontal" Spacing="14">
                         <Button Classes="quietLink" Name="UpdateYes"
                                 AutomationProperties.Name="Yes, look for new versions"
-                                Command="{Binding AllowUpdateChecksCommand}">
+                                Command="{Binding Tools.AllowUpdateChecksCommand}">
                             <TextBlock Text="Yes" FontSize="12" TextDecorations="Underline" />
                         </Button>
                         <Button Classes="quietLink" Name="UpdateNo"
                                 AutomationProperties.Name="No, stay offline"
-                                Command="{Binding DeclineUpdateChecksCommand}">
+                                Command="{Binding Tools.DeclineUpdateChecksCommand}">
                             <TextBlock Text="No" FontSize="12" TextDecorations="Underline" />
                         </Button>
                     </StackPanel>
                 </StackPanel>
                 <StackPanel DockPanel.Dock="Bottom" Name="UpdateNotePanel"
                             Orientation="Horizontal" Spacing="8" Margin="2,18,0,0"
-                            IsVisible="{Binding UpdateNote, Converter={x:Static ObjectConverters.IsNotNull}}">
-                    <TextBlock Text="{Binding UpdateNote}" FontSize="12"
+                            IsVisible="{Binding Tools.UpdateNote, Converter={x:Static ObjectConverters.IsNotNull}}">
+                    <TextBlock Text="{Binding Tools.UpdateNote}" FontSize="12"
                                VerticalAlignment="Center" />
                     <Button Classes="quietLink" Name="UpdateReleaseLink"
                             AutomationProperties.Name="Open the download page"
-                            Command="{Binding OpenReleasePageCommand}">
+                            Command="{Binding Tools.OpenReleasePageCommand}">
                         <TextBlock Text="open the download page →" FontSize="12"
                                    Opacity="0.8" TextDecorations="Underline" />
                     </Button>

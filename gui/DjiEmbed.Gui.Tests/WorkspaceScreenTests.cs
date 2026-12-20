@@ -152,7 +152,7 @@ public class WorkspaceScreenTests
         Assert.False(question.IsVisible);
         Assert.False(note.IsVisible);
 
-        vm.ShowUpdateQuestion = true;
+        vm.Tools.ShowUpdateQuestion = true;
         Assert.True(question.IsVisible);
         var labels = window.GetVisualDescendants().OfType<Button>()
             .Where(b => b.Name is "UpdateYes" or "UpdateNo")
@@ -160,7 +160,7 @@ public class WorkspaceScreenTests
         Assert.Equal(2, labels.Count);
         Assert.All(labels, Assert.NotNull);
 
-        vm.UpdateNote = "Version 99.0.0 is available";
+        vm.Tools.UpdateNote = "Version 99.0.0 is available";
         Assert.True(note.IsVisible);
         var text = string.Join(" ", note.GetVisualDescendants()
             .OfType<TextBlock>().Select(t => t.Text ?? ""));

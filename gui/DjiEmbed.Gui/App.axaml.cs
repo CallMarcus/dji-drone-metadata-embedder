@@ -30,7 +30,7 @@ public partial class App : Application
             };
             // Launch update note (#319): opt-in, once a day at most, never
             // blocking — fire-and-forget; it swallows its own failures.
-            _ = main.StartUpdateCheckAsync();
+            _ = main.StartToolsAsync();
         }
 
         base.OnFrameworkInitializationCompleted();
