@@ -118,6 +118,24 @@ public class TopBarTests
         Assert.False(install.IsEffectivelyVisible);
     }
 
+    // FFmpeg has no install button, so the panel must say how to get it:
+    // DoctorReport's per-OS advice, the same words the full report shows.
+    [AvaloniaFact]
+    public void Tools_panel_explains_how_to_get_a_missing_ffmpeg()
+    {
+        var (w, vm) = Show();
+        var chip = Named<Button>(w, "ToolsChip");
+        using var doc = JsonDocument.Parse(
+            """{"tools": {"ffmpeg": {"present": false}, "exiftool": {"present": true, "version": "13.69"}}}""");
+        vm.Tools.Apply(doc.RootElement.Clone());
+        chip.Flyout!.ShowAt(chip);
+        Dispatcher.UIThread.RunJobs();
+        var content = (Control)((Flyout)chip.Flyout).Content!;
+        var advice = vm.Tools.Items.Single(i => !i.Present).Detail!;
+        Assert.Contains(content.GetVisualDescendants().OfType<TextBlock>(),
+            t => t.Text == advice && t.IsEffectivelyVisible);
+    }
+
     [AvaloniaFact]
     public void Top_bar_fits_at_minimum_window_width()
     {

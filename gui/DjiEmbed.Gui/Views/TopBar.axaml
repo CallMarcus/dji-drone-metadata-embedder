@@ -247,7 +247,14 @@
                                                 IsVisible="{Binding !Present}">
                                             <TextBlock FontSize="11" Text="Missing" />
                                         </Border>
-                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                        <StackPanel VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="{Binding Label}" />
+                                            <!-- How to get a missing tool (per-OS, from
+                                                 DoctorReport): FFmpeg has no install button. -->
+                                            <TextBlock Text="{Binding Detail}" FontSize="11"
+                                                       Opacity="0.65" TextWrapping="Wrap"
+                                                       IsVisible="{Binding !Present}" />
+                                        </StackPanel>
                                     </DockPanel>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
