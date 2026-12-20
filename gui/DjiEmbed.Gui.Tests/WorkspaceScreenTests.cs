@@ -1541,7 +1541,8 @@ public class WorkspaceScreenTests
             var byName = (string name) => window.GetVisualDescendants()
                 .OfType<Control>().Single(c => c.Name == name);
             Assert.False(byName("SourceCard").IsEnabled);
-            Assert.False(byName("ModeCard").IsEnabled);
+            Assert.False(byName("ModeStrip").IsEnabled);
+            Assert.False(byName("SourceChip").IsEnabled);
             Assert.False(byName("FlightOptionsPanel").IsEnabled);
             Assert.False(byName("PhotoOptionsPanel").IsEnabled);
             Assert.False(byName("EmbedOptionsPanel").IsEnabled);
@@ -1557,7 +1558,8 @@ public class WorkspaceScreenTests
             await run;
             Dispatcher.UIThread.RunJobs();
             Assert.True(byName("SourceCard").IsEnabled);
-            Assert.True(byName("ModeCard").IsEnabled);
+            Assert.True(byName("ModeStrip").IsEnabled);
+            Assert.True(byName("SourceChip").IsEnabled);
         }
         finally
         {
@@ -1625,7 +1627,8 @@ public class WorkspaceScreenTests
         var window = ShowWorkspace();
         var view = (WorkspaceView)window.Content!;
         var vm = (WorkspaceViewModel)view.DataContext!;
-        var hint = view.FindControl<TextBlock>("ModeSuggestionHint")!;
+        var hint = view.GetVisualDescendants().OfType<TextBlock>()
+            .Single(t => t.Name == "ModeSuggestionHint");
         Assert.False(hint.IsVisible);
 
         vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.PanoEdit);

@@ -62,6 +62,8 @@ public partial class WorkspaceView : UserControl
     {
         InitializeComponent();
         FolderPicking.EnableDrop(this, SetFolderAsync, DropZone, SetFileAsync);
+        TopBar.ChooseFolderRequested += (_, e) => OnChooseFolderClick(this, null!);
+        TopBar.ChooseFileRequested += (_, e) => OnChooseFileClick(this, null!);
         DataContextChanged += (_, _) =>
         {
             if (_vm is not null)

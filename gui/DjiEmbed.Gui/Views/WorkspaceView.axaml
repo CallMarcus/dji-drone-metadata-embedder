@@ -72,7 +72,9 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid ColumnDefinitions="420,*" Margin="16">
+    <Grid RowDefinitions="Auto,*" Margin="16">
+    <views:TopBar Grid.Row="0" Name="TopBar" Margin="0,0,0,12" />
+    <Grid Grid.Row="1" ColumnDefinitions="420,*">
 
         <!-- Left column: Source → Mode → Action -->
         <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto"
@@ -205,32 +207,6 @@
                                     <TextBlock Text="Choose a file…" />
                                 </Button>
                             </StackPanel>
-                        </StackPanel>
-                    </suki:GlassCard>
-
-                    <TextBlock Classes="zone" Text="MODE" />
-                    <suki:GlassCard Name="ModeCard" Padding="8"
-                                    IsEnabled="{Binding !IsBusy}">
-                        <StackPanel Spacing="6">
-                            <ListBox Name="ModeStrip"
-                                     ItemsSource="{Binding Modes}"
-                                     SelectedItem="{Binding SelectedMode, Mode=TwoWay}">
-                                <ListBox.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:WorkspaceMode">
-                                        <TextBlock Text="{Binding Title}" Margin="4,2" />
-                                    </DataTemplate>
-                                </ListBox.ItemTemplate>
-                            </ListBox>
-                            <!-- Shown only when the suggestion differs from
-                                 the selection: an explicit choice is kept
-                                 and the hint is how the guess is offered
-                                 instead of imposed (#476). -->
-                            <TextBlock Name="ModeSuggestionHint"
-                                       FontSize="11" Opacity="0.65" Margin="6,0,0,4"
-                                       TextWrapping="Wrap"
-                                       IsVisible="{Binding ShowModeSuggestion}"
-                                       Text="{Binding SuggestedMode,
-                                           Converter={x:Static views:WorkspaceConverters.SuggestedModeHint}}" />
                         </StackPanel>
                     </suki:GlassCard>
 
@@ -1280,6 +1256,7 @@
 
             </Panel>
         </suki:GlassCard>
+    </Grid>
     </Grid>
 
 </UserControl>

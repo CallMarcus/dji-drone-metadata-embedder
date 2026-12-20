@@ -1,0 +1,364 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:DjiEmbed.Gui.ViewModels"
+             xmlns:svc="using:DjiEmbed.Gui.Services"
+             xmlns:views="using:DjiEmbed.Gui.Views"
+             x:Class="DjiEmbed.Gui.Views.TopBar"
+             x:DataType="vm:WorkspaceViewModel">
+
+    <!-- The top bar (#642): source chip, mode tabs, Tools chip. Both menus
+         are Flyouts on purpose: on Windows only popups (their own native
+         windows) draw above the WebView preview; an in-window overlay is
+         hidden behind it (2026-12-20 spike, comment on #642). -->
+    <UserControl.Styles>
+        <Style Selector="Button.chip">
+            <Setter Property="Background" Value="#10808080" />
+            <Setter Property="BorderBrush" Value="#30808080" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button.chip.missing">
+            <Setter Property="Background" Value="#26F59E0B" />
+            <Setter Property="BorderBrush" Value="#66F59E0B" />
+        </Style>
+        <Style Selector="Button.menuItem, Button.quietLink">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Left" />
+            <Setter Property="Padding" Value="8,5" />
+            <Setter Property="Cursor" Value="Hand" />
+        </Style>
+        <Style Selector="Button.quietLink">
+            <Setter Property="HorizontalAlignment" Value="Left" />
+            <Setter Property="Padding" Value="0" />
+        </Style>
+        <Style Selector="Ellipse.dot">
+            <Setter Property="Fill" Value="#9CA3AF" />
+        </Style>
+        <Style Selector="Ellipse.dot.ready">
+            <Setter Property="Fill" Value="#16A34A" />
+        </Style>
+        <Style Selector="Ellipse.dot.missing">
+            <Setter Property="Fill" Value="#D97706" />
+        </Style>
+        <!-- SukiUI's ListBox template adds a full-width selected-item
+             presenter and its items a checkmark: neither belongs in a tab
+             strip, so the strip gets plain templates of its own. -->
+        <Style Selector="ListBox#ModeStrip">
+            <Setter Property="Background" Value="#10808080" />
+            <Setter Property="BorderBrush" Value="#30808080" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="11" />
+            <Setter Property="Padding" Value="3" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="{TemplateBinding CornerRadius}"
+                            Padding="{TemplateBinding Padding}">
+                        <ItemsPresenter Name="PART_ItemsPresenter"
+                                        ItemsPanel="{TemplateBinding ItemsPanel}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox#ModeStrip ListBoxItem">
+            <Setter Property="Padding" Value="12,6" />
+            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Background="{TemplateBinding Background}"
+                            CornerRadius="8"
+                            Padding="{TemplateBinding Padding}">
+                        <ContentPresenter Name="PART_ContentPresenter"
+                                          Content="{TemplateBinding Content}"
+                                          ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ListBox#ModeStrip ListBoxItem:pointerover">
+            <Setter Property="Background" Value="#14808080" />
+        </Style>
+        <Style Selector="ListBox#ModeStrip ListBoxItem:selected">
+            <Setter Property="Background" Value="#2E3B6FE0" />
+        </Style>
+        <Style Selector="ListBox#ModeStrip ListBoxItem:selected TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="ListBox#ModeStrip ListBoxItem:focus-visible">
+            <Setter Property="BorderBrush" Value="#3B6FE0" />
+        </Style>
+        <Style Selector="Border.menuSurface">
+            <Setter Property="Background" Value="{DynamicResource SukiPopupBackground}" />
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="12" />
+        </Style>
+        <Style Selector="Border.pill">
+            <Setter Property="CornerRadius" Value="9" />
+            <Setter Property="Padding" Value="8,2" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+    </UserControl.Styles>
+
+    <Grid ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto">
+
+        <!-- SOURCE: one chip; recents and the pickers live in its menu. -->
+        <DockPanel Grid.Column="0" MinWidth="220" MaxWidth="300"
+                   HorizontalAlignment="Left" Margin="0,0,12,0">
+            <Button Name="ClearSourceButton" DockPanel.Dock="Right"
+                    Classes="menuItem" Margin="4,0,0,0" Padding="6"
+                    VerticalAlignment="Center"
+                    IsVisible="{Binding HasSource}"
+                    IsEnabled="{Binding !IsBusy}"
+                    Command="{Binding ClearSourceCommand}"
+                    AutomationProperties.Name="Remove source"
+                    ToolTip.Tip="Remove">
+                <TextBlock Text="✕" FontSize="12" Opacity="0.6" />
+            </Button>
+            <Button Name="SourceChip" Classes="chip"
+                    IsEnabled="{Binding !IsBusy}"
+                    AutomationProperties.Name="Choose footage"
+                    ToolTip.Tip="{Binding SourceDisplay}">
+                <Button.Flyout>
+                    <Flyout Placement="BottomEdgeAlignedLeft">
+                        <Border Classes="menuSurface">
+                        <StackPanel Name="SourceMenu" MinWidth="260" Spacing="2">
+                            <TextBlock Text="Recent folders" FontSize="12" Opacity="0.6"
+                                       Margin="8,2,0,2"
+                                       IsVisible="{Binding !!RecentFolders.Count}" />
+                            <ItemsControl Name="SourceMenuRecents"
+                                          ItemsSource="{Binding RecentFolders}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <Button Classes="menuItem"
+                                                Command="{Binding $parent[views:TopBar].((vm:WorkspaceViewModel)DataContext).ChooseRecentCommand}"
+                                                CommandParameter="{Binding}"
+                                                ToolTip.Tip="{Binding}"
+                                                AutomationProperties.Name="{Binding}">
+                                            <TextBlock Text="{Binding Converter={x:Static views:WorkspaceConverters.FolderLeafName}}"
+                                                       TextTrimming="CharacterEllipsis" />
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                            <Separator Margin="0,4"
+                                       IsVisible="{Binding !!RecentFolders.Count}" />
+                            <Button Name="SourceMenuChooseFolder" Classes="menuItem"
+                                    Click="OnChooseFolderClick">
+                                <TextBlock Text="Choose a folder…" />
+                            </Button>
+                            <Button Name="SourceMenuChooseFile" Classes="menuItem"
+                                    Click="OnChooseFileClick">
+                                <TextBlock Text="Choose a file…" />
+                            </Button>
+                        </StackPanel>
+                        </Border>
+                    </Flyout>
+                </Button.Flyout>
+                <DockPanel>
+                    <TextBlock DockPanel.Dock="Right" Text="▾" FontSize="13" Opacity="0.6"
+                               VerticalAlignment="Center" Margin="8,0,0,0" />
+                    <PathIcon DockPanel.Dock="Left" Width="18" Height="18" Margin="0,0,10,0"
+                              Foreground="#3B6FE0"
+                              Data="M2,6 C2,4.9 2.9,4 4,4 L9,4 L11,6 L20,6 C21.1,6 22,6.9 22,8 L22,18 C22,19.1 21.1,20 20,20 L4,20 C2.9,20 2,19.1 2,18 Z" />
+                    <StackPanel VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="{Binding SourceTitle}" FontWeight="SemiBold" FontSize="13"
+                                   TextTrimming="CharacterEllipsis" />
+                        <TextBlock Text="{Binding SourceDetail}" FontSize="11" Opacity="0.6"
+                                   TextTrimming="CharacterEllipsis" />
+                    </StackPanel>
+                </DockPanel>
+            </Button>
+        </DockPanel>
+
+        <!-- MODE: horizontal tabs. A ListBox, so keyboard selection and the
+             two-way SelectedItem binding work as the old vertical strip did. -->
+        <ListBox Grid.Column="1" Name="ModeStrip"
+                 VerticalAlignment="Center"
+                 ItemsSource="{Binding Modes}"
+                 SelectedItem="{Binding SelectedMode, Mode=TwoWay}"
+                 IsEnabled="{Binding !IsBusy}"
+                 AutomationProperties.Name="Mode"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                 ScrollViewer.VerticalScrollBarVisibility="Disabled">
+            <ListBox.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ListBox.ItemsPanel>
+            <ListBox.ItemTemplate>
+                <DataTemplate x:DataType="vm:WorkspaceMode">
+                    <TextBlock Text="{Binding TabTitle}" FontSize="13"
+                               ToolTip.Tip="{Binding Title}" />
+                </DataTemplate>
+            </ListBox.ItemTemplate>
+        </ListBox>
+        <!-- Shown only when the suggestion differs from the selection: an
+             explicit choice is kept and the hint is how the guess is
+             offered instead of imposed (#476). -->
+        <TextBlock Grid.Row="1" Grid.Column="1" Name="ModeSuggestionHint"
+                   FontSize="11" Opacity="0.65" Margin="0,4,0,0"
+                   HorizontalAlignment="Center"
+                   IsVisible="{Binding ShowModeSuggestion}"
+                   Text="{Binding SuggestedMode,
+                       Converter={x:Static views:WorkspaceConverters.SuggestedModeHint}}" />
+
+        <!-- TOOLS: a health chip, not a mode. It only asks for attention
+             when a tool is missing or the update question is pending. -->
+        <Button Grid.Column="2" Name="ToolsChip" Classes="chip"
+                Classes.missing="{Binding Tools.State,
+                    Converter={x:Static ObjectConverters.Equal},
+                    ConverterParameter={x:Static vm:ToolsState.Missing}}"
+                MinWidth="130" Margin="12,0,0,0" VerticalAlignment="Center"
+                HorizontalAlignment="Right"
+                AutomationProperties.Name="Tools">
+            <Button.Flyout>
+                <Flyout Placement="BottomEdgeAlignedRight">
+                    <Border Classes="menuSurface">
+                    <StackPanel Name="ToolsPanel" Width="320" Spacing="10"
+                                DataContext="{Binding Tools}"
+                                x:DataType="vm:ToolsViewModel">
+                        <TextBlock Text="Tools" FontSize="15" FontWeight="SemiBold" />
+                        <ItemsControl ItemsSource="{Binding Items}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="6" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="svc:SetupItem">
+                                    <DockPanel>
+                                        <Border DockPanel.Dock="Right" Classes="pill"
+                                                Background="#2616A34A"
+                                                IsVisible="{Binding Present}">
+                                            <TextBlock FontSize="11"
+                                                       Text="{Binding Detail, TargetNullValue='✓'}" />
+                                        </Border>
+                                        <Border DockPanel.Dock="Right" Classes="pill"
+                                                Background="#33F59E0B"
+                                                IsVisible="{Binding !Present}">
+                                            <TextBlock FontSize="11" Text="Missing" />
+                                        </Border>
+                                        <TextBlock Text="{Binding Label}" VerticalAlignment="Center" />
+                                    </DockPanel>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <StackPanel Spacing="8" IsVisible="{Binding ExifToolMissing}">
+                            <TextBlock FontSize="12" Opacity="0.7" TextWrapping="Wrap"
+                                       Text="Embedding and photo maps need ExifTool. This downloads the pinned, checksum-verified version." />
+                            <Button Name="ToolsInstallButton" Classes="Flat"
+                                    HorizontalAlignment="Left"
+                                    Command="{Binding InstallExifToolCommand}"
+                                    IsVisible="{Binding !IsInstalling}">
+                                <TextBlock Text="Install ExifTool" />
+                            </Button>
+                        </StackPanel>
+                        <StackPanel Spacing="4" IsVisible="{Binding IsInstalling}">
+                            <TextBlock FontSize="12" Text="Installing ExifTool…" />
+                            <ProgressBar IsIndeterminate="True" />
+                        </StackPanel>
+                        <StackPanel Spacing="4"
+                                    IsVisible="{Binding InstallError,
+                                        Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <TextBlock FontSize="12" TextWrapping="Wrap"
+                                       Text="{Binding InstallError}" />
+                            <Expander Header="Details" Padding="6">
+                                <SelectableTextBlock FontSize="11" TextWrapping="Wrap"
+                                                     Text="{Binding InstallErrorDetails}" />
+                            </Expander>
+                        </StackPanel>
+
+                        <StackPanel Spacing="6"
+                                    IsVisible="{Binding State,
+                                        Converter={x:Static ObjectConverters.Equal},
+                                        ConverterParameter={x:Static vm:ToolsState.Unknown}}">
+                            <TextBlock FontSize="12" Opacity="0.7" TextWrapping="Wrap"
+                                       Text="The tools couldn't be checked." />
+                            <Button Name="ToolsCheckAgainButton" HorizontalAlignment="Left"
+                                    Command="{Binding CheckAgainCommand}">
+                                <TextBlock Text="Check again" />
+                            </Button>
+                        </StackPanel>
+
+                        <Separator />
+
+                        <!-- Launch update note (#319): doctor's one-time
+                             question while the remembered choice is unknown,
+                             otherwise one quiet line. Never a download. -->
+                        <StackPanel Name="ToolsUpdateQuestion" Spacing="6"
+                                    IsVisible="{Binding ShowUpdateQuestion}">
+                            <TextBlock Text="Look for new versions when the app starts? One request to pypi.org for the latest version number; nothing about you or your files is sent."
+                                       Opacity="0.7" FontSize="12" TextWrapping="Wrap" />
+                            <StackPanel Orientation="Horizontal" Spacing="14">
+                                <Button Classes="quietLink" Name="UpdateYes"
+                                        AutomationProperties.Name="Yes, look for new versions"
+                                        Command="{Binding AllowUpdateChecksCommand}">
+                                    <TextBlock Text="Yes" FontSize="12" TextDecorations="Underline" />
+                                </Button>
+                                <Button Classes="quietLink" Name="UpdateNo"
+                                        AutomationProperties.Name="No, stay offline"
+                                        Command="{Binding DeclineUpdateChecksCommand}">
+                                    <TextBlock Text="No" FontSize="12" TextDecorations="Underline" />
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                        <StackPanel Name="ToolsUpdateNote" Orientation="Horizontal" Spacing="8"
+                                    IsVisible="{Binding UpdateNote,
+                                        Converter={x:Static ObjectConverters.IsNotNull}}">
+                            <TextBlock Text="{Binding UpdateNote}" FontSize="12"
+                                       VerticalAlignment="Center" />
+                            <Button Classes="quietLink" Name="UpdateReleaseLink"
+                                    AutomationProperties.Name="Open the download page"
+                                    Command="{Binding OpenReleasePageCommand}">
+                                <TextBlock Text="open the download page →" FontSize="12"
+                                           Opacity="0.8" TextDecorations="Underline" />
+                            </Button>
+                        </StackPanel>
+
+                        <DockPanel>
+                            <Button DockPanel.Dock="Left" Name="ToolsFullReportLink"
+                                    Classes="quietLink" Click="OnFullReportClick"
+                                    AutomationProperties.Name="Full setup report">
+                                <TextBlock Text="Full report" FontSize="12"
+                                           TextDecorations="Underline" Opacity="0.8" />
+                            </Button>
+                            <TextBlock Text="{Binding UpdateLine}" FontSize="12" Opacity="0.6"
+                                       HorizontalAlignment="Right" VerticalAlignment="Center"
+                                       IsVisible="{Binding !ShowUpdateQuestion}" />
+                        </DockPanel>
+                    </StackPanel>
+                    </Border>
+                </Flyout>
+            </Button.Flyout>
+            <Panel>
+                <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                    <Ellipse Classes="dot" Width="8" Height="8" VerticalAlignment="Center"
+                             Classes.ready="{Binding Tools.State,
+                                 Converter={x:Static ObjectConverters.Equal},
+                                 ConverterParameter={x:Static vm:ToolsState.Ready}}"
+                             Classes.missing="{Binding Tools.State,
+                                 Converter={x:Static ObjectConverters.Equal},
+                                 ConverterParameter={x:Static vm:ToolsState.Missing}}" />
+                    <TextBlock Text="{Binding Tools.ChipText}" FontSize="12"
+                               VerticalAlignment="Center" />
+                </StackPanel>
+                <!-- Something in the panel wants a look (an update
+                     question, a newer version) without being loud. -->
+                <Ellipse Width="6" Height="6" Fill="#3B6FE0"
+                         HorizontalAlignment="Right" VerticalAlignment="Top"
+                         Margin="0,-4,-8,0"
+                         IsVisible="{Binding Tools.NeedsAttention}" />
+            </Panel>
+        </Button>
+    </Grid>
+</UserControl>

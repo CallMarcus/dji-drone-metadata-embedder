@@ -76,4 +76,14 @@ public class WorkspaceModeTests
     public void Flight_map_needs_flight_logs_or_telemetry_videos() =>
         Assert.Equal(MediaKinds.FlightLogs | MediaKinds.TelemetryVideos,
             WorkspaceMode.Of(WorkspaceModeKind.FlightMap).Needs);
+
+    [Fact]
+    public void Tab_titles_are_short_and_titles_stay_full() =>
+        Assert.Equal(
+            [
+                ("Flight map", "Flight map"), ("Photo map", "Photo map"),
+                ("Embed", "Embed telemetry"), ("Convert", "Convert telemetry"),
+                ("Verify", "Verify footage"), ("360° views", "360° views"),
+            ],
+            WorkspaceMode.All.Select(m => (m.TabTitle, m.Title)));
 }

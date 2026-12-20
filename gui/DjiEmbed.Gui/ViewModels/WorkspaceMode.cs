@@ -69,6 +69,17 @@ public sealed record WorkspaceMode(
         || (Needs.HasFlag(MediaKinds.Videos) && contents.HasVideos)
         || (Needs.HasFlag(MediaKinds.TelemetryVideos) && contents.HasTelemetryVideos);
 
+    /// <summary>The top bar's tab label (#642): short enough for six tabs
+    /// to fit the minimum window width. <see cref="Title"/> stays the full
+    /// name everywhere else.</summary>
+    public string TabTitle => Kind switch
+    {
+        WorkspaceModeKind.Embed => "Embed",
+        WorkspaceModeKind.Convert => "Convert",
+        WorkspaceModeKind.Verify => "Verify",
+        _ => Title,
+    };
+
     public static readonly IReadOnlyList<WorkspaceMode> All =
     [
         new(WorkspaceModeKind.FlightMap, "Flight map", "Generate flight map",
