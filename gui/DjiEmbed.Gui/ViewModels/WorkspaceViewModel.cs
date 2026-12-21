@@ -43,21 +43,35 @@ public partial class WorkspaceViewModel : FlowViewModel
         // and deliberately has no early exit, so only a seam lets a test
         // hold a scan open and prove the busy window is closed.
         _inspectFolder = folderInspector ?? FolderInspector.Inspect;
-        FlightOptions.PropertyChanged += (_, _) =>
+        FlightOptions.PropertyChanged += (_, e) =>
+        {
             OnPropertyChanged(nameof(CommandPreview));
-        PhotoOptions.PropertyChanged += (_, _) =>
+            if (e.PropertyName == nameof(FlightMapOptionsViewModel.Recursive))
+            {
+                Reproject();
+            }
+        };
+        PhotoOptions.PropertyChanged += (_, e) =>
         {
             OnPropertyChanged(nameof(CommandPreview));
             OnPropertyChanged(nameof(PhotoLinksCannotReachOriginals));
+            if (e.PropertyName == nameof(PhotoMapOptionsViewModel.Recursive))
+            {
+                Reproject();
+            }
         };
         EmbedOptions.PropertyChanged += (_, _) =>
             OnPropertyChanged(nameof(CommandPreview));
         ConvertOptions.PropertyChanged += (_, _) =>
             OnPropertyChanged(nameof(CommandPreview));
-        VerifyOptions.PropertyChanged += (_, _) =>
+        VerifyOptions.PropertyChanged += (_, e) =>
         {
             OnPropertyChanged(nameof(CommandPreview));
             OnPropertyChanged(nameof(ActionVerb));
+            if (e.PropertyName == nameof(VerifyOptionsViewModel.SubAction))
+            {
+                Reproject();
+            }
         };
         PanoOptions.PropertyChanged += (_, _) =>
             OnPropertyChanged(nameof(CommandPreview));
@@ -146,10 +160,12 @@ public partial class WorkspaceViewModel : FlowViewModel
         : SelectedFile is { } f ? DisplayPath.Leaf(f)
         : "No footage yet";
 
-    /// <summary>The source chip's second line: where the folder lives, or
-    /// that a single file is loaded.</summary>
+    /// <summary>The source chip's second line: once scanned, what the folder
+    /// holds ("3 flight logs · 12 photos"); before that, where it lives; or
+    /// that a single file is loaded. The full path is the chip's tooltip.</summary>
     public string SourceDetail =>
-        SelectedFolder is { } d ? DisplayPath.Parent(d)
+        SelectedFolder is { } d
+            ? _files is { } files ? FolderSummary.ChipCounts(files) : DisplayPath.Parent(d)
         : SelectedFile is not null ? "Single file"
         : "Drop a folder, or pick one";
 
@@ -259,8 +275,51 @@ public partial class WorkspaceViewModel : FlowViewModel
         PreviewUrl is not null
         && (Step == FlowStep.Done || Step == FlowStep.Pick);
 
-    /// <summary>The hero empty state: idle with nothing to show.</summary>
-    public bool ShowIdle => Step == FlowStep.Pick && PreviewUrl is null;
+    /// <summary>The hero empty state: nothing picked, nothing to show.</summary>
+    public bool ShowIdle => Step == FlowStep.Pick && !HasSource && PreviewUrl is null;
+
+    /// <summary>The folder summary (#642): a source is picked and the pane
+    /// has nothing better to show (no run, result or open map).</summary>
+    public bool ShowSummary => Step == FlowStep.Pick && HasSource && PreviewUrl is null;
+
+    /// <summary>True while the picked folder is being read; the summary
+    /// says so instead of showing a stale table.</summary>
+    [ObservableProperty]
+    public partial bool IsScanning { get; private set; }
+
+    /// <summary>What the pane's table shows for the current source and
+    /// mode; null while scanning or with no source.</summary>
+    [ObservableProperty]
+    public partial FolderSummaryView? Summary { get; private set; }
+
+    /// <summary>The picked folder's files from its one scan; mode and option
+    /// changes re-project these without reading the disk again.</summary>
+    private IReadOnlyList<FolderFile>? _files;
+
+    /// <summary>The single-file source's row, when a file is picked.</summary>
+    private FolderFile? _singleFile;
+
+    private SummaryOptions CurrentSummaryOptions => new(
+        FlightOptions.Recursive, PhotoOptions.Recursive, VerifyOptions.SubAction);
+
+    /// <summary>Rebuilds <see cref="Summary"/> from memory. While scanning
+    /// it stays empty; with nothing held (an unreadable folder) the last
+    /// message stands.</summary>
+    private void Reproject()
+    {
+        if (IsScanning)
+        {
+            return;
+        }
+        if (_singleFile is { } file)
+        {
+            Summary = FolderSummary.ForFile(file, SelectedMode.Kind);
+        }
+        else if (_files is { } files)
+        {
+            Summary = FolderSummary.Project(files, SelectedMode.Kind, CurrentSummaryOptions);
+        }
+    }
 
     /// <summary>The three pane gates all derive from Step + PreviewUrl, so
     /// every writer of either has to re-raise all three.</summary>
@@ -269,6 +328,7 @@ public partial class WorkspaceViewModel : FlowViewModel
         OnPropertyChanged(nameof(ShowDoneCard));
         OnPropertyChanged(nameof(ShowPreview));
         OnPropertyChanged(nameof(ShowIdle));
+        OnPropertyChanged(nameof(ShowSummary));
     }
 
     protected override void OnStepChangedCore(FlowStep value)
@@ -439,6 +499,10 @@ public partial class WorkspaceViewModel : FlowViewModel
 
     partial void OnSelectedFolderChanged(string? value)
     {
+        // Whatever was scanned belongs to the old folder.
+        _files = null;
+        OnPropertyChanged(nameof(ShowIdle));
+        OnPropertyChanged(nameof(ShowSummary));
         if (value is not null)
         {
             SelectedFile = null;
@@ -464,6 +528,9 @@ public partial class WorkspaceViewModel : FlowViewModel
 
     partial void OnSelectedFileChanged(string? value)
     {
+        _singleFile = null;
+        OnPropertyChanged(nameof(ShowIdle));
+        OnPropertyChanged(nameof(ShowSummary));
         if (value is not null)
         {
             SelectedFolder = null;
@@ -502,6 +569,7 @@ public partial class WorkspaceViewModel : FlowViewModel
             _modeChosenByUser = true;
         }
         DismissSetupReport();
+        Reproject();
         OnPropertyChanged(nameof(ShowModeSuggestion));
         OnPropertyChanged(nameof(CanRun));
         OnPropertyChanged(nameof(CommandPreview));
@@ -558,19 +626,45 @@ public partial class WorkspaceViewModel : FlowViewModel
             return;
         }
         SelectedFolder = folder;
-        // One background pass: the classification the mode suggestion needs
-        // and the map probe that depends on its timestamps.
-        var scan = await Task.Run(() =>
+        Summary = null;
+        IsScanning = true;
+        // One background pass: the classification the mode suggestion needs,
+        // the map probe that depends on its timestamps, and the per-file list
+        // the summary projects (#642).
+        (FolderContents contents, IReadOnlyList<ExistingMap> maps) scan;
+        try
         {
-            var contents = _inspectFolder(folder);
-            return (contents, maps: ExistingMapFinder.Find(folder, contents));
-        });
+            scan = await Task.Run(() =>
+            {
+                var contents = _inspectFolder(folder);
+                return (contents, ExistingMapFinder.Find(folder, contents));
+            });
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A drive pulled or a folder locked between pick and scan: say
+            // so in the pane rather than crash the (async void) pick.
+            if (SelectedFolder == folder)
+            {
+                IsScanning = false;
+                SuggestedMode = null;
+                ResetDerivedSourceState();
+                Summary = new FolderSummaryView(
+                    SelectedMode.Title, "", "", "", null, [], null,
+                    "This folder can't be read.");
+                Step = FlowStep.Pick;
+            }
+            return;
+        }
         // A second pick can land while this scan is in flight; the newest
         // pick owns the state, so a scan that has been overtaken just stops.
         if (SelectedFolder != folder)
         {
             return;
         }
+        _files = scan.contents.Files;
+        IsScanning = false;
+        OnPropertyChanged(nameof(SourceDetail));
         // Flight logs, or videos that may carry telemetry inside (#572),
         // point at Flight map; photos at Photo map. Nothing suggests Embed
         // any more: a video either has its SRT (a flight source already)
@@ -598,6 +692,7 @@ public partial class WorkspaceViewModel : FlowViewModel
         {
             ExistingMaps.Add(map);
         }
+        Reproject();
         Step = FlowStep.Pick;
     }
 
@@ -614,6 +709,7 @@ public partial class WorkspaceViewModel : FlowViewModel
             return;
         }
         SelectedFile = path;
+        _singleFile = FolderInspector.Describe(path);
         SuggestedMode = WorkspaceMode.Of(WorkspaceModeKind.Convert);
         // Same rule as the folder pick (#476): Verify also takes a single
         // file, so someone who chose it and then picked one keeps it.
@@ -622,6 +718,7 @@ public partial class WorkspaceViewModel : FlowViewModel
             AdoptSuggestion(SuggestedMode);
         }
         ResetDerivedSourceState();
+        Reproject();
         Step = FlowStep.Pick;
     }
 
@@ -639,6 +736,7 @@ public partial class WorkspaceViewModel : FlowViewModel
         SelectedFolder = null;
         SelectedFile = null;
         SuggestedMode = null;
+        Summary = null;
         ResetDerivedSourceState();
         Step = FlowStep.Pick;
     }

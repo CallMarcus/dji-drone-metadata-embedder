@@ -223,7 +223,7 @@ public static class FolderInspector
         var kind = KindOf(ext) ?? FileKind.Video;
         string? log = null;
         if (kind is not (FileKind.FlightLog or FileKind.Photo)
-            && info.DirectoryName is { } dir)
+            && info.DirectoryName is { } dir && Directory.Exists(dir))
         {
             var stem = Path.GetFileNameWithoutExtension(path);
             foreach (var candidate in new[] { ".srt", ".ass" })
@@ -240,7 +240,9 @@ public static class FolderInspector
             }
         }
         return new FolderFile(
-            info.FullName, info.Name, kind, ext, info.Length,
+            // A file gone since the pick (a pulled card) still gets a row;
+            // the run reports what is wrong with it.
+            info.FullName, info.Name, kind, ext, info.Exists ? info.Length : 0,
             info.LastWriteTimeUtc, TopLevel: true, InProcessed: false, log);
     }
 
