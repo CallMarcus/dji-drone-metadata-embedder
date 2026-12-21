@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using Avalonia.Data.Converters;
+using Avalonia.Media;
 using DjiEmbed.Gui.Services;
 using DjiEmbed.Gui.ViewModels;
 
@@ -20,6 +21,24 @@ public static class WorkspaceConverters
             mode => mode is null ? null : $"Suggested for this folder: {mode.Title}");
 
     /// <summary>Renders a setup-row's presence as a checkmark or cross glyph.</summary>
+    /// <summary>Folder-summary pill fills (#642): Will = accent, Neutral =
+    /// grey, Skipped = amber. Nothing in the summary is red.</summary>
+    public static readonly FuncValueConverter<PillTone, IBrush> PillBackground =
+        new(tone => tone switch
+        {
+            PillTone.Will => new SolidColorBrush(Color.Parse("#266366F1")),
+            PillTone.Skipped => new SolidColorBrush(Color.Parse("#33F59E0B")),
+            _ => new SolidColorBrush(Color.Parse("#22808080")),
+        });
+
+    public static readonly FuncValueConverter<PillTone, IBrush> PillForeground =
+        new(tone => tone switch
+        {
+            PillTone.Will => new SolidColorBrush(Color.Parse("#4F46E5")),
+            PillTone.Skipped => new SolidColorBrush(Color.Parse("#B45309")),
+            _ => new SolidColorBrush(Color.Parse("#6B7280")),
+        });
+
     public static readonly FuncValueConverter<bool, string> PresentGlyph =
         new(present => present ? "✓" : "✗");
 
