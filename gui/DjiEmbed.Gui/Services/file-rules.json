@@ -1,0 +1,10 @@
+{
+  "flight_logs": [".ass", ".srt"],
+  "photos": [".dng", ".heic", ".heif", ".jpeg", ".jpg"],
+  "telemetry_videos": [".360", ".insv", ".lrv", ".mov", ".mp4"],
+  "proxy_videos": [".lrv"],
+  "embed_videos": [".lrf", ".mp4", ".osv"],
+  "check_media": [".dng", ".jpeg", ".jpg", ".mov", ".mp4"],
+  "validate_videos": [".mov", ".mp4"],
+  "validate_logs": [".srt"]
+}
