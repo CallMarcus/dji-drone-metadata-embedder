@@ -83,15 +83,22 @@ public partial class ToolsViewModel : ViewModelBase
     /// <summary>Refreshes health from any doctor result summary — the
     /// launch probe, a recheck, or the workspace's full report. A null
     /// or tool-less summary means "unknown", not "missing".</summary>
+    private const string ExifToolLabel = "Photo tools (ExifTool)";
+
     public void Apply(JsonElement? doctorSummary)
     {
+        var ffmpeg = DoctorReport.ToolPresence(doctorSummary, "ffmpeg");
+        var exiftool = DoctorReport.ToolPresence(doctorSummary, "exiftool");
         Items.Clear();
         foreach (var item in DoctorReport.Parse(doctorSummary))
         {
-            Items.Add(item);
+            // A missing ExifTool has the Install button beneath it, which
+            // says what to do; the reinstall advice would only repeat it.
+            // FFmpeg has no installer and keeps its advice.
+            Items.Add(exiftool == false && item.Label == ExifToolLabel
+                ? item with { Detail = "Missing" }
+                : item);
         }
-        var ffmpeg = DoctorReport.ToolPresence(doctorSummary, "ffmpeg");
-        var exiftool = DoctorReport.ToolPresence(doctorSummary, "exiftool");
         _ffmpegMissing = ffmpeg == false;
         ExifToolMissing = exiftool == false;
         State = ffmpeg is null && exiftool is null ? ToolsState.Unknown

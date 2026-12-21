@@ -65,6 +65,25 @@ public class ToolsViewModelTests : IDisposable
     }
 
     [Fact]
+    public void Missing_exiftool_row_defers_to_the_install_button()
+    {
+        // #644 follow-up: the Install button says what to do about a missing
+        // ExifTool, so its row no longer repeats the reinstall advice; FFmpeg
+        // has no installer and keeps its advice.
+        var summary = System.Text.Json.JsonDocument.Parse(
+            """{"tools": """ + BothMissing + "}").RootElement.Clone();
+        var vm = Tools("unused");
+        vm.Apply(summary);
+        var advice = DoctorReport.Parse(summary);
+        var exif = vm.Items.Single(i => i.Label == "Photo tools (ExifTool)");
+        var ffmpeg = vm.Items.Single(i => i.Label == "Video tools (FFmpeg)");
+        Assert.Equal("Missing", exif.Detail);
+        Assert.Equal(advice.Single(i => i.Label == "Video tools (FFmpeg)").Detail,
+            ffmpeg.Detail);
+        Assert.NotEqual("Missing", ffmpeg.Detail);
+    }
+
+    [Fact]
     public async Task One_missing_tool_names_it_on_the_chip()
     {
         var vm = Tools(DoctorCli(ExifMissing));
