@@ -378,4 +378,110 @@ public class FolderInspectorTests : IDisposable
         Assert.True(c.HasVideos);
         Assert.False(c.HasTelemetryVideos);
     }
+
+    private FolderFile File1(string relative) =>
+        FolderInspector.Inspect(_dir).Files.Single(f => f.RelativePath == relative);
+
+    [Fact]
+    public void Files_lists_every_media_file_with_kind_and_relative_path()
+    {
+        Touch("DJI_0001.SRT");
+        Touch("DJI_0001.MP4");
+        Touch("sub", "IMG_1.JPG");
+        Touch("GX0101.360");
+        Touch("PANO.osv");
+        Touch("notes.txt");
+        var files = FolderInspector.Inspect(_dir).Files;
+        Assert.Equal(5, files.Count);
+        Assert.Equal(FileKind.FlightLog, File1("DJI_0001.SRT").Kind);
+        Assert.Equal(FileKind.Video, File1("DJI_0001.MP4").Kind);
+        Assert.Equal(FileKind.ActionCam, File1("GX0101.360").Kind);
+        Assert.Equal(FileKind.EmbedOnly, File1("PANO.osv").Kind);
+        var photo = File1(Path.Combine("sub", "IMG_1.JPG"));
+        Assert.Equal(FileKind.Photo, photo.Kind);
+        Assert.False(photo.TopLevel);
+        Assert.Equal(".jpg", photo.Extension);
+        Assert.Equal(Path.Combine(_dir, "sub", "IMG_1.JPG"), photo.FullPath);
+    }
+
+    [Fact]
+    public void Files_pairs_logs_case_insensitively()
+    {
+        Touch("DJI_0001.MP4");
+        Touch("dji_0001.srt");
+        Touch("A.MP4");
+        Touch("A.ass");
+        Touch("B.MP4");
+        Touch("B.srt");
+        Touch("B.ass");
+        Touch("C.MP4");
+        Assert.Equal(".srt", File1("DJI_0001.MP4").LogExtension);
+        Assert.Equal(".ass", File1("A.MP4").LogExtension);
+        Assert.Equal(".srt", File1("B.MP4").LogExtension);
+        Assert.Null(File1("C.MP4").LogExtension);
+        Assert.Null(File1("B.srt").LogExtension);
+    }
+
+    [Fact]
+    public void Files_marks_processed_copies()
+    {
+        Touch("processed", "DJI_0001_metadata.mp4");
+        var copy = File1(Path.Combine("processed", "DJI_0001_metadata.mp4"));
+        Assert.True(copy.InProcessed);
+        Assert.False(copy.TopLevel);
+    }
+
+    [Fact]
+    public void Files_carry_size_and_write_time()
+    {
+        var path = Path.Combine(_dir, "DJI_0001.MP4");
+        File.WriteAllBytes(path, new byte[1234]);
+        var when = new DateTime(2026, 6, 14, 10, 12, 3, DateTimeKind.Utc);
+        Stamp(when, "DJI_0001.MP4");
+        var f = File1("DJI_0001.MP4");
+        Assert.Equal(1234, f.SizeBytes);
+        Assert.Equal(when, f.LastWriteUtc);
+    }
+
+    [Fact]
+    public void Flags_are_unchanged_by_the_file_list()
+    {
+        Touch("DJI_0001.srt");
+        Touch("photos", "a.jpeg");
+        var c = FolderInspector.Inspect(_dir);
+        Assert.True(c.HasFlightLogs);
+        Assert.True(c.HasPhotos);
+        Assert.False(c.HasVideos);
+        Assert.True(c.HasTopLevelFlightLogs);
+        Assert.False(c.HasTopLevelPhotos);
+        Assert.Equal(2, c.Files.Count);
+    }
+
+    [Fact]
+    public void Every_rules_extension_maps_to_a_kind()
+    {
+        // A CLI extension added to file-rules.json must be recorded by the
+        // scan, or the folder summary would silently leave those files out.
+        var r = FileRules.Current;
+        foreach (var ext in r.FlightLogs.Concat(r.Photos).Concat(r.TelemetryVideos)
+                     .Concat(r.ProxyVideos).Concat(r.EmbedVideos).Concat(r.CheckMedia)
+                     .Concat(r.ValidateVideos).Concat(r.ValidateLogs))
+        {
+            Assert.True(FolderInspector.KindOf(ext) is not null, $"{ext} has no FileKind");
+        }
+        Assert.Null(FolderInspector.KindOf(".txt"));
+    }
+
+    [Fact]
+    public void Describe_builds_a_single_file_row()
+    {
+        Touch("DJI_0002.MP4");
+        Touch("DJI_0002.SRT");
+        var f = FolderInspector.Describe(Path.Combine(_dir, "DJI_0002.MP4"));
+        Assert.Equal(FileKind.Video, f.Kind);
+        Assert.Equal(".srt", f.LogExtension);
+        Assert.Equal("DJI_0002.MP4", f.RelativePath);
+        Assert.True(f.TopLevel);
+        Assert.False(f.InProcessed);
+    }
 }
