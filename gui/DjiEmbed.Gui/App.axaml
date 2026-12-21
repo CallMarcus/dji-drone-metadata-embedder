@@ -3,8 +3,11 @@
              x:Class="DjiEmbed.Gui.App"
              xmlns:local="using:DjiEmbed.Gui"
              xmlns:sukiUi="clr-namespace:SukiUI;assembly=SukiUI"
-             RequestedThemeVariant="Default">
-             <!-- "Default" ThemeVariant follows system theme variant. -->
+             RequestedThemeVariant="Light">
+             <!-- Pinned to Light (#646): every screen is designed in light
+                  only, and following a dark system theme left many labels
+                  white on the light window. Back to "Default" (follow the
+                  system) once dark mode is designed and tested. -->
 
     <Application.DataTemplates>
         <local:ViewLocator />
