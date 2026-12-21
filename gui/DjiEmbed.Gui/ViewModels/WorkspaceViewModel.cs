@@ -299,6 +299,18 @@ public partial class WorkspaceViewModel : FlowViewModel
     /// <summary>The single-file source's row, when a file is picked.</summary>
     private FolderFile? _singleFile;
 
+    /// <summary>Bumped by every folder pick, file pick and clear: a scan
+    /// owns the state only while its generation is still the latest.</summary>
+    private int _scanGeneration;
+
+    /// <summary>Any other source change ends a folder scan's claim on the
+    /// pane, so the scanning state can't outlive it.</summary>
+    private void AbandonScan()
+    {
+        _scanGeneration++;
+        IsScanning = false;
+    }
+
     private SummaryOptions CurrentSummaryOptions => new(
         FlightOptions.Recursive, PhotoOptions.Recursive, VerifyOptions.SubAction);
 
@@ -627,6 +639,10 @@ public partial class WorkspaceViewModel : FlowViewModel
         }
         SelectedFolder = folder;
         Summary = null;
+        // The previous folder's maps must not sit under this folder's
+        // "Reading the folder…" with live Open buttons.
+        ExistingMaps.Clear();
+        var generation = ++_scanGeneration;
         IsScanning = true;
         // One background pass: the classification the mode suggestion needs,
         // the map probe that depends on its timestamps, and the per-file list
@@ -644,7 +660,7 @@ public partial class WorkspaceViewModel : FlowViewModel
         {
             // A drive pulled or a folder locked between pick and scan: say
             // so in the pane rather than crash the (async void) pick.
-            if (SelectedFolder == folder)
+            if (generation == _scanGeneration)
             {
                 IsScanning = false;
                 SuggestedMode = null;
@@ -656,9 +672,10 @@ public partial class WorkspaceViewModel : FlowViewModel
             }
             return;
         }
-        // A second pick can land while this scan is in flight; the newest
-        // pick owns the state, so a scan that has been overtaken just stops.
-        if (SelectedFolder != folder)
+        // A second pick, a file pick or a clear can land while this scan is
+        // in flight; whichever came last owns the state, so a scan that has
+        // been overtaken just stops.
+        if (generation != _scanGeneration)
         {
             return;
         }
@@ -708,6 +725,7 @@ public partial class WorkspaceViewModel : FlowViewModel
         {
             return;
         }
+        AbandonScan();
         SelectedFile = path;
         _singleFile = FolderInspector.Describe(path);
         SuggestedMode = WorkspaceMode.Of(WorkspaceModeKind.Convert);
@@ -733,6 +751,7 @@ public partial class WorkspaceViewModel : FlowViewModel
         {
             return;
         }
+        AbandonScan();
         SelectedFolder = null;
         SelectedFile = null;
         SuggestedMode = null;

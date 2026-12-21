@@ -13,8 +13,8 @@ namespace DjiEmbed.Gui.Services;
 /// <c>tests/test_gui_file_rules_contract.py</c> pins the JSON to the CLI's
 /// own constants, so a CLI extension change fails CI until the app's copy
 /// matches. Structural rules (top level vs <c>-r</c>, .srt over .ass,
-/// proxy dropping) stay in code. Every set is case-insensitive and holds
-/// lower-case suffixes with the dot.
+/// the GL proxy pattern) stay in code. Every set is case-insensitive and
+/// holds lower-case suffixes with the dot, except the GoPro prefixes.
 /// </summary>
 public sealed class FileRules
 {
@@ -49,6 +49,11 @@ public sealed class FileRules
     /// <summary>Logs validate pairs a video with.</summary>
     public required IReadOnlySet<string> ValidateLogs { get; init; }
 
+    /// <summary>Full-res GoPro prefixes (lower case, no dot) a <c>GL</c>
+    /// proxy is matched against: <c>GL010042.LRV</c> beside
+    /// <c>GX010042.MP4</c> is dropped, as <c>drop_proxy_duplicates</c> does.</summary>
+    public required IReadOnlySet<string> GoProFullResPrefixes { get; init; }
+
     public static FileRules Parse(string json)
     {
         using var doc = JsonDocument.Parse(json);
@@ -77,6 +82,7 @@ public sealed class FileRules
             CheckMedia = Set("check_media"),
             ValidateVideos = Set("validate_videos"),
             ValidateLogs = Set("validate_logs"),
+            GoProFullResPrefixes = Set("gopro_full_res_prefixes"),
         };
     }
 

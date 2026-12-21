@@ -2838,4 +2838,65 @@ public class WorkspaceViewModelTests : IDisposable
         vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Verify);
         Assert.Equal("What gets checked", vm.Summary!.Heading);
     }
+
+    [Fact]
+    public async Task File_pick_during_a_folder_scan_shows_the_file_row()
+    {
+        var gate = new TaskCompletionSource();
+        var vm = Vm("unused", folderInspector: d =>
+        {
+            gate.Task.Wait();
+            return FolderInspector.Inspect(d);
+        });
+        var pick = vm.SetFolderAsync(MakeFolder(srt: true));
+        var file = Path.Combine(_dir, "DJI_0010.SRT");
+        File.WriteAllText(file, "");
+        vm.SetFile(file);
+        gate.SetResult();
+        await pick;
+
+        Assert.False(vm.IsScanning);
+        Assert.Equal(["DJI_0010.SRT"], vm.Summary!.Rows.Select(r => r.Name));
+    }
+
+    [Fact]
+    public async Task Clear_during_a_folder_scan_stops_scanning()
+    {
+        var gate = new TaskCompletionSource();
+        var vm = Vm("unused", folderInspector: d =>
+        {
+            gate.Task.Wait();
+            return FolderInspector.Inspect(d);
+        });
+        var pick = vm.SetFolderAsync(MakeFolder(srt: true));
+        vm.ClearSourceCommand.Execute(null);
+        Assert.False(vm.IsScanning);
+        gate.SetResult();
+        await pick;
+        Assert.False(vm.IsScanning);
+        Assert.True(vm.ShowIdle);
+    }
+
+    [Fact]
+    public async Task Previous_maps_leave_when_a_new_folder_starts_scanning()
+    {
+        var gate = new TaskCompletionSource();
+        var hold = false;
+        var vm = Vm("unused", folderInspector: d =>
+        {
+            if (hold)
+            {
+                gate.Task.Wait();
+            }
+            return FolderInspector.Inspect(d);
+        });
+        await vm.SetFolderAsync(MakeFolder(srt: true, flightMap: true));
+        Assert.Single(vm.ExistingMaps);
+
+        hold = true;
+        var pick = vm.SetFolderAsync(MakeFolder(photos: true));
+        Assert.Empty(vm.ExistingMaps);
+        gate.SetResult();
+        await pick;
+    }
 }

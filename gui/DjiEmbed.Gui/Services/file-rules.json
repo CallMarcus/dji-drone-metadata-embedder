@@ -6,5 +6,6 @@
   "embed_videos": [".lrf", ".mp4", ".osv"],
   "check_media": [".dng", ".jpeg", ".jpg", ".mov", ".mp4"],
   "validate_videos": [".mov", ".mp4"],
-  "validate_logs": [".srt"]
+  "validate_logs": [".srt"],
+  "gopro_full_res_prefixes": ["gh", "gs", "gx"]
 }

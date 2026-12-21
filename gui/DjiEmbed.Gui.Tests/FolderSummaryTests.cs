@@ -275,4 +275,46 @@ public class FolderSummaryTests
     [InlineData(3_328_599_000L, "3.1 GB")]
     public void FormatSize(long bytes, string expected) =>
         Assert.Equal(expected, FolderSummary.FormatSize(bytes));
+
+    // ---- final-review fixes ----
+
+    [Fact]
+    public void Flight_map_drops_gopro_proxies_like_the_cli()
+    {
+        // drop_proxy_duplicates: GL<6 digits> beside GH/GX/GS, or same stem.
+        var v = FolderSummary.Project(
+            [F("GX010042.MP4"), F("GL010042.LRV"), F("GOPR0001.MP4"), F("GOPR0001.LRV")],
+            WorkspaceModeKind.FlightMap, Flat);
+        Assert.Equal(["GOPR0001.MP4", "GX010042.MP4"], Names(v));
+        Assert.Equal("0 flight logs · 2 videos to check", v.CountLine);
+    }
+
+    [Fact]
+    public void Convert_drops_a_gl_proxy_beside_its_gx_clip()
+    {
+        var v = FolderSummary.Project(
+            [F("GX010042.MP4"), F("GL010042.LRV"), F("GL030042.LRV")],
+            WorkspaceModeKind.Convert, Flat);
+        Assert.Equal(["GL030042.LRV", "GX010042.MP4"], Names(v));
+    }
+
+    [Fact]
+    public void Empty_projection_keeps_the_subfolder_hint()
+    {
+        var v = FolderSummary.Project(
+            [F("day2/A.SRT"), F("day2/B.SRT")], WorkspaceModeKind.FlightMap, Flat);
+        Assert.Empty(v.Rows);
+        Assert.Equal(
+            "Nothing at the top level of this folder for Flight map. 2 more in subfolders. Turn on Include subfolders to map them.",
+            v.Message);
+    }
+
+    [Fact]
+    public void ChipCounts_leaves_out_proxies()
+    {
+        // DJI .LRF and a GoPro proxy beside its clip are copies, not clips;
+        // an Osmo 360 .osv is a real video.
+        Assert.Equal("3 videos", FolderSummary.ChipCounts(
+            [F("A.MP4"), F("A.LRF"), F("B.osv"), F("GX010042.MP4"), F("GL010042.LRV")]));
+    }
 }

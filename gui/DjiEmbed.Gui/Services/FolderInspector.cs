@@ -225,16 +225,15 @@ public static class FolderInspector
         if (kind is not (FileKind.FlightLog or FileKind.Photo)
             && info.DirectoryName is { } dir && Directory.Exists(dir))
         {
+            // Probe the sidecar names the embedder tries (.srt before .ass,
+            // both cases) instead of listing the folder: SetFile runs on the
+            // UI thread, and a card or NAS folder can hold thousands of files.
             var stem = Path.GetFileNameWithoutExtension(path);
-            foreach (var candidate in new[] { ".srt", ".ass" })
+            foreach (var candidate in new[] { ".srt", ".SRT", ".ass", ".ASS" })
             {
-                // Directory.EnumerateFiles matches case-insensitively on
-                // Windows only; compare names ourselves for every OS.
-                if (Directory.EnumerateFiles(dir).Any(f =>
-                        string.Equals(Path.GetFileName(f), stem + candidate,
-                            StringComparison.OrdinalIgnoreCase)))
+                if (File.Exists(Path.Combine(dir, stem + candidate)))
                 {
-                    log = candidate;
+                    log = candidate.ToLowerInvariant();
                     break;
                 }
             }

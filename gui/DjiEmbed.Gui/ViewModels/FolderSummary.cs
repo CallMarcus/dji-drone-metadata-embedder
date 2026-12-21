@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using DjiEmbed.Gui.Services;
 
 namespace DjiEmbed.Gui.ViewModels;
@@ -37,7 +38,7 @@ public sealed record FolderSummaryView(
 /// mirror <c>cli.py</c> as of 2026-12-21. Nothing here claims what only
 /// the CLI can know (GPS present, panorama or not, flight length).
 /// </summary>
-public static class FolderSummary
+public static partial class FolderSummary
 {
     private const string Sep = " · ";
 
@@ -99,9 +100,12 @@ public static class FolderSummary
     {
         var logs = files.Count(f => f.Kind == FileKind.FlightLog);
         var photos = files.Count(f => f.Kind == FileKind.Photo);
-        var videos = files.Count(f =>
-            f.Kind is FileKind.Video or FileKind.ActionCam or FileKind.EmbedOnly
-            && !f.InProcessed);
+        // Proxies are copies, not clips: a DJI .LRF never counts, and a GoPro
+        // .LRV only when it has no full-res file beside it.
+        var videos = DropProxyDuplicates(files.Where(f =>
+                f.Kind is FileKind.Video or FileKind.ActionCam or FileKind.EmbedOnly
+                && !f.InProcessed && f.Extension != ".lrf"))
+            .Count();
         var parts = new[]
             {
                 logs > 0 ? Count(logs, "flight log", "flight logs") : null,
@@ -127,11 +131,17 @@ public static class FolderSummary
 
     private static FolderSummaryView FlightMap(List<FolderFile> usable, bool recursive)
     {
-        var matching = usable.Where(f =>
-                f.Kind == FileKind.FlightLog
-                || (f.Kind is FileKind.Video or FileKind.ActionCam && f.LogExtension is null))
+        // flightmap reads logs, plus videos without a log after dropping
+        // proxies of those videos (_sidecarless_videos).
+        var matching = usable.Where(f => f.Kind == FileKind.FlightLog)
+            .Concat(DropProxyDuplicates(usable.Where(f =>
+                f.Kind is FileKind.Video or FileKind.ActionCam && f.LogExtension is null)))
             .ToList();
         var (shown, hidden) = Split(matching, recursive);
+        if (shown.Count == 0 && hidden > 0)
+        {
+            return OnlyInSubfolders("Flight map", "What goes on the map", hidden);
+        }
         var rows = shown.Select(f => Row(f, TelemetryInfo(f),
                 f.Kind == FileKind.FlightLog ? new SummaryPill("Will map", PillTone.Will)
                     : CheckedAtRun))
@@ -151,6 +161,10 @@ public static class FolderSummary
     {
         var (shown, hidden) = Split(usable.Where(f => f.Kind == FileKind.Photo).ToList(),
             recursive);
+        if (shown.Count == 0 && hidden > 0)
+        {
+            return OnlyInSubfolders("Photo map", "Photos on the map", hidden);
+        }
         return new FolderSummaryView(
             "Photos on the map", Count(shown.Count, "photo", "photos"),
             "Photo", "Type", null,
@@ -182,19 +196,9 @@ public static class FolderSummary
     private static FolderSummaryView Convert(IEnumerable<FolderFile> top)
     {
         var rules = FileRules.Current;
-        var candidates = top.Where(f =>
-                f.Kind == FileKind.FlightLog || rules.TelemetryVideos.Contains(f.Extension))
-            .ToList();
-        // convert -b drops a proxy whose full-res file sits beside it
-        // (mp4_telemetry.drop_proxy_duplicates). Only the same-stem case is
-        // mirrored; a GoPro GL proxy beside its GH/GX clip stays a row, which
-        // is still true: "Checked at run".
-        var fullRes = candidates
-            .Where(f => f.Kind != FileKind.FlightLog && !rules.ProxyVideos.Contains(f.Extension))
-            .Select(StemKey)
-            .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var shown = Sorted(candidates.Where(f =>
-            !rules.ProxyVideos.Contains(f.Extension) || !fullRes.Contains(StemKey(f))));
+        // convert -b runs drop_proxy_duplicates over logs and videos alike.
+        var shown = Sorted(DropProxyDuplicates(top.Where(f =>
+            f.Kind == FileKind.FlightLog || rules.TelemetryVideos.Contains(f.Extension))));
         var logs = shown.Count(f => f.Kind == FileKind.FlightLog);
         return new FolderSummaryView(
             "What will be converted",
@@ -292,6 +296,44 @@ public static class FolderSummary
         ".ass" => ".ass log",
         _ => "Video",
     };
+
+    /// <summary>Mirrors <c>mp4_telemetry.drop_proxy_duplicates</c>: a proxy
+    /// (.lrv) goes when a non-proxy file in the same list shares its stem,
+    /// or, for a GoPro <c>GL</c> + six digits proxy, when a <c>GH</c>/<c>GX</c>/
+    /// <c>GS</c> clip with those digits is there. A lone proxy stays: it
+    /// carries the track of the missing clip. Order is kept.</summary>
+    internal static IEnumerable<FolderFile> DropProxyDuplicates(IEnumerable<FolderFile> files)
+    {
+        var rules = FileRules.Current;
+        var list = files.ToList();
+        var primaries = list.Where(f => !rules.ProxyVideos.Contains(f.Extension))
+            .Select(StemKey)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        bool HasFullRes(FolderFile proxy)
+        {
+            var dir = Path.GetDirectoryName(proxy.FullPath);
+            var stem = Path.GetFileNameWithoutExtension(proxy.FullPath);
+            if (primaries.Contains(dir + "|" + stem))
+            {
+                return true;
+            }
+            // GoPro Hero 6+: GL + chapter (2) + clip (4) digits.
+            var m = GoProProxyStem().Match(stem);
+            return m.Success && rules.GoProFullResPrefixes.Any(prefix =>
+                primaries.Contains(dir + "|" + prefix + m.Groups[1].Value));
+        }
+        return list.Where(f => !rules.ProxyVideos.Contains(f.Extension) || !HasFullRes(f));
+    }
+
+    // GoPro proxy stem: "GL" then six digits (chapter + clip), any case;
+    // mirrors mp4_telemetry._GOPRO_PROXY_STEM_RE.
+    [GeneratedRegex(@"^GL(\d{6})$", RegexOptions.IgnoreCase)]
+    private static partial Regex GoProProxyStem();
+
+    private static FolderSummaryView OnlyInSubfolders(string title, string heading, int hidden) =>
+        Message(heading,
+            $"Nothing at the top level of this folder for {title}. "
+            + $"{hidden} more in subfolders. Turn on Include subfolders to map them.");
 
     private static string StemKey(FolderFile f) =>
         Path.GetDirectoryName(f.FullPath) + "|" + Path.GetFileNameWithoutExtension(f.FullPath);

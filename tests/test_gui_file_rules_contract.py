@@ -44,6 +44,11 @@ CLI_RULES = {
     "check_media": _suffixes(metadata_check._MEDIA_GLOBS),
     "validate_videos": _suffixes(validator._VALIDATE_VIDEO_GLOBS),
     "validate_logs": _suffixes(validator._VALIDATE_SRT_SUFFIXES),
+    # Not a suffix list: the GoPro full-res prefixes a GL proxy is matched
+    # against (drop_proxy_duplicates), so the app drops the same proxies.
+    "gopro_full_res_prefixes": {
+        p.lower() for p in mp4_telemetry._GOPRO_FULL_RES_PREFIXES
+    },
 }
 
 

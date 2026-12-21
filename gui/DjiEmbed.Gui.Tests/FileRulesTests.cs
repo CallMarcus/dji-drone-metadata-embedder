@@ -16,6 +16,7 @@ public class FileRulesTests
         Assert.NotEmpty(rules.CheckMedia);
         Assert.NotEmpty(rules.ValidateVideos);
         Assert.NotEmpty(rules.ValidateLogs);
+        Assert.Contains("gx", rules.GoProFullResPrefixes);
         // embed reads .osv but not .mov (embedder._VIDEO_EXTENSIONS).
         Assert.Contains(".osv", rules.EmbedVideos);
         Assert.DoesNotContain(".mov", rules.EmbedVideos);
