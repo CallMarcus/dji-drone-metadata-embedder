@@ -10,6 +10,10 @@
   <ItemGroup>
     <Folder Include="Models\" />
     <AvaloniaResource Include="Assets\**" />
+    <!-- Which files each CLI command reads; pinned to the CLI by
+         tests/test_gui_file_rules_contract.py (#642). -->
+    <EmbeddedResource Include="Services\file-rules.json"
+                      LogicalName="DjiEmbed.Gui.file-rules.json" />
     <InternalsVisibleTo Include="DjiEmbed.Gui.Tests" />
   </ItemGroup>
 

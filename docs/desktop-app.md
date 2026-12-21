@@ -77,6 +77,19 @@ Each mode shows a small set of curated options — the full flag surface
 stays on the [command line](user_guide.md). The strip under the Run
 button always shows the exact `dji-embed` command those options build.
 
+## What's in the folder
+
+Once you pick a folder, the right side lists what the selected mode will
+use from it: the flight logs that go on the map, the videos that get their
+flight data embedded and the ones skipped because they have no log, the
+photos on the map, and so on. Switch tabs or turn **Include subfolders**
+on or off and the list follows straight away. Anything only a run can
+tell, such as whether a video without a `.SRT` carries telemetry inside,
+is marked *Checked at run*. Maps the folder already has sit above the
+list, with **Open** and **Show in folder**.
+
+![What's in the folder](assets/gui/workspace-summary.png)
+
 ## Maps preview inside the app
 
 Finished maps open right in the app, panoramas included:

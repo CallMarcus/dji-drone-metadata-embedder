@@ -148,7 +148,8 @@ public class WorkspaceViewModelTests : IDisposable
         await vm.SetFolderAsync(folder);
         Assert.True(vm.HasSource);
         Assert.Equal(Path.GetFileName(folder), vm.SourceTitle);
-        Assert.Equal(Path.GetDirectoryName(folder), vm.SourceDetail);
+        // Once scanned, the chip counts what the folder holds (#642).
+        Assert.Equal("1 flight log", vm.SourceDetail);
 
         vm.SetFile(Path.Combine(_dir, "DJI_0001.SRT"));
         Assert.Equal("DJI_0001.SRT", vm.SourceTitle);
@@ -1543,7 +1544,7 @@ public class WorkspaceViewModelTests : IDisposable
         Assert.Null(vm.PreviewPath);
         Assert.False(vm.ShowPreview);
         Assert.False(vm.PreviewUnavailable);        // a browsed map is not a degradation
-        Assert.True(vm.ShowIdle);
+        Assert.True(vm.ShowSummary);                // the pane keeps the folder summary (#642)
     }
 
     [Fact]
@@ -1557,7 +1558,7 @@ public class WorkspaceViewModelTests : IDisposable
 
         Assert.Null(vm.PreviewUrl);
         Assert.False(vm.ShowPreview);
-        Assert.True(vm.ShowIdle);
+        Assert.True(vm.ShowSummary);
     }
 
     [Fact]
@@ -2704,5 +2705,198 @@ public class WorkspaceViewModelTests : IDisposable
             + "flight log has no embedded metadata to check. Use Sun "
             + "check for flight logs.",
             vm.ErrorMessage);
+    }
+
+    // ---- Folder summary (#642): the pane follows the picked source ----
+
+    [Fact]
+    public async Task Pane_shows_summary_after_a_pick_not_the_drop_zone()
+    {
+        var vm = Vm("unused");
+        Assert.True(vm.ShowIdle);
+        Assert.False(vm.ShowSummary);
+        await vm.SetFolderAsync(MakeFolder(srt: true));
+        Assert.False(vm.ShowIdle);
+        Assert.True(vm.ShowSummary);
+        Assert.Equal("What goes on the map", vm.Summary!.Heading);
+        Assert.Equal(["DJI_0001.SRT"], vm.Summary.Rows.Select(r => r.Name));
+    }
+
+    [Fact]
+    public async Task Mode_change_reprojects_without_rescanning()
+    {
+        var calls = 0;
+        var vm = Vm("unused", folderInspector: d =>
+        {
+            calls++;
+            return FolderInspector.Inspect(d);
+        });
+        await vm.SetFolderAsync(MakeFolder(srt: true, videos: true));
+        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Embed);
+        Assert.Equal("What's in this folder", vm.Summary!.Heading);
+        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Verify);
+        vm.VerifyOptions.SubAction = VerifySubAction.Validate;
+        Assert.Equal("Flight log", vm.Summary!.InfoHeader);
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public async Task Recursive_toggle_reprojects()
+    {
+        var vm = Vm("unused");
+        await vm.SetFolderAsync(MakeFolder(srt: true, nestedSrt: true));
+        Assert.Equal(WorkspaceModeKind.FlightMap, vm.SelectedMode.Kind);
+        Assert.True(vm.FlightOptions.Recursive);
+        Assert.Equal(2, vm.Summary!.Rows.Count);
+        vm.FlightOptions.Recursive = false;
+        Assert.Single(vm.Summary!.Rows);
+    }
+
+    [Fact]
+    public async Task Mode_change_while_scanning_leaves_no_table()
+    {
+        var gate = new TaskCompletionSource();
+        var vm = Vm("unused", folderInspector: d =>
+        {
+            gate.Task.Wait();
+            return FolderInspector.Inspect(d);
+        });
+        var folder = MakeFolder(srt: true);
+        var pick = vm.SetFolderAsync(folder);
+
+        Assert.True(vm.IsScanning);
+        Assert.True(vm.ShowSummary);
+        Assert.Null(vm.Summary);
+        Assert.Equal(Path.GetDirectoryName(folder), vm.SourceDetail);
+        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Embed);
+        Assert.Null(vm.Summary);
+
+        gate.SetResult();
+        await pick;
+        Assert.False(vm.IsScanning);
+        Assert.NotNull(vm.Summary);
+    }
+
+    [Fact]
+    public async Task Unreadable_folder_shows_a_message_and_clears_scanning()
+    {
+        var vm = Vm("unused", folderInspector: d =>
+            throw new DirectoryNotFoundException(d));
+        await vm.SetFolderAsync(MakeFolder());
+        Assert.False(vm.IsScanning);
+        Assert.True(vm.ShowSummary);
+        Assert.Equal("This folder can't be read.", vm.Summary!.Message);
+        Assert.Empty(vm.Summary.Rows);
+    }
+
+    [Fact]
+    public async Task Overtaken_scan_never_overwrites_the_newer_pick()
+    {
+        var a = MakeFolder(srt: true);
+        var b = MakeFolder(photos: true);
+        var gate = new TaskCompletionSource();
+        var vm = Vm("unused", folderInspector: d =>
+        {
+            if (d == a)
+            {
+                gate.Task.Wait();
+            }
+            return FolderInspector.Inspect(d);
+        });
+        var pickA = vm.SetFolderAsync(a);
+        await vm.SetFolderAsync(b);
+        gate.SetResult();
+        await pickA;
+
+        Assert.Equal(b, vm.SelectedFolder);
+        Assert.False(vm.IsScanning);
+        Assert.Equal(["IMG_1.JPG"], vm.Summary!.Rows.Select(r => r.Name));
+        Assert.Equal("1 photo", vm.SourceDetail);
+    }
+
+    [Fact]
+    public async Task Clear_source_returns_to_idle()
+    {
+        var vm = Vm("unused");
+        await vm.SetFolderAsync(MakeFolder(srt: true));
+        vm.ClearSourceCommand.Execute(null);
+        Assert.True(vm.ShowIdle);
+        Assert.False(vm.ShowSummary);
+        Assert.Null(vm.Summary);
+    }
+
+    [Fact]
+    public void File_pick_shows_a_one_row_summary()
+    {
+        var path = Path.Combine(_dir, "DJI_0009.SRT");
+        File.WriteAllText(path, "");
+        var vm = Vm("unused");
+        vm.SetFile(path);
+        Assert.True(vm.ShowSummary);
+        Assert.Equal("What will be converted", vm.Summary!.Heading);
+        Assert.Equal(["DJI_0009.SRT"], vm.Summary.Rows.Select(r => r.Name));
+        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Verify);
+        Assert.Equal("What gets checked", vm.Summary!.Heading);
+    }
+
+    [Fact]
+    public async Task File_pick_during_a_folder_scan_shows_the_file_row()
+    {
+        var gate = new TaskCompletionSource();
+        var vm = Vm("unused", folderInspector: d =>
+        {
+            gate.Task.Wait();
+            return FolderInspector.Inspect(d);
+        });
+        var pick = vm.SetFolderAsync(MakeFolder(srt: true));
+        var file = Path.Combine(_dir, "DJI_0010.SRT");
+        File.WriteAllText(file, "");
+        vm.SetFile(file);
+        gate.SetResult();
+        await pick;
+
+        Assert.False(vm.IsScanning);
+        Assert.Equal(["DJI_0010.SRT"], vm.Summary!.Rows.Select(r => r.Name));
+    }
+
+    [Fact]
+    public async Task Clear_during_a_folder_scan_stops_scanning()
+    {
+        var gate = new TaskCompletionSource();
+        var vm = Vm("unused", folderInspector: d =>
+        {
+            gate.Task.Wait();
+            return FolderInspector.Inspect(d);
+        });
+        var pick = vm.SetFolderAsync(MakeFolder(srt: true));
+        vm.ClearSourceCommand.Execute(null);
+        Assert.False(vm.IsScanning);
+        gate.SetResult();
+        await pick;
+        Assert.False(vm.IsScanning);
+        Assert.True(vm.ShowIdle);
+    }
+
+    [Fact]
+    public async Task Previous_maps_leave_when_a_new_folder_starts_scanning()
+    {
+        var gate = new TaskCompletionSource();
+        var hold = false;
+        var vm = Vm("unused", folderInspector: d =>
+        {
+            if (hold)
+            {
+                gate.Task.Wait();
+            }
+            return FolderInspector.Inspect(d);
+        });
+        await vm.SetFolderAsync(MakeFolder(srt: true, flightMap: true));
+        Assert.Single(vm.ExistingMaps);
+
+        hold = true;
+        var pick = vm.SetFolderAsync(MakeFolder(photos: true));
+        Assert.Empty(vm.ExistingMaps);
+        gate.SetResult();
+        await pick;
     }
 }

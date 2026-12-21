@@ -62,8 +62,8 @@ public partial class WorkspaceView : UserControl
     {
         InitializeComponent();
         FolderPicking.EnableDrop(this, SetFolderAsync, DropZone, SetFileAsync);
-        TopBar.ChooseFolderRequested += (_, e) => OnChooseFolderClick(this, null!);
-        TopBar.ChooseFileRequested += (_, e) => OnChooseFileClick(this, null!);
+        TopBar.ChooseFolderRequested += async (_, _) => await PickFolderAsync();
+        TopBar.ChooseFileRequested += async (_, _) => await PickFileAsync();
         DataContextChanged += (_, _) =>
         {
             if (_vm is not null)
@@ -148,10 +148,19 @@ public partial class WorkspaceView : UserControl
     };
 
     private async void OnChooseFolderClick(object? sender, RoutedEventArgs e) =>
-        await FolderPicking.ChooseAsync(this, SetFolderAsync,
+        await PickFolderAsync();
+
+    private async void OnChooseFileClick(object? sender, RoutedEventArgs e) =>
+        await PickFileAsync();
+
+    /// <summary>The folder picker, shared by the idle pane's button and the
+    /// source chip's menu: neither needs the click's event args.</summary>
+    private Task PickFolderAsync() =>
+        FolderPicking.ChooseAsync(this, SetFolderAsync,
             (DataContext as WorkspaceViewModel)?.MostRecentExistingFolder);
 
-    private async void OnChooseFileClick(object? sender, RoutedEventArgs e)
+    /// <summary>The file picker, shared like <see cref="PickFolderAsync"/>.</summary>
+    private async Task PickFileAsync()
     {
         if (DataContext is WorkspaceViewModel vm
             && await FilePicker(this) is { } path)

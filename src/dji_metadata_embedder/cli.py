@@ -43,6 +43,7 @@ from .geo.airspace import fetch as airspace_fetch
 from .geo.airspace.overlay import zones_to_overlay_json
 from .geo.fcpxml import is_our_fcpxml, write_fcpxml
 from .geo.flightlog import FlightLogError, merge_into_flights, parse_flight_log
+from .geo.flightmap import _SRT_PATTERNS
 from .geo.logfetch import LogFetchError, cache_path, fetch_log
 from .geo.media import find_video_path, resolve_media
 from .geo.moments import KINDS as MOMENT_KINDS
@@ -615,7 +616,7 @@ def convert(
         outputs: list[Path] = []
         skipped = 0
         if batch:
-            patterns = ("*.SRT", "*.srt", "*.ASS", "*.ass", *video_globs())
+            patterns = (*_SRT_PATTERNS, *video_globs())
             seen: set[Path] = set()
             targets: list[Path] = []
             for pattern in patterns:

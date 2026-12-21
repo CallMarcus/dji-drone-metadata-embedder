@@ -19,6 +19,11 @@
             <Setter Property="Opacity" Value="0.55" />
             <Setter Property="Margin" Value="2,14,0,6" />
         </Style>
+        <Style Selector="TextBlock.tableHead">
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Opacity" Value="0.55" />
+        </Style>
         <Style Selector="Rectangle.dropOutline">
             <Setter Property="Stroke" Value="#99FFFFFF" />
         </Style>
@@ -100,53 +105,6 @@
                                TextWrapping="Wrap" TextDecorations="Underline" />
                 </Button>
                 <StackPanel>
-                    <Border Name="ExistingMapsPanel"
-                            IsVisible="{Binding !!ExistingMaps.Count}">
-                        <StackPanel>
-                            <TextBlock Classes="zone" Text="ALREADY IN THIS FOLDER" />
-                            <ItemsControl ItemsSource="{Binding ExistingMaps}">
-                                <ItemsControl.ItemsPanel>
-                                    <ItemsPanelTemplate>
-                                        <StackPanel Spacing="6" />
-                                    </ItemsPanelTemplate>
-                                </ItemsControl.ItemsPanel>
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate x:DataType="svc:ExistingMap">
-                                        <suki:GlassCard Padding="14">
-                                            <StackPanel Spacing="6">
-                                                <TextBlock Text="{Binding Title}"
-                                                           FontWeight="SemiBold" />
-                                                <TextBlock FontSize="12" Opacity="0.7"
-                                                           Text="{Binding WrittenUtc,
-                                                               Converter={x:Static views:WorkspaceConverters.AgeInWords}}" />
-                                                <TextBlock Name="StaleNote"
-                                                           FontSize="12" Opacity="0.7"
-                                                           TextWrapping="Wrap"
-                                                           IsVisible="{Binding Stale}"
-                                                           Text="⚠️ New footage since this map was made" />
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <Button Name="OpenExistingMapButton"
-                                                            Command="{Binding $parent[ItemsControl].((vm:WorkspaceViewModel)DataContext).OpenExistingMapCommand}"
-                                                            CommandParameter="{Binding}"
-                                                            AutomationProperties.Name="{Binding Title, StringFormat='Open {0}'}"
-                                                            ToolTip.Tip="Open this map — in the preview pane, or your browser if preview isn't available here">
-                                                        <TextBlock Text="Open" FontSize="12" />
-                                                    </Button>
-                                                    <Button Name="ShowExistingMapButton"
-                                                            Command="{Binding $parent[ItemsControl].((vm:WorkspaceViewModel)DataContext).ShowExistingMapInFolderCommand}"
-                                                            CommandParameter="{Binding}"
-                                                            AutomationProperties.Name="{Binding Title, StringFormat='Show {0} in folder'}"
-                                                            ToolTip.Tip="Show the map file in its folder">
-                                                        <TextBlock Text="Show in folder" FontSize="12" />
-                                                    </Button>
-                                                </StackPanel>
-                                            </StackPanel>
-                                        </suki:GlassCard>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
-                        </StackPanel>
-                    </Border>
 
                     <Border Name="FlightOptionsPanel"
                             IsVisible="{Binding IsFlightMapMode}"
@@ -981,6 +939,162 @@
                         </Border>
                     </DockPanel>
                 </Panel>
+
+                <!-- Folder summary (#642): once a source is picked, what the
+                     current mode will read from it, projected per mode from
+                     the one folder scan. Read-only facts the app's scan holds;
+                     anything the CLI decides is marked "Checked at run". -->
+                <DockPanel Name="SummaryPanel" Margin="28,24,28,20"
+                           IsVisible="{Binding ShowSummary}">
+                    <StackPanel Name="SummaryScanning" DockPanel.Dock="Top"
+                                Spacing="12" Margin="0,8,0,0"
+                                IsVisible="{Binding IsScanning}">
+                        <TextBlock Text="Reading the folder…" FontSize="15" />
+                        <ProgressBar IsIndeterminate="True" MaxWidth="320"
+                                     HorizontalAlignment="Left" />
+                    </StackPanel>
+                    <StackPanel DockPanel.Dock="Top" Spacing="4"
+                                IsVisible="{Binding Summary, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <TextBlock Name="SummaryHeading" Text="{Binding Summary.Heading}"
+                                   FontSize="17" FontWeight="SemiBold" />
+                        <TextBlock Name="SummaryCountLine" Text="{Binding Summary.CountLine}"
+                                   FontSize="12" Opacity="0.7"
+                                   IsVisible="{Binding Summary.CountLine, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    </StackPanel>
+                    <!-- Maps this folder already has: what someone returning
+                         to a folder wants first, so above the table. -->
+                    <Border Name="ExistingMapsPanel" DockPanel.Dock="Top"
+                            Margin="0,12,0,0"
+                            IsVisible="{Binding !!ExistingMaps.Count}">
+                        <ItemsControl ItemsSource="{Binding ExistingMaps}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <StackPanel Spacing="6" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="svc:ExistingMap">
+                                    <Border Background="#146366F1" CornerRadius="8"
+                                            Padding="12,8">
+                                        <DockPanel>
+                                            <StackPanel DockPanel.Dock="Right"
+                                                        Orientation="Horizontal" Spacing="8"
+                                                        VerticalAlignment="Center">
+                                                <Button Name="OpenExistingMapButton"
+                                                        Command="{Binding $parent[ItemsControl].((vm:WorkspaceViewModel)DataContext).OpenExistingMapCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        AutomationProperties.Name="{Binding Title, StringFormat='Open {0}'}"
+                                                        ToolTip.Tip="Open this map — in the preview pane, or your browser if preview isn't available here">
+                                                    <TextBlock Text="Open" FontSize="12" />
+                                                </Button>
+                                                <Button Name="ShowExistingMapButton"
+                                                        Command="{Binding $parent[ItemsControl].((vm:WorkspaceViewModel)DataContext).ShowExistingMapInFolderCommand}"
+                                                        CommandParameter="{Binding}"
+                                                        AutomationProperties.Name="{Binding Title, StringFormat='Show {0} in folder'}"
+                                                        ToolTip.Tip="Show the map file in its folder">
+                                                    <TextBlock Text="Show in folder" FontSize="12" />
+                                                </Button>
+                                            </StackPanel>
+                                            <StackPanel VerticalAlignment="Center" Spacing="2">
+                                                <StackPanel Orientation="Horizontal">
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" />
+                                                    <TextBlock Text=" · made " Opacity="0.7" />
+                                                    <TextBlock Opacity="0.7"
+                                                               Text="{Binding WrittenUtc, Converter={x:Static views:WorkspaceConverters.AgeInWords}}" />
+                                                </StackPanel>
+                                                <TextBlock Name="StaleNote"
+                                                           FontSize="12" Opacity="0.7"
+                                                           IsVisible="{Binding Stale}"
+                                                           Text="⚠️ New footage since this map was made" />
+                                            </StackPanel>
+                                        </DockPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </Border>
+                    <TextBlock Name="SummaryFootnote" DockPanel.Dock="Bottom"
+                               Margin="0,12,0,0" FontSize="12" Opacity="0.6"
+                               TextWrapping="Wrap"
+                               Text="{Binding Summary.Footnote}"
+                               IsVisible="{Binding Summary.Footnote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
+                    <Panel IsVisible="{Binding Summary, Converter={x:Static ObjectConverters.IsNotNull}}">
+                        <TextBlock Name="SummaryMessage" Margin="0,16,0,0"
+                                   TextWrapping="Wrap" Opacity="0.8"
+                                   Text="{Binding Summary.Message}"
+                                   IsVisible="{Binding Summary.Message, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                        <DockPanel Grid.IsSharedSizeScope="True" Margin="0,14,0,0"
+                                   IsVisible="{Binding Summary.Message, Converter={x:Static ObjectConverters.IsNull}}">
+                            <Grid Name="SummaryHeaderRow" DockPanel.Dock="Top"
+                                  Margin="0,0,0,6">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="140" />
+                                    <ColumnDefinition Width="80" />
+                                    <ColumnDefinition Width="Auto" SharedSizeGroup="pill" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock Classes="tableHead" Text="{Binding Summary.NameHeader}" />
+                                <TextBlock Classes="tableHead" Grid.Column="1"
+                                           Text="{Binding Summary.InfoHeader}" />
+                                <TextBlock Classes="tableHead" Grid.Column="2" Text="Size"
+                                           HorizontalAlignment="Right" Margin="0,0,16,0" />
+                                <TextBlock Name="SummaryPillHeader" Classes="tableHead"
+                                           Grid.Column="3" MinWidth="120"
+                                           Text="{Binding Summary.PillHeader}"
+                                           IsVisible="{Binding Summary.PillHeader, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                            </Grid>
+                            <Rectangle DockPanel.Dock="Top" Height="1" Fill="#22808080" />
+                            <!-- Virtualised: a 2,000-photo folder realises only
+                                 the rows on screen. -->
+                            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                                <ItemsControl Name="SummaryTable"
+                                              ItemsSource="{Binding Summary.Rows}">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <VirtualizingStackPanel />
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:SummaryRow">
+                                            <Border BorderBrush="#18808080"
+                                                    BorderThickness="0,0,0,1"
+                                                    Padding="0,9">
+                                                <Grid>
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*" />
+                                                        <ColumnDefinition Width="140" />
+                                                        <ColumnDefinition Width="80" />
+                                                        <ColumnDefinition Width="Auto" SharedSizeGroup="pill" />
+                                                    </Grid.ColumnDefinitions>
+                                                    <TextBlock Text="{Binding Name}" FontSize="12"
+                                                               TextTrimming="CharacterEllipsis"
+                                                               ToolTip.Tip="{Binding Tooltip}"
+                                                               Margin="0,0,12,0" />
+                                                    <TextBlock Grid.Column="1" Text="{Binding Info}"
+                                                               FontSize="12" Opacity="0.75" />
+                                                    <TextBlock Grid.Column="2" Text="{Binding Size}"
+                                                               FontSize="12" Opacity="0.75"
+                                                               HorizontalAlignment="Right"
+                                                               Margin="0,0,16,0" />
+                                                    <Border Grid.Column="3" MinWidth="120"
+                                                            HorizontalAlignment="Left"
+                                                            IsVisible="{Binding Pill, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                                        <Border CornerRadius="9" Padding="8,2"
+                                                                HorizontalAlignment="Left"
+                                                                Background="{Binding Pill.Tone, Converter={x:Static views:WorkspaceConverters.PillBackground}}">
+                                                            <TextBlock Text="{Binding Pill.Text}" FontSize="11"
+                                                                       Foreground="{Binding Pill.Tone, Converter={x:Static views:WorkspaceConverters.PillForeground}}" />
+                                                        </Border>
+                                                    </Border>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+                        </DockPanel>
+                    </Panel>
+                </DockPanel>
 
                 <!-- Running -->
                 <StackPanel IsVisible="{Binding Step,

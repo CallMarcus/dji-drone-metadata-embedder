@@ -52,6 +52,8 @@ public class WorkspaceScreenTests
 
     private sealed class TempDir(string path) : IDisposable
     {
+        public string Dir => path;
+
         public void Dispose() => Directory.Delete(path, recursive: true);
     }
 
@@ -1010,6 +1012,9 @@ public class WorkspaceScreenTests
     {
         var window = ShowWorkspace();
         var vm = (WorkspaceViewModel)((WorkspaceView)window.Content!).DataContext!;
+        // The maps strip lives in the folder summary (#642), shown once a
+        // source is picked; no scan needed to drive the rows.
+        vm.SelectedFolder = @"C:\d";
         vm.ExistingMaps.Add(new ExistingMap(@"C:\d\flightmap.html", "Flight map",
             DateTime.UtcNow.AddDays(-2), Stale: true));
         Dispatcher.UIThread.RunJobs();
@@ -1042,6 +1047,9 @@ public class WorkspaceScreenTests
     {
         var window = ShowWorkspace();
         var vm = (WorkspaceViewModel)((WorkspaceView)window.Content!).DataContext!;
+        // The maps strip lives in the folder summary (#642), shown once a
+        // source is picked; no scan needed to drive the rows.
+        vm.SelectedFolder = @"C:\d";
         vm.ExistingMaps.Add(new ExistingMap(@"C:\d\photomap.html", "Photo map",
             DateTime.UtcNow.AddHours(-3), Stale: false));
         Dispatcher.UIThread.RunJobs();
@@ -1960,5 +1968,123 @@ public class WorkspaceScreenTests
         Assert.Equal("DJI_0001.kml", suggestedName);
         Assert.Equal("*.kml", pattern);
         Assert.Equal("C:/x/DJI_0001.kml", vm.ConvertOptions.Output);
+    }
+
+    // ---- Folder summary in the pane (#642) ----
+
+    private static async Task<(Window Window, WorkspaceViewModel Vm)> PickInWindow(
+        string dir, int width = 1140, int height = 720)
+    {
+        var window = ShowWorkspace();
+        window.Width = width;
+        window.Height = height;
+        var vm = (WorkspaceViewModel)((WorkspaceView)window.Content!).DataContext!;
+        await vm.SetFolderAsync(dir);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        return (window, vm);
+    }
+
+    private static T Named<T>(Window window, string name) where T : Control =>
+        window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+
+    [AvaloniaFact]
+    public async Task Summary_replaces_drop_zone_after_pick()
+    {
+        using var dir = new TempDir(Directory.CreateTempSubdirectory("djiembed-sum").FullName);
+        File.WriteAllText(Path.Combine(dir.Dir, "DJI_0001.SRT"), "");
+        var window = ShowWorkspace();
+        Assert.True(Named<Border>(window, "DropZone").IsEffectivelyVisible);
+        window.Close();
+
+        var (picked, _) = await PickInWindow(dir.Dir);
+        Assert.False(Named<Border>(picked, "DropZone").IsEffectivelyVisible);
+        var heading = Named<TextBlock>(picked, "SummaryHeading");
+        Assert.True(heading.IsEffectivelyVisible);
+        Assert.Equal("What goes on the map", heading.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task Existing_maps_live_in_the_pane_not_the_left_column()
+    {
+        using var dir = new TempDir(Directory.CreateTempSubdirectory("djiembed-sum").FullName);
+        File.WriteAllText(Path.Combine(dir.Dir, "DJI_0001.SRT"), "");
+        File.WriteAllText(Path.Combine(dir.Dir, "flightmap.html"), "");
+        var (window, _) = await PickInWindow(dir.Dir);
+        var panel = Named<Border>(window, "ExistingMapsPanel");
+        Assert.True(panel.IsEffectivelyVisible);
+        Assert.Contains(panel.GetVisualAncestors().OfType<Control>(),
+            c => c.Name == "SummaryPanel");
+    }
+
+    [AvaloniaFact]
+    public async Task Large_summary_is_virtualised()
+    {
+        using var dir = new TempDir(Directory.CreateTempSubdirectory("djiembed-sum").FullName);
+        for (var i = 0; i < 2000; i++)
+        {
+            File.WriteAllText(Path.Combine(dir.Dir, $"IMG_{i:0000}.JPG"), "");
+        }
+        var (window, vm) = await PickInWindow(dir.Dir);
+        Assert.Equal(WorkspaceModeKind.PhotoMap, vm.SelectedMode.Kind);
+        Assert.Equal(2000, vm.Summary!.Rows.Count);
+        var table = Named<ItemsControl>(window, "SummaryTable");
+        Assert.InRange(table.GetRealizedContainers().Count(), 1, 199);
+    }
+
+    [AvaloniaTheory]
+    [InlineData(1140, 720)]
+    [InlineData(980, 640)]
+    public async Task Summary_header_visible_at_default_and_minimum_size(int w, int h)
+    {
+        using var dir = new TempDir(Directory.CreateTempSubdirectory("djiembed-sum").FullName);
+        for (var i = 0; i < 60; i++)
+        {
+            File.WriteAllText(Path.Combine(dir.Dir, $"DJI_{i:0000}.SRT"), "");
+        }
+        var (window, _) = await PickInWindow(dir.Dir, w, h);
+        var header = Named<Grid>(window, "SummaryHeaderRow");
+        Assert.True(header.IsEffectivelyVisible);
+        var bottom = header.TranslatePoint(new Point(0, header.Bounds.Height), window)!.Value.Y;
+        Assert.True(bottom <= h, $"header ends at {bottom}, window is {h} high");
+        var footnote = Named<TextBlock>(window, "SummaryFootnote");
+        var footBottom = footnote.TranslatePoint(
+            new Point(0, footnote.Bounds.Height), window)!.Value.Y;
+        Assert.True(footBottom <= h, $"footnote ends at {footBottom}, window is {h} high");
+    }
+
+    [AvaloniaFact]
+    public async Task Pill_column_absent_in_photo_map()
+    {
+        using var dir = new TempDir(Directory.CreateTempSubdirectory("djiembed-sum").FullName);
+        File.WriteAllText(Path.Combine(dir.Dir, "IMG_1.JPG"), "");
+        File.WriteAllText(Path.Combine(dir.Dir, "DJI_0001.MP4"), "");
+        var (window, vm) = await PickInWindow(dir.Dir);
+        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.PhotoMap);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        Assert.False(Named<TextBlock>(window, "SummaryPillHeader").IsEffectivelyVisible);
+
+        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Embed);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var pill = Named<TextBlock>(window, "SummaryPillHeader");
+        Assert.True(pill.IsEffectivelyVisible);
+        Assert.Equal("What happens", pill.Text);
+    }
+
+    [AvaloniaFact]
+    public async Task Summary_message_replaces_the_table()
+    {
+        using var dir = new TempDir(Directory.CreateTempSubdirectory("djiembed-sum").FullName);
+        File.WriteAllText(Path.Combine(dir.Dir, "IMG_1.JPG"), "");
+        var (window, vm) = await PickInWindow(dir.Dir);
+        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Embed);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+        var message = Named<TextBlock>(window, "SummaryMessage");
+        Assert.True(message.IsEffectivelyVisible);
+        Assert.StartsWith("Nothing in this folder for", message.Text);
+        Assert.False(Named<ItemsControl>(window, "SummaryTable").IsEffectivelyVisible);
     }
 }

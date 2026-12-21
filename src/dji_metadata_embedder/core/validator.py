@@ -11,6 +11,12 @@ logger = logging.getLogger(__name__)
 
 # Accepts "HH:MM:SS", "HH:MM:SS,mmm" (SRT standard) and "HH:MM:SS.mmm".
 # Hours may be 1+ digits; minutes/seconds are 1–2 digits.
+# What ``validate`` reads from a folder: top-level MP4/MOV videos, each
+# paired with a same-stem .SRT (not an Autel .ass). The desktop app's file
+# rules are pinned to these (tests/test_gui_file_rules_contract.py).
+_VALIDATE_VIDEO_GLOBS = ("*.mp4", "*.MP4", "*.mov", "*.MOV")
+_VALIDATE_SRT_SUFFIXES = (".SRT", ".srt")
+
 _TIMESTAMP_RE = re.compile(r"^(\d+):(\d{1,2}):(\d{1,2})(?:[.,](\d+))?$")
 
 
@@ -199,17 +205,15 @@ def validate_directory(directory: Path, drift_threshold: float = 1.0) -> dict[st
         # Find video files. Deduplicated via a set — a case-insensitive
         # filesystem (Windows, macOS) matches "*.mp4" and "*.MP4" with the
         # same file — and sorted for a deterministic report order.
-        video_globs = ("*.mp4", "*.MP4", "*.mov", "*.MOV")
         video_files = sorted(
-            {f for pattern in video_globs for f in directory.glob(pattern)}
+            {f for pattern in _VALIDATE_VIDEO_GLOBS for f in directory.glob(pattern)}
         )
         result["total_files"] = len(video_files)
 
         for mp4_file in video_files:
             # Look for corresponding SRT
             srt_candidates = [
-                mp4_file.with_suffix(".SRT"),
-                mp4_file.with_suffix(".srt"),
+                mp4_file.with_suffix(suffix) for suffix in _VALIDATE_SRT_SUFFIXES
             ]
 
             srt_file = None
