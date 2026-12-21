@@ -26,6 +26,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **Desktop app under dark mode**: the app now keeps its light theme. Following a dark system theme had turned many labels white on the light window, including dropdown values, checkbox labels and the selected tab (#646) (#647) (ba83b92)
 
+## [2.21.0] - 2026-12-21
+
+### Added
+
+- **gui**: Show what's in the picked folder in the preview pane (#645) (540389b)
+- **gui**: Top bar with source chip, mode tabs and tools button (#644) (9ff09b2)
+- **mp4**: Recognise Neo 2 video telemetry, ExifTool 13.60+ (#635) (#639) (8a78cda)
+
+### Fixed
+
+- **gui**: Keep the desktop app in the light theme (#647) (ba83b92)
+
+### Documentation
+
+- **gui**: Add desktop app redesign mockups (3e68205)
+
+### Other
+
+- Prepare version 2.21.0 (#648) (20a34e3)
+
+
 ## [2.20.1] - 2026-12-15
 
 ### Fixed
