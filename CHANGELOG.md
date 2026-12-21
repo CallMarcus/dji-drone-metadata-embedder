@@ -13,6 +13,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **DJI Neo 2 video telemetry**: a Neo 2 MP4 now maps, converts and verifies without its SRT, read from the video with ExifTool 13.60 or later (the installer and `doctor --install exiftool` ship 13.69). `doctor` and the too-old-ExifTool messages name the Neo 2. Its clock comes from the file's creation time, so timestamps can run up to a second early (#635) (#639) (8a78cda)
+- **Desktop app: see what's in a folder before running**: once a folder or file is picked, the right side lists what the selected mode will use from it: the flight logs and videos that go on the map, the videos Embed will copy and the ones it skips for lack of a log, the photos on the map, and what Convert and Verify will read. Switching modes or turning *Include subfolders* on or off updates it straight away. Maps the folder already has sit above the list, and the source button counts what the folder holds (#642) (#645) (540389b)
+
+### Changed
+
+- **Desktop app layout**: source, modes and tools move into a top bar. The source button holds recent folders and both pickers, the six modes become tabs, and a folder or file can be dropped anywhere in the window. Setup is no longer a mode: a Tools button shows each tool's status, installs ExifTool in one click when it is missing, and holds the new-version check (#642) (#644) (9ff09b2)
+
+### Fixed
+
+- **Desktop app under dark mode**: the app now keeps its light theme. Following a dark system theme had turned many labels white on the light window, including dropdown values, checkbox labels and the selected tab (#646) (#647) (ba83b92)
+
 ## [2.20.1] - 2026-12-15
 
 ### Fixed
