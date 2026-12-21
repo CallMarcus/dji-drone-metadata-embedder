@@ -59,6 +59,9 @@ Two ways to use it — same engine:
    missing the failure card points at the *Tools* button (top right),
    which shows each tool's status and can install ExifTool. The *360° views* mode opens
    a local editor for setting each panorama's opening view. No terminal.
+   Before anything runs, the right side lists which files the chosen mode
+   will use and which it skips (for example videos without a log in
+   *Embed*), with any map the folder already has above the list.
    The workspace also accepts a
    single telemetry file (`.SRT`/`.MP4`/`.MOV`) as the source, and
    *Convert telemetry* turns it (or a folder) into GPX, CSV, GeoJSON, KML,

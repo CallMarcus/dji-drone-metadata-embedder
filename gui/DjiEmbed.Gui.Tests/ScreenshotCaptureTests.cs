@@ -51,40 +51,18 @@ public class ScreenshotCaptureTests
         CaptureView(new WorkspaceView { DataContext = workspace },
             Png("workspace-pick"));
 
-        // The folder summary (#642): a synthetic trip folder, sparse files
-        // so the sizes read like real clips without writing gigabytes.
-        var trip = Path.Combine(Directory.CreateTempSubdirectory("djiembed-capture").FullName,
-            "Bled June");
-        Directory.CreateDirectory(trip);
-        void Sized(string name, long bytes)
-        {
-            using var f = File.Create(Path.Combine(trip, name));
-            f.SetLength(bytes);
-        }
-        Sized("DJI_20260614101203_0001_D.MP4", 3_328_599_000);
-        Sized("DJI_20260614101203_0001_D.SRT", 412_000);
-        Sized("DJI_20260614103010_0002_D.MP4", 4_294_967_000);
-        Sized("DJI_20260614103010_0002_D.SRT", 618_000);
-        Sized("DJI_20260614110542_0003_D.MP4", 3_865_470_000);
-        Sized("DJI_20260614110542_0003_D.SRT", 480_000);
-        Sized("DJI_0007.MP4", 429_496_000);
-        for (var i = 1; i <= 12; i++)
-        {
-            Sized($"DJI_20260614_{i:0000}.JPG", 6_200_000);
-        }
-        Sized("flightmap.html", 210_000);
-        File.SetLastWriteTimeUtc(Path.Combine(trip, "flightmap.html"),
-            DateTime.UtcNow.AddDays(-2));
-        var summary = new WorkspaceViewModel(
-            null, new DjiEmbedRunner(), new FakeMapServer(null), NoOp(),
-            previewAvailable: static () => false);
-        await summary.SetFolderAsync(trip);
+        // The folder summary (#642): a synthetic trip folder, fed through
+        // the inspector seam so the shown paths read like a real Windows
+        // machine rather than a temp dir.
+        var summary = DemoTripWorkspace();
+        await summary.SetFolderAsync(DemoTrip);
+        summary.ExistingMaps.Add(new ExistingMap(DemoTrip + @"\flightmap.html",
+            "Flight map", DateTime.UtcNow.AddDays(-2), Stale: true));
         CaptureView(new WorkspaceView { DataContext = summary },
             Png("workspace-summary-flight"));
         summary.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Embed);
         CaptureView(new WorkspaceView { DataContext = summary },
             Png("workspace-summary-embed"));
-        Directory.Delete(Path.GetDirectoryName(trip)!, recursive: true);
 
         var dragged = new WorkspaceView { DataContext = workspace };
         FolderPicking.SetDragOver(dragged.FindControl<Border>("DropZone")!, true);
@@ -273,6 +251,44 @@ public class ScreenshotCaptureTests
         CaptureView(view, Path.Combine(dir!, "workspace-existing-maps.png"));
     }
 
+    private const string DemoTrip = @"C:\Users\demo\Videos\Bled June";
+
+    /// <summary>A workspace whose folder scan returns a fixed, synthetic
+    /// trip: three DJI clips with their logs, one clip without, twelve
+    /// photos. No disk involved.</summary>
+    private static WorkspaceViewModel DemoTripWorkspace()
+    {
+        var when = new DateTime(2026, 6, 14, 12, 0, 0, DateTimeKind.Utc);
+        FolderFile F(string name, long size, string? log = null) =>
+            new(DemoTrip + "\\" + name, name,
+                FolderInspector.KindOf(Path.GetExtension(name).ToLowerInvariant())!.Value,
+                Path.GetExtension(name).ToLowerInvariant(), size, when,
+                TopLevel: true, InProcessed: false, log);
+        List<FolderFile> files =
+        [
+            F("DJI_20260614101203_0001_D.MP4", 3_328_599_000, ".srt"),
+            F("DJI_20260614101203_0001_D.SRT", 412_000),
+            F("DJI_20260614103010_0002_D.MP4", 4_294_967_000, ".srt"),
+            F("DJI_20260614103010_0002_D.SRT", 618_000),
+            F("DJI_20260614110542_0003_D.MP4", 3_865_470_000, ".srt"),
+            F("DJI_20260614110542_0003_D.SRT", 480_000),
+            F("DJI_0007.MP4", 429_496_000),
+            .. Enumerable.Range(1, 12).Select(i => F($"DJI_20260614_{i:0000}.JPG", 6_200_000)),
+        ];
+        var contents = new FolderContents(
+            HasFlightLogs: true, HasPhotos: true, HasVideos: true,
+            HasTopLevelFlightLogs: true, HasTopLevelPhotos: true, HasTopLevelVideos: true,
+            NewestFlightLogUtc: when, NewestPhotoUtc: when,
+            HasTelemetryVideos: true, HasTopLevelTelemetryVideos: true)
+        {
+            Files = files,
+        };
+        return new WorkspaceViewModel(
+            null, new DjiEmbedRunner(), new FakeMapServer(null), () => { },
+            previewAvailable: static () => false,
+            folderInspector: _ => contents);
+    }
+
     /// <summary>
     /// The Photo map curated options (M3c): once at its defaults with
     /// Advanced closed — the state a novice actually meets — and once with
@@ -280,17 +296,15 @@ public class ScreenshotCaptureTests
     /// only state that renders the fuzz caveat and the "Use default" reset.
     /// </summary>
     [AvaloniaFact]
-    public void Captures_photo_map_options_to_dir_when_requested()
+    public async Task Captures_photo_map_options_to_dir_when_requested()
     {
         var dir = Environment.GetEnvironmentVariable("DJIEMBED_CAPTURE_DIR");
         Assert.SkipWhen(string.IsNullOrEmpty(dir),
             "Set DJIEMBED_CAPTURE_DIR=<dir> to capture the Photo map options.");
         Directory.CreateDirectory(dir!);
 
-        var vm = new WorkspaceViewModel(
-            null, new DjiEmbedRunner(), new FakeMapServer(null), () => { },
-            previewAvailable: static () => false);
-        vm.SelectedFolder = @"C:\Users\demo\Pictures\flight";
+        var vm = DemoTripWorkspace();
+        await vm.SetFolderAsync(DemoTrip);
         vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.PhotoMap);
         var view = new WorkspaceView { WebViewGate = static () => false };
         view.DataContext = vm;
