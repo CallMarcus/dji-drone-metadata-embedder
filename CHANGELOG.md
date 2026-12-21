@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.21.0] - 2026-12-21
+
 ### Added
 
 - **DJI Neo 2 video telemetry**: a Neo 2 MP4 now maps, converts and verifies without its SRT, read from the video with ExifTool 13.60 or later (the installer and `doctor --install exiftool` ship 13.69). `doctor` and the too-old-ExifTool messages name the Neo 2. Its clock comes from the file's creation time, so timestamps can run up to a second early (#635) (#639) (8a78cda)
