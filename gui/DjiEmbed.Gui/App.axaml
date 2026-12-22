@@ -14,6 +14,20 @@
     </Application.DataTemplates>
 
     <Application.Styles>
+        <!-- SukiUI's icon-only template toggles were read out as type names
+             ("Avalonia.Controls.Image"). A combo box already opens itself,
+             so its arrow leaves the tree; an expander's toggle is the real
+             control, so it takes the header text. -->
+        <Style Selector="ComboBox /template/ ToggleButton#toggle">
+            <Setter Property="AutomationProperties.AccessibilityView" Value="Raw" />
+        </Style>
+        <Style Selector="Expander /template/ ToggleButton#PART_ToggleButton">
+            <Setter Property="AutomationProperties.Name"
+                    Value="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}" />
+        </Style>
+        <Style Selector="Expander#PreviewWarningsExpander /template/ ToggleButton#PART_ToggleButton">
+            <Setter Property="AutomationProperties.Name" Value="Warnings" />
+        </Style>
         <sukiUi:SukiTheme ThemeColor="Blue" />
         <!-- Small text is one weight heavier: Quicksand's Regular strokes are
              thinner than a pixel at 11 and 12 px on a 100 % screen and came

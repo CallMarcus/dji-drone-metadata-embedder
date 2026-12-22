@@ -74,6 +74,30 @@ public class WorkspaceScreenTests
         Assert.DoesNotContain(folder, texts);
     }
 
+    // The text was laid out at its full width and cut at the card's edge, so
+    // its ellipsis never showed (seen on Windows, #642).
+    [AvaloniaFact]
+    public void Long_recent_path_is_trimmed_inside_its_card()
+    {
+        var vm = NewWorkspaceViewModel();
+        vm.RecentFolders.Add(
+            @"C:\Users\demo\Videos\Drone footage archive\Summer trips 2026\Lake Bled\Day 3");
+        var window = ShowWorkspace(vm);
+        Dispatcher.UIThread.RunJobs();
+        window.UpdateLayout();
+
+        var card = window.GetVisualDescendants().OfType<Button>()
+            .Single(b => b.Classes.Contains("recentCard"));
+        foreach (var text in card.GetVisualDescendants().OfType<TextBlock>())
+        {
+            var right = text.TranslatePoint(new Point(text.Bounds.Width, 0), card)!.Value.X;
+            Assert.True(right <= card.Bounds.Width - card.Padding.Right + 0.5,
+                $"'{text.Text}' ends at {right:0} in a {card.Bounds.Width:0} px card");
+        }
+        Assert.Contains(card.GetVisualDescendants().OfType<TextBlock>(),
+            t => t.TextLayout.TextLines[0].HasCollapsed);
+    }
+
     [AvaloniaFact]
     public void Clicking_a_recent_selects_the_folder_and_hides_the_list()
     {
