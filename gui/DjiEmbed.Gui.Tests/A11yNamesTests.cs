@@ -1,4 +1,5 @@
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless.XUnit;
@@ -48,6 +49,54 @@ public class A11yNamesTests
             window.Close();
         }
         Assert.Empty(offenders.Distinct().OrderBy(o => o));
+    }
+
+    // What a screen reader is given, theme parts included: a part whose
+    // content is an icon falls back to the icon's type name ("Avalonia
+    // .Controls.Image" for the combo box arrows, #642).
+    [AvaloniaFact]
+    public void No_control_is_announced_by_its_type_name()
+    {
+        var offenders = new List<string>();
+        var asked = 0;
+        foreach (var window in RepresentativeWindows())
+        {
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+            foreach (var control in window.GetVisualDescendants().OfType<Control>()
+                         .Where(static c => c.IsEffectivelyVisible))
+            {
+                var peer = ControlAutomationPeer.CreatePeerForElement(control);
+                if (!peer.IsControlElement())
+                {
+                    continue;
+                }
+                asked++;
+                if (peer.GetName() is { } name && (name.StartsWith("Avalonia.", StringComparison.Ordinal)
+                    || name.StartsWith("SukiUI.", StringComparison.Ordinal)
+                    || name.StartsWith("DjiEmbed.", StringComparison.Ordinal)))
+                {
+                    offenders.Add($"{control.GetType().Name} '{control.Name}': {name}");
+                }
+            }
+            window.Close();
+        }
+        Assert.True(asked > 100, $"only {asked} controls asked");
+        Assert.Empty(offenders.Distinct().OrderBy(o => o));
+    }
+
+    [AvaloniaFact]
+    public void Advanced_toggle_is_named_after_its_header()
+    {
+        var window = RepresentativeWindows().First();
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var toggle = window.GetVisualDescendants().OfType<ToggleButton>()
+            .Single(t => t.Name == "PART_ToggleButton"
+                && t.TemplatedParent is Expander { Name: "FlightAdvanced" });
+        Assert.Equal("Advanced", ControlAutomationPeer.CreatePeerForElement(toggle).GetName());
+        window.Close();
     }
 
     private static IEnumerable<Window> RepresentativeWindows()
