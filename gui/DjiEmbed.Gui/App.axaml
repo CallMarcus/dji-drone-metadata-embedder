@@ -15,5 +15,11 @@
 
     <Application.Styles>
         <sukiUi:SukiTheme ThemeColor="Blue" />
+        <!-- Small text is one weight heavier: Quicksand's Regular strokes are
+             thinner than a pixel at 11 and 12 px on a 100 % screen and came
+             out at about 3:1 on Windows, whatever the colour (#642). -->
+        <Style Selector="TextBlock[FontSize=11], TextBlock[FontSize=12]">
+            <Setter Property="FontWeight" Value="Medium" />
+        </Style>
     </Application.Styles>
 </Application>

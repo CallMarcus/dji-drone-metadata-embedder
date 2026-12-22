@@ -17,7 +17,7 @@
             <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="SemiBold" />
             <Setter Property="Opacity" Value="0.7" />
-            <Setter Property="Margin" Value="2,14,0,6" />
+            <Setter Property="Margin" Value="2,8,0,6" />
         </Style>
         <Style Selector="TextBlock.tableHead">
             <Setter Property="FontSize" Value="11" />
@@ -104,7 +104,7 @@
             <DockPanel>
                 <!-- Footer: the CLI escape hatch, now a teaching link. -->
                 <Button DockPanel.Dock="Bottom" Classes="footerLink"
-                        HorizontalAlignment="Left" Margin="2,18,0,0"
+                        HorizontalAlignment="Left" Margin="2,8,0,0"
                         Command="{Binding OpenCliDiscoveryCommand}">
                     <TextBlock Text="Everything here runs on the dji-embed command line →"
                                Opacity="0.7" FontSize="12"
@@ -819,14 +819,14 @@
                     <Button Name="RunButton" Classes="Flat"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
-                            Padding="0,12"
+                            Padding="0,10"
                             Command="{Binding RunCommand}">
                         <TextBlock Text="{Binding ActionVerb}"
                                    FontSize="15" FontWeight="SemiBold" />
                     </Button>
                     <!-- CLI transparency strip (GUI 2.0 spec, M3a): the exact
                          dji-embed command this run executes, live + copyable. -->
-                    <Border Name="CommandStrip" Margin="0,10,0,0"
+                    <Border Name="CommandStrip" Margin="0,8,0,0"
                             Padding="10,8" CornerRadius="6"
                             Background="#11808080">
                         <DockPanel>
@@ -841,6 +841,7 @@
                             <TextBlock Name="CommandPreviewText"
                                        Text="{Binding CommandPreview}"
                                        FontFamily="Cascadia Mono,Consolas,Menlo,monospace"
+                                       FontWeight="Normal"
                                        FontSize="11" Opacity="0.75"
                                        TextWrapping="Wrap"
                                        VerticalAlignment="Center" />

@@ -63,7 +63,7 @@ public class TextContrastTests
         }
         // Guards the walk itself: an empty tree would pass everything.
         Assert.True(measured > 100, $"only {measured} text blocks measured");
-        Assert.True(offenders.Count == 0, "Too faint:\n"
+        Assert.True(offenders.Count == 0, "Too faint or too thin:\n"
             + string.Join('\n', offenders.Distinct().OrderBy(o => o)));
     }
 
@@ -151,6 +151,14 @@ public class TextContrastTests
                 Over(brush.Color, opacity * brush.Color.A / 255.0, WindowGrey),
                 WindowGrey);
             measured++;
+            // The ratio takes the ink at full coverage. Quicksand's Regular
+            // strokes are thinner than a pixel at this size on a 100 % screen,
+            // where they were drawn at about 3:1 (Windows, #642).
+            if (text.FontSize <= 12 && text.FontWeight < FontWeight.Medium
+                && text.FontFamily.Name.Contains("Quicksand", StringComparison.Ordinal))
+            {
+                offenders.Add($"thin: '{text.Text}' ({text.FontWeight}, {text.FontSize} px)");
+            }
             if (ratio < Aa)
             {
                 offenders.Add(string.Create(CultureInfo.InvariantCulture,

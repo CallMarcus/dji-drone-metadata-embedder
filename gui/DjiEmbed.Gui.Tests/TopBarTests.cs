@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -76,6 +77,24 @@ public class TopBarTests
         // Reserved means it fits: clear of the pane, not drawn over it.
         Assert.True(Top(hint) + hint.Bounds.Height <= Top(pane));
         Assert.True(hint.Bounds.Height >= hint.DesiredSize.Height - hint.Margin.Top - hint.Margin.Bottom);
+    }
+
+    // Flight map is the first screen a new user sees: the action and the
+    // command line link are reachable without scrolling. 700 is what Windows
+    // leaves of the default 720 on a 1920x1080 screen at 150 % scaling.
+    [AvaloniaTheory]
+    [InlineData(720, 1.0)]
+    [InlineData(720, 1.5)]
+    [InlineData(700, 1.5)]
+    public void Flight_map_fits_without_a_scrollbar(double height, double scaling)
+    {
+        var (w, _) = Show(height: height);
+        w.SetRenderScaling(scaling);
+        Dispatcher.UIThread.RunJobs();
+        w.UpdateLayout();
+        var column = Named<Button>(w, "RunButton").FindAncestorOfType<ScrollViewer>()!;
+        Assert.True(column.Extent.Height <= column.Viewport.Height,
+            $"content {column.Extent.Height:0.0} in {column.Viewport.Height:0.0}");
     }
 
     [AvaloniaFact]
