@@ -55,6 +55,29 @@ public class TopBarTests
         Assert.Equal(WorkspaceModeKind.Embed, vm.SelectedMode.Kind);
     }
 
+    // The hint comes and goes with every pick and tab switch; its line is
+    // reserved so the panes below stay where they are.
+    [AvaloniaFact]
+    public void Suggestion_hint_does_not_move_the_panes()
+    {
+        var (w, vm) = Show();
+        var pane = Named<Control>(w, "PreviewPane");
+        var hint = Named<TextBlock>(w, "ModeSuggestionHint");
+        double Top(Control c) => c.TranslatePoint(new Point(0, 0), w)!.Value.Y;
+        var before = Top(pane);
+        Assert.False(hint.IsVisible);
+
+        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Embed);
+        vm.SuggestedMode = WorkspaceMode.Of(WorkspaceModeKind.FlightMap);
+        Dispatcher.UIThread.RunJobs();
+        w.UpdateLayout();
+        Assert.True(hint.IsVisible);
+        Assert.Equal(before, Top(pane));
+        // Reserved means it fits: clear of the pane, not drawn over it.
+        Assert.True(Top(hint) + hint.Bounds.Height <= Top(pane));
+        Assert.True(hint.Bounds.Height >= hint.DesiredSize.Height - hint.Margin.Top - hint.Margin.Bottom);
+    }
+
     [AvaloniaFact]
     public void Source_chip_shows_title_and_detail()
     {
