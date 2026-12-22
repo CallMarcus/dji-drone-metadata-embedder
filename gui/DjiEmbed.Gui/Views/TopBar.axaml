@@ -108,7 +108,9 @@
         </Style>
     </UserControl.Styles>
 
-    <Grid ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,Auto">
+    <!-- The second row is a fixed height: it is the gap below the bar, and
+         the mode hint appears inside it without pushing the panes down. -->
+    <Grid ColumnDefinitions="*,Auto,*" RowDefinitions="Auto,16">
 
         <!-- SOURCE: one chip; recents and the pickers live in its menu. -->
         <DockPanel Grid.Column="0" MinWidth="220" MaxWidth="300"
@@ -121,7 +123,7 @@
                     Command="{Binding ClearSourceCommand}"
                     AutomationProperties.Name="Remove source"
                     ToolTip.Tip="Remove">
-                <TextBlock Text="✕" FontSize="12" Opacity="0.6" />
+                <TextBlock Text="✕" FontSize="12" Opacity="0.7" />
             </Button>
             <Button Name="SourceChip" Classes="chip"
                     IsEnabled="{Binding !IsBusy}"
@@ -131,7 +133,7 @@
                     <Flyout Placement="BottomEdgeAlignedLeft">
                         <Border Classes="menuSurface">
                         <StackPanel Name="SourceMenu" MinWidth="260" Spacing="2">
-                            <TextBlock Text="Recent folders" FontSize="12" Opacity="0.6"
+                            <TextBlock Text="Recent folders" FontSize="12" Opacity="0.7"
                                        Margin="8,2,0,2"
                                        IsVisible="{Binding !!RecentFolders.Count}" />
                             <ItemsControl Name="SourceMenuRecents"
@@ -164,7 +166,7 @@
                     </Flyout>
                 </Button.Flyout>
                 <DockPanel>
-                    <TextBlock DockPanel.Dock="Right" Text="▾" FontSize="13" Opacity="0.6"
+                    <TextBlock DockPanel.Dock="Right" Text="▾" FontSize="13" Opacity="0.7"
                                VerticalAlignment="Center" Margin="8,0,0,0" />
                     <PathIcon DockPanel.Dock="Left" Width="18" Height="18" Margin="0,0,10,0"
                               Foreground="#3B6FE0"
@@ -172,7 +174,7 @@
                     <StackPanel VerticalAlignment="Center" Spacing="1">
                         <TextBlock Text="{Binding SourceTitle}" FontWeight="SemiBold" FontSize="13"
                                    TextTrimming="CharacterEllipsis" />
-                        <TextBlock Text="{Binding SourceDetail}" FontSize="11" Opacity="0.6"
+                        <TextBlock Text="{Binding SourceDetail}" FontSize="11" Opacity="0.7"
                                    TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </DockPanel>
@@ -205,8 +207,8 @@
              explicit choice is kept and the hint is how the guess is
              offered instead of imposed (#476). -->
         <TextBlock Grid.Row="1" Grid.Column="1" Name="ModeSuggestionHint"
-                   FontSize="11" Opacity="0.65" Margin="0,4,0,0"
-                   HorizontalAlignment="Center"
+                   FontSize="11" Opacity="0.7" Margin="0,-2,0,0"
+                   HorizontalAlignment="Center" VerticalAlignment="Top"
                    IsVisible="{Binding ShowModeSuggestion}"
                    Text="{Binding SuggestedMode,
                        Converter={x:Static views:WorkspaceConverters.SuggestedModeHint}}" />
@@ -252,7 +254,7 @@
                                             <!-- How to get a missing tool (per-OS, from
                                                  DoctorReport): FFmpeg has no install button. -->
                                             <TextBlock Text="{Binding Detail}" FontSize="11"
-                                                       Opacity="0.65" TextWrapping="Wrap"
+                                                       Opacity="0.7" TextWrapping="Wrap"
                                                        IsVisible="{Binding !Present}" />
                                         </StackPanel>
                                     </DockPanel>
@@ -339,7 +341,7 @@
                                 <TextBlock Text="Full report" FontSize="12"
                                            TextDecorations="Underline" Opacity="0.8" />
                             </Button>
-                            <TextBlock Text="{Binding UpdateLine}" FontSize="12" Opacity="0.6"
+                            <TextBlock Text="{Binding UpdateLine}" FontSize="12" Opacity="0.7"
                                        HorizontalAlignment="Right" VerticalAlignment="Center"
                                        IsVisible="{Binding !ShowUpdateQuestion}" />
                         </DockPanel>

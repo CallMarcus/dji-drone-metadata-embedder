@@ -35,8 +35,8 @@ public static class WorkspaceConverters
         new(tone => tone switch
         {
             PillTone.Will => new SolidColorBrush(Color.Parse("#4F46E5")),
-            PillTone.Skipped => new SolidColorBrush(Color.Parse("#B45309")),
-            _ => new SolidColorBrush(Color.Parse("#6B7280")),
+            PillTone.Skipped => new SolidColorBrush(Color.Parse("#92400E")),
+            _ => new SolidColorBrush(Color.Parse("#4B5563")),
         });
 
     public static readonly FuncValueConverter<bool, string> PresentGlyph =

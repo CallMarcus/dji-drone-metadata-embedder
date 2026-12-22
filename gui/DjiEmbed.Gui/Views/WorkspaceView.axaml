@@ -16,13 +16,19 @@
         <Style Selector="TextBlock.zone">
             <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Opacity" Value="0.55" />
-            <Setter Property="Margin" Value="2,14,0,6" />
+            <Setter Property="Opacity" Value="0.7" />
+            <Setter Property="Margin" Value="2,8,0,6" />
         </Style>
         <Style Selector="TextBlock.tableHead">
             <Setter Property="FontSize" Value="11" />
             <Setter Property="FontWeight" Value="SemiBold" />
-            <Setter Property="Opacity" Value="0.55" />
+            <Setter Property="Opacity" Value="0.7" />
+        </Style>
+        <!-- SukiUI draws placeholders at half strength, about 3:1 on its
+             own card: too faint to read. The :empty matters: a plain style
+             loses to the value set in the template, a conditional one wins. -->
+        <Style Selector="TextBox:empty /template/ TextBlock#PART_Placeholder">
+            <Setter Property="Opacity" Value="0.7" />
         </Style>
         <Style Selector="Rectangle.dropOutline">
             <Setter Property="Stroke" Value="#99FFFFFF" />
@@ -89,7 +95,7 @@
     </UserControl.Styles>
 
     <Grid RowDefinitions="Auto,*" Margin="16">
-    <views:TopBar Grid.Row="0" Name="TopBar" Margin="0,0,0,12" />
+    <views:TopBar Grid.Row="0" Name="TopBar" />
     <Grid Grid.Row="1" ColumnDefinitions="420,*">
 
         <!-- Left column: Source → Mode → Action -->
@@ -98,7 +104,7 @@
             <DockPanel>
                 <!-- Footer: the CLI escape hatch, now a teaching link. -->
                 <Button DockPanel.Dock="Bottom" Classes="footerLink"
-                        HorizontalAlignment="Left" Margin="2,18,0,0"
+                        HorizontalAlignment="Left" Margin="2,8,0,0"
                         Command="{Binding OpenCliDiscoveryCommand}">
                     <TextBlock Text="Everything here runs on the dji-embed command line →"
                                Opacity="0.7" FontSize="12"
@@ -135,7 +141,7 @@
                                                    Text="Map style and KML/GeoJSON export don't apply to the 3D map. Airspace zones do — published ceilings become translucent volumes."
                                                    IsVisible="{Binding FlightOptions.ThreeD}"
                                                    TextWrapping="Wrap"
-                                                   Opacity="0.5" FontSize="11" />
+                                                   Opacity="0.7" FontSize="11" />
                                         <CheckBox Name="FlightLinkOriginalsCheck"
                                                   IsVisible="{Binding FlightOptions.ThreeD}"
                                                   IsChecked="{Binding FlightOptions.LinkOriginals}"
@@ -150,7 +156,7 @@
                                                    Text="With fuzzed locations the video blend stays off — coarsened coordinates can't honestly be compared against real footage. The links still open the originals, which keep exact GPS in their own metadata."
                                                    IsVisible="{Binding FlightOptions.ShowsFuzzCaveat}"
                                                    TextWrapping="Wrap"
-                                                   Opacity="0.5" FontSize="11" />
+                                                   Opacity="0.7" FontSize="11" />
                                     </StackPanel>
 
                                     <StackPanel Spacing="4">
@@ -199,12 +205,12 @@
                                                    Text="Draws official airspace zones on the map — US FAA, plus national UAS-zone feeds where a country publishes one (currently Luxembourg, Finland, Switzerland, Ireland, the UK, Denmark, Sweden and Estonia). Zone data is fetched from those feeds and cached next to the map (airspace-cache/); later runs reuse the cache."
                                                    IsVisible="{Binding FlightOptions.ShowsAirspaceNote}"
                                                    TextWrapping="Wrap"
-                                                   Opacity="0.5" FontSize="11" />
+                                                   Opacity="0.7" FontSize="11" />
                                         <TextBlock Name="FlightAirspaceFuzzNote"
                                                    Text="With fuzzed locations the zones stay off — zones checked against coarsened coordinates would mislead."
                                                    IsVisible="{Binding FlightOptions.ShowsAirspaceFuzzNote}"
                                                    TextWrapping="Wrap"
-                                                   Opacity="0.5" FontSize="11" />
+                                                   Opacity="0.7" FontSize="11" />
                                     </StackPanel>
 
                                     <StackPanel Spacing="4">
@@ -221,7 +227,7 @@
                                                 TickFrequency="1" IsSnapToTickEnabled="True"
                                                 Value="{Binding FlightOptions.JoinGap}" />
                                         <TextBlock Text="0 = keep split clips as separate flights"
-                                                   Opacity="0.5" FontSize="11" />
+                                                   Opacity="0.7" FontSize="11" />
                                     </StackPanel>
 
                                     <Expander Name="FlightAdvanced" Header="Advanced"
@@ -236,12 +242,12 @@
                                                            Text="The flight record fetches airspace and terrain data from official feeds, cached next to the map (airspace-cache/). KML and GeoJSON are written locally."
                                                            IsVisible="{Binding FlightOptions.ShowsRecordNetworkNote}"
                                                            TextWrapping="Wrap"
-                                                           Opacity="0.5" FontSize="11" />
+                                                           Opacity="0.7" FontSize="11" />
                                                 <TextBlock Name="FlightRecordSkipNote"
                                                            Text="With fuzzed locations the flight record is skipped — a record built on coarsened coordinates would mislead. KML and GeoJSON still export, fuzzed."
                                                            IsVisible="{Binding FlightOptions.ShowsRecordSkipNote}"
                                                            TextWrapping="Wrap"
-                                                           Opacity="0.5" FontSize="11" />
+                                                           Opacity="0.7" FontSize="11" />
                                             </StackPanel>
 
                                             <StackPanel Spacing="4">
@@ -285,7 +291,7 @@
                                                         <TextBlock Text="(inside the source folder)"
                                                                    IsVisible="{Binding FlightOptions.Output,
                                                                        Converter={x:Static StringConverters.IsNullOrEmpty}}"
-                                                                   Opacity="0.5" FontSize="12" />
+                                                                   Opacity="0.7" FontSize="12" />
                                                         <TextBlock Text="{Binding FlightOptions.Output}"
                                                                    IsVisible="{Binding FlightOptions.Output,
                                                                        Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -351,7 +357,7 @@
                                                    Text="Linked originals still carry exact GPS in their EXIF."
                                                    IsVisible="{Binding PhotoOptions.ShowsFuzzCaveat}"
                                                    TextWrapping="Wrap"
-                                                   Opacity="0.5" FontSize="11" />
+                                                   Opacity="0.7" FontSize="11" />
                                     </StackPanel>
 
                                     <CheckBox Name="LinkOriginalsCheck"
@@ -386,7 +392,7 @@
                                         </WrapPanel>
                                         <TextBlock Text="Unticked details are left out of the map file entirely. Your photos are never changed."
                                                    TextWrapping="Wrap"
-                                                   Opacity="0.5" FontSize="11" />
+                                                   Opacity="0.7" FontSize="11" />
                                     </StackPanel>
 
                                     <Expander Name="PhotoAdvanced" Header="Advanced"
@@ -428,7 +434,7 @@
                                                         <TextBlock Text="(inside the source folder)"
                                                                    IsVisible="{Binding PhotoOptions.Output,
                                                                        Converter={x:Static StringConverters.IsNullOrEmpty}}"
-                                                                   Opacity="0.5" FontSize="12" />
+                                                                   Opacity="0.7" FontSize="12" />
                                                         <TextBlock Text="{Binding PhotoOptions.Output}"
                                                                    IsVisible="{Binding PhotoOptions.Output,
                                                                        Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -440,7 +446,7 @@
                                                            Text="Pins can only open the original photos when the map is saved in the photo folder."
                                                            IsVisible="{Binding PhotoLinksCannotReachOriginals}"
                                                            TextWrapping="Wrap"
-                                                           Opacity="0.5" FontSize="11" />
+                                                           Opacity="0.7" FontSize="11" />
                                             </StackPanel>
                                         </StackPanel>
                                     </Expander>
@@ -494,12 +500,12 @@
                                                   Content="Record the launch point in the sidecar" />
                                         <TextBlock Text="Where the aircraft took off — often your home. Written only to the .json file, never as a separate tag in the video — use Privacy above to control the location in the video itself."
                                                    TextWrapping="Wrap"
-                                                   Opacity="0.5" FontSize="11" />
+                                                   Opacity="0.7" FontSize="11" />
                                         <TextBlock Name="HomeEmptiedNote"
                                                    Text="This privacy stance writes the launch point as empty."
                                                    IsVisible="{Binding EmbedOptions.ShowsHomeEmptiedNote}"
                                                    TextWrapping="Wrap"
-                                                   Opacity="0.5" FontSize="11" />
+                                                   Opacity="0.7" FontSize="11" />
                                     </StackPanel>
 
                                     <Expander Name="EmbedAdvanced" Header="Advanced"
@@ -511,12 +517,12 @@
                                                           Content="Also write GPS with ExifTool" />
                                                 <TextBlock Text="Writes GPS tags with ExifTool as well as ffmpeg. Embed needs ExifTool installed either way — the Tools button at the top right checks for it."
                                                            TextWrapping="Wrap"
-                                                           Opacity="0.5" FontSize="11" />
+                                                           Opacity="0.7" FontSize="11" />
                                                 <TextBlock Name="ExifToolMkvNote"
                                                            Text="ExifTool can't write MKV — this does nothing while MKV is selected."
                                                            IsVisible="{Binding EmbedOptions.ShowsExifToolMkvNote}"
                                                            TextWrapping="Wrap"
-                                                           Opacity="0.5" FontSize="11" />
+                                                           Opacity="0.7" FontSize="11" />
                                             </StackPanel>
 
                                             <CheckBox Name="AudioSidecarCheck"
@@ -529,7 +535,7 @@
                                                           Content="Merge DAT flight logs named after the videos" />
                                                 <TextBlock Text="A log is used when its name starts with the video's — DJI_0001.DAT beside DJI_0001.MP4."
                                                            TextWrapping="Wrap"
-                                                           Opacity="0.5" FontSize="11" />
+                                                           Opacity="0.7" FontSize="11" />
                                             </StackPanel>
 
                                             <StackPanel Spacing="4">
@@ -556,7 +562,7 @@
                                                                    IsVisible="{Binding EmbedOptions.Output,
                                                                        Converter={x:Static StringConverters.IsNullOrEmpty}}"
                                                                    TextWrapping="Wrap"
-                                                                   Opacity="0.5" FontSize="12" />
+                                                                   Opacity="0.7" FontSize="12" />
                                                         <TextBlock Text="{Binding EmbedOptions.Output}"
                                                                    IsVisible="{Binding EmbedOptions.Output,
                                                                        Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -642,7 +648,7 @@
                                         <TextBlock Name="FootprintsSuppressedNote"
                                                    Text="Privacy is on, so footprints are left out — a precise polygon would re-sharpen a fuzzed location."
                                                    IsVisible="{Binding ConvertOptions.ShowsFootprintsSuppressedNote}"
-                                                   TextWrapping="Wrap" Opacity="0.5" FontSize="11" />
+                                                   TextWrapping="Wrap" Opacity="0.7" FontSize="11" />
                                     </StackPanel>
 
                                     <Expander Name="ConvertAdvanced" Header="Advanced"
@@ -699,7 +705,7 @@
                                                         <TextBlock Text="(beside the source file)"
                                                                    IsVisible="{Binding ConvertOptions.Output,
                                                                        Converter={x:Static StringConverters.IsNullOrEmpty}}"
-                                                                   Opacity="0.5" FontSize="12" />
+                                                                   Opacity="0.7" FontSize="12" />
                                                         <TextBlock Text="{Binding ConvertOptions.Output}"
                                                                    IsVisible="{Binding ConvertOptions.Output,
                                                                        Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
@@ -743,7 +749,7 @@
                                                    Text="{Binding VerifySubActionNote}"
                                                    IsVisible="{Binding VerifySubActionNote,
                                                        Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                   TextWrapping="Wrap" Opacity="0.5"
+                                                   TextWrapping="Wrap" Opacity="0.7"
                                                    FontSize="11" />
                                     </StackPanel>
 
@@ -797,11 +803,11 @@
                                               IsChecked="{Binding PanoOptions.FullResolution}"
                                               Content="Edit at full resolution" />
                                     <TextBlock Name="PanoFullResolutionNote"
-                                               TextWrapping="Wrap" Opacity="0.5"
+                                               TextWrapping="Wrap" Opacity="0.7"
                                                FontSize="11"
                                                Text="By default, panoramas wider than 6000 px are shown downscaled so older graphics cards can display them — the saved view is identical either way, and the files are never modified. Full resolution needs a graphics card with enough memory for the whole image." />
                                     <TextBlock Name="PanoBackupNote"
-                                               TextWrapping="Wrap" Opacity="0.5"
+                                               TextWrapping="Wrap" Opacity="0.7"
                                                FontSize="11"
                                                Text="Each edited panorama keeps its original beside it as &lt;name&gt;_original, so a save can always be undone. The copies double the folder's size; once you're happy with the views, run dji-embed panoedit --clean-backups on the folder in a terminal to remove them. Maps never reference the copies." />
                                 </StackPanel>
@@ -813,14 +819,14 @@
                     <Button Name="RunButton" Classes="Flat"
                             HorizontalAlignment="Stretch"
                             HorizontalContentAlignment="Center"
-                            Padding="0,12"
+                            Padding="0,10"
                             Command="{Binding RunCommand}">
                         <TextBlock Text="{Binding ActionVerb}"
                                    FontSize="15" FontWeight="SemiBold" />
                     </Button>
                     <!-- CLI transparency strip (GUI 2.0 spec, M3a): the exact
                          dji-embed command this run executes, live + copyable. -->
-                    <Border Name="CommandStrip" Margin="0,10,0,0"
+                    <Border Name="CommandStrip" Margin="0,8,0,0"
                             Padding="10,8" CornerRadius="6"
                             Background="#11808080">
                         <DockPanel>
@@ -835,6 +841,7 @@
                             <TextBlock Name="CommandPreviewText"
                                        Text="{Binding CommandPreview}"
                                        FontFamily="Cascadia Mono,Consolas,Menlo,monospace"
+                                       FontWeight="Normal"
                                        FontSize="11" Opacity="0.75"
                                        TextWrapping="Wrap"
                                        VerticalAlignment="Center" />
@@ -1014,7 +1021,7 @@
                         </ItemsControl>
                     </Border>
                     <TextBlock Name="SummaryFootnote" DockPanel.Dock="Bottom"
-                               Margin="0,12,0,0" FontSize="12" Opacity="0.6"
+                               Margin="0,12,0,0" FontSize="12" Opacity="0.7"
                                TextWrapping="Wrap"
                                Text="{Binding Summary.Footnote}"
                                IsVisible="{Binding Summary.Footnote, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
@@ -1108,7 +1115,7 @@
                                  Value="{Binding Current}"
                                  IsIndeterminate="{Binding Total,
                                      Converter={x:Static ObjectConverters.IsNull}}" />
-                    <TextBlock Text="{Binding ProgressDetail}" Opacity="0.6"
+                    <TextBlock Text="{Binding ProgressDetail}" Opacity="0.7"
                                FontSize="12" />
                     <Button Name="CancelRunButton"
                             AutomationProperties.Name="Cancel"
@@ -1143,7 +1150,7 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
                     <TextBlock IsVisible="{Binding PreviewUnavailable}"
-                               Opacity="0.65" FontSize="12" TextWrapping="Wrap"
+                               Opacity="0.7" FontSize="12" TextWrapping="Wrap"
                                Text="{x:Static svc:WebViewSupport.FallbackNote}" />
                     <StackPanel Spacing="10" IsVisible="{Binding !!SetupItems.Count}">
                         <TextBlock FontSize="16"
@@ -1162,7 +1169,7 @@
                                                        Converter={x:Static views:WorkspaceConverters.PresentGlyph}}" />
                                         <StackPanel>
                                             <TextBlock Text="{Binding Label}" />
-                                            <TextBlock Text="{Binding Detail}" Opacity="0.6"
+                                            <TextBlock Text="{Binding Detail}" Opacity="0.7"
                                                        FontSize="12" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </DockPanel>
@@ -1188,7 +1195,7 @@
                                             <TextBlock Text="{Binding Title}"
                                                        TextWrapping="Wrap" />
                                             <TextBlock Text="{Binding Detail}"
-                                                       Opacity="0.6" FontSize="12"
+                                                       Opacity="0.7" FontSize="12"
                                                        TextWrapping="Wrap"
                                                        IsVisible="{Binding Detail,
                                                            Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />

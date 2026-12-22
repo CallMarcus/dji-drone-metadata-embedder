@@ -172,26 +172,17 @@ public class ScreenshotCaptureTests
             "Set DJIEMBED_CAPTURE_DIR=<dir> to capture the hero recents.");
         Directory.CreateDirectory(dir!);
 
-        var temp = Directory.CreateTempSubdirectory("djiembed-recents-capture");
-        try
-        {
-            var store = GuiStateStore.Ephemeral();
-            foreach (var name in new[] { "alps-trip", "harbor-flight" })
-            {
-                store.PushRecent(Directory.CreateDirectory(
-                    Path.Combine(temp.FullName, name)).FullName);
-            }
-            var vm = new WorkspaceViewModel(
-                null, new DjiEmbedRunner(), new FakeMapServer(null), () => { },
-                previewAvailable: static () => false, stateStore: store);
-            var view = new WorkspaceView { WebViewGate = static () => false };
-            view.DataContext = vm;
-            CaptureView(view, Path.Combine(dir!, "workspace-hero-recents.png"));
-        }
-        finally
-        {
-            Directory.Delete(temp.FullName, recursive: true);
-        }
+        var vm = new WorkspaceViewModel(
+            null, new DjiEmbedRunner(), new FakeMapServer(null), () => { },
+            previewAvailable: static () => false);
+        // Straight into the shown list: the store only returns folders that
+        // exist, and this picture is the README's, so it must read like a
+        // user's Windows machine, never the capture host's temp dir.
+        vm.RecentFolders.Add(@"C:\Users\demo\Videos\harbor-flight");
+        vm.RecentFolders.Add(@"C:\Users\demo\Videos\alps-trip");
+        var view = new WorkspaceView { WebViewGate = static () => false };
+        view.DataContext = vm;
+        CaptureView(view, Path.Combine(dir!, "workspace-hero-recents.png"));
     }
 
     /// <summary>
@@ -251,12 +242,12 @@ public class ScreenshotCaptureTests
         CaptureView(view, Path.Combine(dir!, "workspace-existing-maps.png"));
     }
 
-    private const string DemoTrip = @"C:\Users\demo\Videos\Bled June";
+    internal const string DemoTrip = @"C:\Users\demo\Videos\Bled June";
 
     /// <summary>A workspace whose folder scan returns a fixed, synthetic
     /// trip: three DJI clips with their logs, one clip without, twelve
     /// photos. No disk involved.</summary>
-    private static WorkspaceViewModel DemoTripWorkspace()
+    internal static WorkspaceViewModel DemoTripWorkspace()
     {
         var when = new DateTime(2026, 6, 14, 12, 0, 0, DateTimeKind.Utc);
         FolderFile F(string name, long size, string? log = null) =>
