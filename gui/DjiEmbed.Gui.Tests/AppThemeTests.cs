@@ -1,9 +1,11 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
 using Avalonia.Styling;
 using Avalonia.Threading;
+using Avalonia.VisualTree;
 using DjiEmbed.Gui.ViewModels;
 using DjiEmbed.Gui.Views;
 
@@ -37,6 +39,41 @@ public class AppThemeTests
         Dispatcher.UIThread.RunJobs();
         Assert.Equal(Color.Parse("#1E1E1E"), ColorOf(window.Background));
         Assert.Equal(Color.Parse("#EDFFFFFF"), ColorOf(window.Foreground));
+        window.Close();
+    }
+
+    [AvaloniaTheory]
+    [InlineData("CopyCommandButton", false)]
+    [InlineData("ToolsChip", true)]
+    public void Hovered_and_open_buttons_follow_the_theme(string name, bool open)
+    {
+        var window = new MainWindow { DataContext = new MainViewModel() };
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        var button = window.GetVisualDescendants().OfType<Button>()
+            .First(b => b.Name == name);
+        if (open)
+        {
+            button.Flyout!.ShowAt(button);
+        }
+        else
+        {
+            window.MouseMove(button.TranslatePoint(new Point(5, 5), window)!.Value);
+        }
+        foreach (var (theme, accent) in new[]
+                 { (ThemeVariant.Light, "#0A59F7"), (ThemeVariant.Dark, "#B5CDFC"),
+                   (ThemeVariant.Light, "#0A59F7") })
+        {
+            window.RequestedThemeVariant = theme;
+            // SukiUI fades its button colours; read them settled.
+            for (var i = 0; i < 80; i++)
+            {
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
+            }
+            Assert.Equal(Color.Parse(accent), ColorOf(button.Foreground));
+        }
+        button.Flyout?.Hide();
         window.Close();
     }
 

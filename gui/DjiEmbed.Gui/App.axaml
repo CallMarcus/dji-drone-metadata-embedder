@@ -15,7 +15,7 @@
                     <SolidColorBrush x:Key="WindowSurface" Color="#ECECEC" />
                     <SolidColorBrush x:Key="WindowText" Color="Black" />
                     <SolidColorBrush x:Key="LinkOutline" Color="#CECECE" />
-                    <SolidColorBrush x:Key="SelectedTabText" Color="#0A59F7" />
+                    <SolidColorBrush x:Key="AccentText" Color="#0A59F7" />
                     <SolidColorBrush x:Key="PillWillBackground" Color="#266366F1" />
                     <SolidColorBrush x:Key="PillWillForeground" Color="#4F46E5" />
                     <SolidColorBrush x:Key="PillNeutralBackground" Color="#22808080" />
@@ -27,7 +27,7 @@
                     <SolidColorBrush x:Key="WindowSurface" Color="#1E1E1E" />
                     <SolidColorBrush x:Key="WindowText" Color="#EDFFFFFF" />
                     <SolidColorBrush x:Key="LinkOutline" Color="Transparent" />
-                    <SolidColorBrush x:Key="SelectedTabText" Color="#B5CDFC" />
+                    <SolidColorBrush x:Key="AccentText" Color="#B5CDFC" />
                     <SolidColorBrush x:Key="PillWillBackground" Color="#406366F1" />
                     <SolidColorBrush x:Key="PillWillForeground" Color="#C7D2FE" />
                     <SolidColorBrush x:Key="PillNeutralBackground" Color="#40808080" />
@@ -64,6 +64,13 @@
         <Style Selector=":is(Window)">
             <Setter Property="Background" Value="{DynamicResource WindowSurface}" />
             <Setter Property="Foreground" Value="{DynamicResource WindowText}" />
+        </Style>
+        <!-- SukiUI picks its accent text once, for the theme the app started
+             in; after the system theme changes a hovered or open button kept
+             the wrong blue (#646). Flat buttons have white text on the
+             accent and stay as they are. -->
+        <Style Selector="Button:not(.Flat):pointerover, Button:not(.Flat):flyout-open">
+            <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
         </Style>
         <!-- Small text is one weight heavier: Quicksand's Regular strokes are
              thinner than a pixel at 11 and 12 px on a 100 % screen and came
