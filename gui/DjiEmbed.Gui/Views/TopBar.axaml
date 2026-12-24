@@ -91,6 +91,7 @@
             <Setter Property="Background" Value="#2E3B6FE0" />
         </Style>
         <Style Selector="ListBox#ModeStrip ListBoxItem:selected TextBlock">
+            <Setter Property="Foreground" Value="{DynamicResource SelectedTabText}" />
             <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
         <Style Selector="ListBox#ModeStrip ListBoxItem:focus-visible">

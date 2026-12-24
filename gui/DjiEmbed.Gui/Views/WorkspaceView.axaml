@@ -30,6 +30,20 @@
         <Style Selector="TextBox:empty /template/ TextBlock#PART_Placeholder">
             <Setter Property="Opacity" Value="0.7" />
         </Style>
+        <!-- Folder-summary pills (#642): will = accent, neutral = grey,
+             skipped = amber. Nothing in the summary is red. -->
+        <Style Selector="Border.tonePill">
+            <Setter Property="Background" Value="{DynamicResource PillNeutralBackground}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource PillNeutralForeground}" />
+        </Style>
+        <Style Selector="Border.tonePill.will">
+            <Setter Property="Background" Value="{DynamicResource PillWillBackground}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource PillWillForeground}" />
+        </Style>
+        <Style Selector="Border.tonePill.skipped">
+            <Setter Property="Background" Value="{DynamicResource PillSkippedBackground}" />
+            <Setter Property="TextElement.Foreground" Value="{DynamicResource PillSkippedForeground}" />
+        </Style>
         <Style Selector="Rectangle.dropOutline">
             <Setter Property="Stroke" Value="#99FFFFFF" />
         </Style>
@@ -67,6 +81,7 @@
         </Style>
         <Style Selector="Button.footerLink, Button.copyLink, Button.quietLink">
             <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="{DynamicResource LinkOutline}" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="Cursor" Value="Hand" />
         </Style>
@@ -1106,11 +1121,15 @@
                                                     <Border Grid.Column="3" MinWidth="120"
                                                             HorizontalAlignment="Left"
                                                             IsVisible="{Binding Pill, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                                        <Border CornerRadius="9" Padding="8,2"
+                                                        <Border Classes="tonePill" CornerRadius="9" Padding="8,2"
                                                                 HorizontalAlignment="Left"
-                                                                Background="{Binding Pill.Tone, Converter={x:Static views:WorkspaceConverters.PillBackground}}">
-                                                            <TextBlock Text="{Binding Pill.Text}" FontSize="11"
-                                                                       Foreground="{Binding Pill.Tone, Converter={x:Static views:WorkspaceConverters.PillForeground}}" />
+                                                                Classes.will="{Binding Pill.Tone,
+                                                                    Converter={x:Static ObjectConverters.Equal},
+                                                                    ConverterParameter={x:Static vm:PillTone.Will}}"
+                                                                Classes.skipped="{Binding Pill.Tone,
+                                                                    Converter={x:Static ObjectConverters.Equal},
+                                                                    ConverterParameter={x:Static vm:PillTone.Skipped}}">
+                                                            <TextBlock Text="{Binding Pill.Text}" FontSize="11" />
                                                         </Border>
                                                     </Border>
                                                 </Grid>

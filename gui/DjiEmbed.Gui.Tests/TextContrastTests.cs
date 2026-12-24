@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DjiEmbed.Gui.Services;
@@ -15,26 +16,38 @@ namespace DjiEmbed.Gui.Tests;
 /// <summary>
 /// Small text stays readable: WCAG AA asks for 4.5:1. Secondary text here is
 /// the theme's text colour thinned with Opacity, so the check multiplies the
-/// opacities down the tree and blends the result onto the window's own grey,
-/// the darkest plain surface the app puts dark text on (cards are lighter).
-/// White text (the photo behind the drop zone, accent buttons) and disabled
-/// controls, which WCAG exempts, are left out.
+/// opacities down the tree and blends the result onto the plain surface that
+/// is hardest to read on: the window's own grey in light (cards are lighter),
+/// the lightest card in dark. In light, white text (the photo behind the drop
+/// zone, accent buttons) is left out; so are disabled controls, which WCAG
+/// exempts. In dark nothing is left out by colour: dark text there is the
+/// very mistake to catch (#646).
 /// </summary>
 public class TextContrastTests
 {
     private const double Aa = 4.5;
 
-    private static readonly Color WindowGrey = Color.Parse("#EBEBEB");
-    private static readonly Color CardGrey = Color.Parse("#F5F5F5");
+    // The rendered greys: the window and card in light, and in dark a card
+    // and the existing-maps strip, the lightest surface that carries text.
+    private static readonly Color LightWindow = Color.Parse("#EBEBEB");
+    private static readonly Color LightCard = Color.Parse("#F5F5F5");
+    private static readonly Color DarkCard = Color.Parse("#252525");
+    private static readonly Color DarkStrip = Color.Parse("#2B2B35");
 
-    [AvaloniaFact]
-    public async Task Dark_text_meets_wcag_aa_in_every_screen()
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Text_meets_wcag_aa_in_every_screen(bool dark)
     {
         var offenders = new List<string>();
         var measured = 0;
         foreach (var content in await ScreensAsync())
         {
-            var window = new Window { Width = 1140, Height = 1400, Content = content };
+            var window = new Window
+            {
+                Width = 1140, Height = 1400, Content = content,
+                RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light,
+            };
             window.Show();
             Dispatcher.UIThread.RunJobs();
             foreach (var expander in window.GetVisualDescendants()
@@ -49,14 +62,15 @@ public class TextContrastTests
                 Dispatcher.UIThread.RunJobs();
                 window.UpdateLayout();
             }
-            measured += Measure(window, offenders);
+            measured += Measure(window, dark, offenders);
 
             foreach (var chip in window.GetVisualDescendants().OfType<Button>()
                          .Where(b => b.Flyout is Flyout).ToList())
             {
                 chip.Flyout!.ShowAt(chip);
                 Dispatcher.UIThread.RunJobs();
-                measured += Measure((Control)((Flyout)chip.Flyout).Content!, offenders);
+                measured += Measure(
+                    (Control)((Flyout)chip.Flyout).Content!, dark, offenders);
                 chip.Flyout.Hide();
             }
             window.Close();
@@ -68,16 +82,51 @@ public class TextContrastTests
     }
 
     [AvaloniaTheory]
-    [InlineData(PillTone.Will)]
-    [InlineData(PillTone.Neutral)]
-    [InlineData(PillTone.Skipped)]
-    public void Summary_pills_meet_wcag_aa(PillTone tone)
+    [InlineData("PillWill", false)]
+    [InlineData("PillNeutral", false)]
+    [InlineData("PillSkipped", false)]
+    [InlineData("PillWill", true)]
+    [InlineData("PillNeutral", true)]
+    [InlineData("PillSkipped", true)]
+    public void Summary_pills_meet_wcag_aa(string pill, bool dark)
     {
-        var fill = PillColor(WorkspaceConverters.PillBackground, tone);
-        var text = PillColor(WorkspaceConverters.PillForeground, tone);
-        var ratio = Ratio(text, Over(fill, fill.A / 255.0, CardGrey));
+        var fill = AppColor(pill + "Background", dark);
+        var text = AppColor(pill + "Foreground", dark);
+        var ratio = Ratio(text,
+            Over(fill, fill.A / 255.0, dark ? DarkCard : LightCard));
         Assert.True(ratio >= Aa,
-            $"{tone}: {ratio.ToString("0.00", CultureInfo.InvariantCulture)}:1");
+            $"{pill}: {ratio.ToString("0.00", CultureInfo.InvariantCulture)}:1");
+    }
+
+    /// <summary>The pills on screen take the colours measured above, also
+    /// when the system theme changes while the app is open.</summary>
+    [AvaloniaFact]
+    public async Task Summary_pills_on_screen_follow_the_theme()
+    {
+        var vm = ScreenshotCaptureTests.DemoTripWorkspace();
+        await vm.SetFolderAsync(ScreenshotCaptureTests.DemoTrip);
+        vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.Embed);
+        var view = new WorkspaceView { WebViewGate = static () => false };
+        view.DataContext = vm;
+        var window = new Window { Width = 1140, Height = 720, Content = view };
+        window.Show();
+        foreach (var dark in new[] { false, true })
+        {
+            window.RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light;
+            Dispatcher.UIThread.RunJobs();
+            foreach (var (label, pill) in new[]
+                     { ("Will embed", "PillWill"), ("Skipped: no log", "PillSkipped") })
+            {
+                var text = window.GetVisualDescendants().OfType<TextBlock>()
+                    .First(t => t.Text == label && t.IsEffectivelyVisible);
+                var border = text.GetVisualAncestors().OfType<Border>().First();
+                Assert.Equal(AppColor(pill + "Foreground", dark),
+                    ((ISolidColorBrush)text.Foreground!).Color);
+                Assert.Equal(AppColor(pill + "Background", dark),
+                    ((ISolidColorBrush)border.Background!).Color);
+            }
+        }
+        window.Close();
     }
 
     private static async Task<List<Control>> ScreensAsync()
@@ -133,23 +182,24 @@ public class TextContrastTests
         return screens;
     }
 
-    private static int Measure(Control root, List<string> offenders)
+    private static int Measure(Control root, bool dark, List<string> offenders)
     {
+        var surface = dark ? DarkStrip : LightWindow;
         var measured = 0;
         foreach (var text in root.GetVisualDescendants().OfType<TextBlock>())
         {
             if (!text.IsEffectivelyVisible || !text.IsEffectivelyEnabled
                 || string.IsNullOrWhiteSpace(text.Text)
                 || text.Foreground is not ISolidColorBrush brush
-                || Luminance(brush.Color) > 0.5)
+                || (!dark && Luminance(brush.Color) > 0.5))
             {
                 continue;
             }
             var opacity = text.GetSelfAndVisualAncestors()
                 .Aggregate(brush.Opacity, static (o, v) => o * v.Opacity);
             var ratio = Ratio(
-                Over(brush.Color, opacity * brush.Color.A / 255.0, WindowGrey),
-                WindowGrey);
+                Over(brush.Color, opacity * brush.Color.A / 255.0, surface),
+                surface);
             measured++;
             // The ratio takes the ink at full coverage. Quicksand's Regular
             // strokes are thinner than a pixel at this size on a 100 % screen,
@@ -168,10 +218,12 @@ public class TextContrastTests
         return measured;
     }
 
-    private static Color PillColor(
-        Avalonia.Data.Converters.IValueConverter converter, PillTone tone) =>
-        ((ISolidColorBrush)converter.Convert(tone, typeof(IBrush), null,
-            CultureInfo.InvariantCulture)!).Color;
+    private static Color AppColor(string key, bool dark)
+    {
+        Assert.True(Application.Current!.TryGetResource(key,
+            dark ? ThemeVariant.Dark : ThemeVariant.Light, out var brush), key);
+        return Assert.IsAssignableFrom<ISolidColorBrush>(brush).Color;
+    }
 
     private static Color Over(Color top, double alpha, Color under)
     {

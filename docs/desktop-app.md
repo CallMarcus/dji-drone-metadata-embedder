@@ -5,6 +5,7 @@ front-end for the `dji-embed` command line: drop a folder of footage
 anywhere in the window, pick what to make from the tabs along the top,
 and watch the exact CLI command it runs in the strip under the action
 button. Everything the app does, the terminal can do too.
+The app follows your system's light or dark theme.
 
 ![The workspace](assets/gui/workspace-home.png)
 
