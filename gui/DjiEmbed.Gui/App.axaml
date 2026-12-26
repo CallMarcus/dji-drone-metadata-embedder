@@ -3,6 +3,7 @@
              x:Class="DjiEmbed.Gui.App"
              xmlns:local="using:DjiEmbed.Gui"
              xmlns:sukiUi="clr-namespace:SukiUI;assembly=SukiUI"
+             xmlns:suki="clr-namespace:SukiUI.Controls;assembly=SukiUI"
              RequestedThemeVariant="Default">
              <!-- "Default" follows the system theme (#646). -->
 
@@ -14,7 +15,7 @@
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="WindowSurface" Color="#ECECEC" />
                     <SolidColorBrush x:Key="WindowText" Color="Black" />
-                    <SolidColorBrush x:Key="LinkOutline" Color="#CECECE" />
+                    <SolidColorBrush x:Key="ControlEdge" Color="#858585" />
                     <SolidColorBrush x:Key="AccentText" Color="#0A59F7" />
                     <SolidColorBrush x:Key="PillWillBackground" Color="#266366F1" />
                     <SolidColorBrush x:Key="PillWillForeground" Color="#4F46E5" />
@@ -26,7 +27,7 @@
                 <ResourceDictionary x:Key="Dark">
                     <SolidColorBrush x:Key="WindowSurface" Color="#1E1E1E" />
                     <SolidColorBrush x:Key="WindowText" Color="#EDFFFFFF" />
-                    <SolidColorBrush x:Key="LinkOutline" Color="Transparent" />
+                    <SolidColorBrush x:Key="ControlEdge" Color="#787878" />
                     <SolidColorBrush x:Key="AccentText" Color="#B5CDFC" />
                     <SolidColorBrush x:Key="PillWillBackground" Color="#406366F1" />
                     <SolidColorBrush x:Key="PillWillForeground" Color="#C7D2FE" />
@@ -71,6 +72,19 @@
              accent and stay as they are. -->
         <Style Selector="Button:not(.Flat):pointerover, Button:not(.Flat):flyout-open">
             <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        </Style>
+        <!-- SukiUI draws empty checkboxes, radio buttons, switched-off toggles
+             and the rest of a slider's track so faintly that they vanish into
+             the card. Its card control has an unused, transparent top layer
+             of the same shape: give that an outline. Disabled controls stay
+             faded. The conditions matter: a plain style loses to the value
+             set in the template. -->
+        <Style Selector="CheckBox:not(:checked):not(:disabled) /template/ suki|GlassCard /template/ Border#PART_ClipBorder, RadioButton:not(:checked):not(:disabled) /template/ suki|GlassCard /template/ Border#PART_ClipBorder, ToggleSwitch:not(:checked):not(:disabled) /template/ suki|GlassCard /template/ Border#PART_ClipBorder">
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlEdge}" />
+        </Style>
+        <Style Selector="Slider:not(:disabled) /template/ RepeatButton#PART_IncreaseButton /template/ suki|GlassCard /template/ Border#PART_ClipBorder">
+            <Setter Property="BorderBrush" Value="{DynamicResource ControlEdge}" />
+            <Setter Property="BorderThickness" Value="1" />
         </Style>
         <!-- Small text is one weight heavier: Quicksand's Regular strokes are
              thinner than a pixel at 11 and 12 px on a 100 % screen and came
