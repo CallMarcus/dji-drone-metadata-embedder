@@ -1,6 +1,7 @@
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
 using Avalonia.Media;
@@ -127,6 +128,67 @@ public class TextContrastTests
             }
         }
         window.Close();
+    }
+
+    /// <summary>WCAG AA asks 3:1 of what shows where a control is. SukiUI
+    /// draws an empty checkbox, radio button, switched-off toggle and slider
+    /// track at 5 % strength in light and 30 % in dark.</summary>
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Empty_controls_stand_out_from_the_card(bool dark)
+    {
+        var faint = new List<string>();
+        var measured = new HashSet<Type>();
+        foreach (var content in await ScreensAsync())
+        {
+            var window = new Window
+            {
+                Width = 1140, Height = 1400, Content = content,
+                RequestedThemeVariant = dark ? ThemeVariant.Dark : ThemeVariant.Light,
+            };
+            window.Show();
+            Dispatcher.UIThread.RunJobs();
+            foreach (var expander in window.GetVisualDescendants()
+                         .OfType<Expander>().ToList())
+            {
+                expander.IsExpanded = true;
+            }
+            for (var i = 0; i < 80; i++)
+            {
+                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+                Dispatcher.UIThread.RunJobs();
+                window.UpdateLayout();
+            }
+            foreach (var control in window.GetVisualDescendants().OfType<Control>()
+                         .Where(c => c.IsEffectivelyVisible && c.IsEffectivelyEnabled
+                             && c is CheckBox { IsChecked: false }
+                                 or RadioButton { IsChecked: false }
+                                 or ToggleSwitch { IsChecked: false } or Slider))
+            {
+                var part = control is Slider
+                    ? control.GetVisualDescendants().OfType<RepeatButton>()
+                        .First(b => b.Name == "PART_IncreaseButton")
+                    : control;
+                var edge = part.GetVisualDescendants().OfType<Border>()
+                    .First(b => b.Name == "PART_ClipBorder");
+                var color = ((ISolidColorBrush)edge.BorderBrush!).Color;
+                var opacity = edge.GetSelfAndVisualAncestors()
+                    .Aggregate(color.A / 255.0, static (o, v) => o * v.Opacity);
+                var card = dark ? DarkCard : LightCard;
+                var ratio = Ratio(Over(color, opacity, card), card);
+                measured.Add(control.GetType());
+                if (ratio < 3 || edge.BorderThickness.Top < 1)
+                {
+                    faint.Add(string.Create(CultureInfo.InvariantCulture,
+                        $"{ratio:0.00}:1 {control.GetType().Name} {control.Name}"));
+                }
+            }
+            window.Close();
+        }
+        Assert.Equal(4, measured.Count);
+        Assert.True(faint.Count == 0, "Too faint:\n"
+            + string.Join('\n', faint.Distinct().OrderBy(f => f)));
     }
 
     private static async Task<List<Control>> ScreensAsync()
