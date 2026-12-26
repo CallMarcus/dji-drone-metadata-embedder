@@ -336,8 +336,25 @@ try {
 
 # Install tools (FFmpeg and ExifTool)
 $binDir = Join-Path $env:LOCALAPPDATA 'dji-embed\bin'
-$FFmpegUrl = 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip'
-$ExifToolUrl = 'https://sourceforge.net/projects/exiftool/files/exiftool-13.69_64.zip/download'
+
+# Pinned downloads. The SHA-256, not the host, is what we trust: a file that
+# doesn't match is deleted before anything unpacks or runs it. Bump a version
+# and its hash together, with the same pins in release-installer.yml (FFmpeg)
+# and utils/provision.py (ExifTool); tests/test_bootstrap_downloads.py checks
+# that they agree.
+$FFmpegVersion = '9.0.2'
+$FFmpegSha256 = '60f467265b1e312373dbcd92200c2618a74850f98d3d078e94296bb3fa2047ba'
+$ExifToolVersion = '13.69'
+$ExifToolSha256 = '76a88a7bc13b0235b2d01f633cfb7964536ea9fe0dbafc2382a382b7d52d1c04'
+
+# gyan.dev is frequently very slow (~70 KB/s observed 2026-07-12: ~25 minutes
+# for the ~105 MB zip), so its own GitHub mirror (GyanD/codexffmpeg, the source
+# winget's Gyan.FFmpeg package uses) comes first.
+$FFmpegUrls = @(
+    "https://github.com/GyanD/codexffmpeg/releases/download/$FFmpegVersion/ffmpeg-$FFmpegVersion-essentials_build.zip",
+    "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-$FFmpegVersion-essentials_build.zip"
+)
+$ExifToolUrl = "https://sourceforge.net/projects/exiftool/files/exiftool-${ExifToolVersion}_64.zip/download"
 New-Item -Force -ItemType Directory $binDir | Out-Null
 
 # Download a file with progress output and stall timeouts.
@@ -381,23 +398,32 @@ function Get-RemoteFile($Url, $OutFile, $Name) {
 }
 
 # Function to download and extract tools safely. $Urls may be a single URL or
-# a list of mirrors tried in order.
-function Install-Tool($Name, $Urls, $ExtractLogic) {
+# a list of mirrors tried in order. A download is only extracted if it matches
+# $Sha256; a mirror serving anything else is skipped like one that is down.
+function Install-Tool($Name, $Urls, $Sha256, $ExtractLogic) {
     try {
         LogInfo "Installing $Name..."
         $Urls = @($Urls)
-        $fileName = Split-Path $Urls[-1] -Leaf
-        $tempFile = Join-Path $env:TEMP $fileName
+        $tempFile = Join-Path $env:TEMP "$Name-$PID.download"
         $tempDir = Join-Path $env:TEMP "$Name-extract"
+        # Leftovers from an earlier run must not mix with the verified files
+        if (Test-Path $tempDir) {
+            Remove-Item $tempDir -Recurse -Force
+        }
 
         $downloaded = $false
         foreach ($url in $Urls) {
             try {
                 Get-RemoteFile $url $tempFile $Name
+                $actual = (Get-FileHash $tempFile -Algorithm SHA256).Hash
+                if ($actual -ne $Sha256) {
+                    throw "Checksum mismatch: expected $Sha256, got $actual. The file is damaged or has been tampered with, so it was not used."
+                }
                 $downloaded = $true
                 break
             } catch {
                 LogWarn "Download from $url failed: $($_.Exception.Message)"
+                Remove-Item $tempFile -Force -ErrorAction SilentlyContinue
             }
         }
 
@@ -431,34 +457,8 @@ function Install-Tool($Name, $Urls, $ExtractLogic) {
     }
 }
 
-# gyan.dev serves the FFmpeg builds itself but is frequently very slow
-# (~70 KB/s observed 2026-07-12: ~25 minutes for the ~105 MB zip, with the old
-# silent downloader that presented as a hung installer). The identical builds
-# are mirrored on GitHub's CDN (GyanD/codexffmpeg - the same source winget's
-# Gyan.FFmpeg package uses). Resolve the current version from gyan.dev's
-# redirect (a headers-only request), then prefer the fast mirror; the direct
-# gyan.dev download stays as the fallback.
-function Get-FFmpegUrls {
-    $urls = @()
-    try {
-        $req = [System.Net.WebRequest]::Create($FFmpegUrl)
-        $req.Method = 'HEAD'
-        $req.AllowAutoRedirect = $false
-        $req.Timeout = 15000
-        $resp = $req.GetResponse()
-        try { $location = $resp.Headers['Location'] } finally { $resp.Close() }
-        if ($location -match 'ffmpeg-([0-9.]+)-essentials_build\.zip') {
-            $ver = $Matches[1]
-            $urls += "https://github.com/GyanD/codexffmpeg/releases/download/$ver/ffmpeg-$ver-essentials_build.zip"
-        }
-    } catch {
-        LogWarn "Could not resolve the FFmpeg mirror URL: $($_.Exception.Message)"
-    }
-    return $urls + $FFmpegUrl
-}
-
 # Install FFmpeg
-$ffmpegSuccess = Install-Tool "FFmpeg" (Get-FFmpegUrls) {
+$ffmpegSuccess = Install-Tool "FFmpeg" $FFmpegUrls $FFmpegSha256 {
     param($zipFile, $tempDir)
     
     # Use .NET for extraction of large files
@@ -481,13 +481,10 @@ $ffmpegSuccess = Install-Tool "FFmpeg" (Get-FFmpegUrls) {
 }
 
 # Install ExifTool with correct version
-$exifSuccess = Install-Tool "ExifTool" $ExifToolUrl {
+$exifSuccess = Install-Tool "ExifTool" $ExifToolUrl $ExifToolSha256 {
     param($zipFile, $tempDir)
     # Use .NET ZipFile extraction to avoid verbose output
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    if (Test-Path $tempDir) {
-        Remove-Item $tempDir -Recurse -Force -ErrorAction SilentlyContinue
-    }
     [System.IO.Compression.ZipFile]::ExtractToDirectory($zipFile, $tempDir)
     $exeTool = Get-ChildItem $tempDir -Recurse -Filter "exiftool*.exe" | Select-Object -First 1
     if ($exeTool) {

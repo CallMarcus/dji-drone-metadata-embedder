@@ -28,8 +28,8 @@ of an "unknown publisher" warning.
 iwr -useb https://raw.githubusercontent.com/CallMarcus/dji-drone-metadata-embedder/master/tools/bootstrap.ps1 | iex
 ```
 
-The bootstrap script also installs FFmpeg and ExifTool (CLI only, no
-desktop app).
+The bootstrap script also installs FFmpeg and ExifTool, each checked against a
+pinned SHA-256 before it is unpacked (CLI only, no desktop app).
 
 ### winget
 

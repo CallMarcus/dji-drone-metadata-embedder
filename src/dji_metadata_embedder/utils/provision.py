@@ -7,7 +7,8 @@ explicitly via ``dji-embed doctor --install exiftool`` — normal commands
 never touch the network.
 
 Upgrading the pin = bump ``EXIFTOOL_VERSION`` and the two SHA-256 values
-from https://exiftool.org/checksums.txt. Nothing else.
+from https://exiftool.org/checksums.txt, plus the same version and Windows
+hash in ``tools/bootstrap.ps1``. Nothing else.
 """
 
 from __future__ import annotations
