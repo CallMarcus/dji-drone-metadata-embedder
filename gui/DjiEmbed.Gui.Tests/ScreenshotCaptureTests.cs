@@ -1,6 +1,7 @@
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DjiEmbed.Gui.Services;
@@ -13,6 +14,7 @@ namespace DjiEmbed.Gui.Tests;
 /// <summary>
 /// Opt-in tooling, not a test of behaviour: renders the app's screens and
 /// writes PNGs so visual changes can be reviewed without a Windows machine.
+/// Each screen is written in light as name.png and in dark as name-dark.png.
 /// </summary>
 public class ScreenshotCaptureTests
 {
@@ -561,7 +563,17 @@ public class ScreenshotCaptureTests
 
     private static void Capture(Window window, string outPath)
     {
+        window.RequestedThemeVariant = ThemeVariant.Light;
         window.Show();
+        SaveFrame(window, outPath);
+        // Switched while open, as when Windows changes theme (#646).
+        window.RequestedThemeVariant = ThemeVariant.Dark;
+        SaveFrame(window, Path.ChangeExtension(outPath, null) + "-dark.png");
+        window.Close();
+    }
+
+    private static void SaveFrame(Window window, string outPath)
+    {
         Dispatcher.UIThread.RunJobs();
         window.UpdateLayout();
         // Let the M5b enter animations finish: captures must never show
@@ -576,6 +588,5 @@ public class ScreenshotCaptureTests
         var frame = window.CaptureRenderedFrame();
         Assert.NotNull(frame);
         frame!.Save(outPath, new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
-        window.Close();
     }
 }

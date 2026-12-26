@@ -3,11 +3,41 @@
              x:Class="DjiEmbed.Gui.App"
              xmlns:local="using:DjiEmbed.Gui"
              xmlns:sukiUi="clr-namespace:SukiUI;assembly=SukiUI"
-             RequestedThemeVariant="Light">
-             <!-- Pinned to Light (#646): every screen is designed in light
-                  only, and following a dark system theme left many labels
-                  white on the light window. Back to "Default" (follow the
-                  system) once dark mode is designed and tested. -->
+             RequestedThemeVariant="Default">
+             <!-- "Default" follows the system theme (#646). -->
+
+    <!-- The colours that differ between light and dark. Translucent greys
+         and accents in the views work on both and stay where they are used. -->
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="WindowSurface" Color="#ECECEC" />
+                    <SolidColorBrush x:Key="WindowText" Color="Black" />
+                    <SolidColorBrush x:Key="LinkOutline" Color="#CECECE" />
+                    <SolidColorBrush x:Key="AccentText" Color="#0A59F7" />
+                    <SolidColorBrush x:Key="PillWillBackground" Color="#266366F1" />
+                    <SolidColorBrush x:Key="PillWillForeground" Color="#4F46E5" />
+                    <SolidColorBrush x:Key="PillNeutralBackground" Color="#22808080" />
+                    <SolidColorBrush x:Key="PillNeutralForeground" Color="#4B5563" />
+                    <SolidColorBrush x:Key="PillSkippedBackground" Color="#33F59E0B" />
+                    <SolidColorBrush x:Key="PillSkippedForeground" Color="#92400E" />
+                </ResourceDictionary>
+                <ResourceDictionary x:Key="Dark">
+                    <SolidColorBrush x:Key="WindowSurface" Color="#1E1E1E" />
+                    <SolidColorBrush x:Key="WindowText" Color="#EDFFFFFF" />
+                    <SolidColorBrush x:Key="LinkOutline" Color="Transparent" />
+                    <SolidColorBrush x:Key="AccentText" Color="#B5CDFC" />
+                    <SolidColorBrush x:Key="PillWillBackground" Color="#406366F1" />
+                    <SolidColorBrush x:Key="PillWillForeground" Color="#C7D2FE" />
+                    <SolidColorBrush x:Key="PillNeutralBackground" Color="#40808080" />
+                    <SolidColorBrush x:Key="PillNeutralForeground" Color="#D1D5DB" />
+                    <SolidColorBrush x:Key="PillSkippedBackground" Color="#33F59E0B" />
+                    <SolidColorBrush x:Key="PillSkippedForeground" Color="#FCD34D" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+        </ResourceDictionary>
+    </Application.Resources>
 
     <Application.DataTemplates>
         <local:ViewLocator />
@@ -29,6 +59,19 @@
             <Setter Property="AutomationProperties.Name" Value="Warnings" />
         </Style>
         <sukiUi:SukiTheme ThemeColor="Blue" />
+        <!-- SukiUI gives a plain window a light grey background and black
+             text in both themes; only its own controls turn dark (#646). -->
+        <Style Selector=":is(Window)">
+            <Setter Property="Background" Value="{DynamicResource WindowSurface}" />
+            <Setter Property="Foreground" Value="{DynamicResource WindowText}" />
+        </Style>
+        <!-- SukiUI picks its accent text once, for the theme the app started
+             in; after the system theme changes a hovered or open button kept
+             the wrong blue (#646). Flat buttons have white text on the
+             accent and stay as they are. -->
+        <Style Selector="Button:not(.Flat):pointerover, Button:not(.Flat):flyout-open">
+            <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        </Style>
         <!-- Small text is one weight heavier: Quicksand's Regular strokes are
              thinner than a pixel at 11 and 12 px on a 100 % screen and came
              out at about 3:1 on Windows, whatever the colour (#642). -->

@@ -92,6 +92,7 @@
 
                 <Button HorizontalAlignment="Left" Padding="0"
                         Background="Transparent" Cursor="Hand"
+                        BorderBrush="{DynamicResource LinkOutline}"
                         Command="{Binding OpenDocsCommand}">
                     <TextBlock Text="Read the full guide online →"
                                FontSize="13"
