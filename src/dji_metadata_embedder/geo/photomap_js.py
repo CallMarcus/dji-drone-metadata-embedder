@@ -108,6 +108,7 @@ const panoOverlay = document.getElementById('pano-overlay');
 const panoContainer = document.getElementById('pano-viewer');
 function openPano(a) {
   const src = a.getAttribute('href');
+  panoErrorId++;
   if (panoViewer) { panoViewer.destroy(); panoViewer = null; }
   panoOverlay.style.display = 'block';
   if (location.protocol === 'file:') {
@@ -133,24 +134,55 @@ function openPano(a) {
   // Pannellum renders the author byline with innerHTML — esc() is mandatory.
   if (a.dataset.credit) cfg.author = esc(a.dataset.credit);
   panoViewer = pannellum.viewer('pano-viewer', cfg);
-  // Pannellum reports every load failure as "the file could not be
-  // accessed", which reads as a missing file. On older graphics hardware
-  // the usual cause is a panorama too large for the GPU to hold (#471),
-  // and the file is fine — say so, and point at the link that still works.
-  panoViewer.on('error', msg => {
+  // Pannellum's own error text is no help: it says "no WebGL support" for a
+  // damaged picture and "could not be accessed" for one too large for the
+  // GPU. Look at the picture itself to say what is actually wrong.
+  panoViewer.on('error', () => {
     if (panoViewer) { panoViewer.destroy(); panoViewer = null; }
-    // Blame the right thing: a field tester read the old wording as a
-    // product limit and asked for it to be "raised" (#532). It is the
-    // graphics card running out of memory, not a size the map enforces.
-    panoContainer.innerHTML = '<div class="pano-blocked">' +
-      esc(msg) + '<br><br>Your graphics card could not display this ' +
-      'panorama - typical for images 8000\\u00a0px and wider on older ' +
-      'graphics hardware, even when the file itself is fine. The map ' +
-      'has no size limit of its own. The "open original" link in the ' +
-      'popup shows the image itself.</div>';
+    explainPanoError(src);
   });
 }
+let panoErrorId = 0;
+function explainPanoError(src) {
+  const id = ++panoErrorId;
+  const show = text => {
+    // The picture loads async: the overlay may have moved on by then.
+    if (id !== panoErrorId || panoViewer) return;
+    panoContainer.innerHTML = '<div class="pano-blocked">' + text + '</div>';
+  };
+  const fallback = '<br><br>The "open original" link in the popup opens ' +
+    'the image itself.';
+  if (!document.createElement('canvas').getContext('webgl')) {
+    show('This browser has no WebGL, which the 360\u00b0 view needs.' +
+      fallback);
+    return;
+  }
+  const img = new Image();
+  img.onerror = () => show('This panorama could not be loaded. The file may ' +
+    'be missing or damaged.' + fallback);
+  img.onload = () => {
+    const size = img.naturalWidth + ' \u00d7 ' + img.naturalHeight + ' px';
+    if (img.naturalWidth >= 4096) {
+      // On older graphics hardware a large panorama is the usual cause
+      // (#471), and the file is fine. A field tester read an earlier wording
+      // as a limit of the map and asked for it to be "raised" (#532).
+      show('Your graphics card could not display this panorama (' + size +
+        ') - typical for large images on older graphics hardware, even when ' +
+        'the file itself is fine. The map has no size limit of its own.' +
+        fallback);
+    } else if (new URL(src, location.href).origin !== location.origin) {
+      show('This panorama (' + size + ') could not be displayed. The web ' +
+        'server that holds it may not allow other pages to read it (CORS), ' +
+        'or the file may be damaged.' + fallback);
+    } else {
+      show('This panorama (' + size + ') could not be displayed. The file ' +
+        'may be damaged.' + fallback);
+    }
+  };
+  img.src = src;
+}
 function closePano() {
+  panoErrorId++;
   panoOverlay.style.display = 'none';
   if (panoViewer) { panoViewer.destroy(); panoViewer = null; }
 }

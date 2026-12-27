@@ -1,6 +1,8 @@
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Headless;
 using Avalonia.Headless.XUnit;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -240,6 +242,55 @@ public class WorkspaceScreenTests
         Assert.Same(vm.ChooseRecentCommand, item.Command);
         Assert.Equal(folder, item.CommandParameter);
     }
+
+    // Closing the menu on Click unbound the recent's command before it ran,
+    // so picking one only closed the menu (found on a Mac, 2026-12-27).
+    [AvaloniaFact]
+    public async Task Clicking_a_recent_folder_in_the_menu_loads_it()
+    {
+        var (vm, folder, cleanup) = RecentsVm();
+        using var _ = cleanup;
+        var window = ShowWorkspace(vm);
+        Dispatcher.UIThread.RunJobs();
+        var chip = window.GetVisualDescendants().OfType<Button>()
+            .Single(b => b.Name == "SourceChip");
+        chip.Flyout!.ShowAt(chip);
+        Dispatcher.UIThread.RunJobs();
+        var item = ((Control)((Flyout)chip.Flyout).Content!)
+            .GetVisualDescendants().OfType<ItemsControl>()
+            .Single(c => c.Name == "SourceMenuRecents")
+            .GetVisualDescendants().OfType<Button>().Single();
+        var top = (Window)TopLevel.GetTopLevel(item)!;
+        var centre = item.TranslatePoint(
+            new Point(item.Bounds.Width / 2, item.Bounds.Height / 2), top)!.Value;
+
+        top.MouseDown(centre, MouseButton.Left);
+        top.MouseUp(centre, MouseButton.Left);
+        for (var i = 0; i < 200 && (vm.IsScanning || vm.SelectedFolder is null); i++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Delay(10);
+        }
+
+        Assert.Equal(folder, vm.SelectedFolder);
+        Assert.False(chip.Flyout.IsOpen);
+    }
+
+    [Fact]
+    public void Warnings_heading_counts_in_plain_english()
+    {
+        string? Heading(int count) => (string?)WorkspaceConverters.WarningsHeading
+            .Convert(count, typeof(string), null,
+                System.Globalization.CultureInfo.InvariantCulture);
+        Assert.Equal("⚠️ 1 warning", Heading(1));
+        Assert.Equal("⚠️ 2 warnings", Heading(2));
+    }
+
+    // macOS shows this name in the menu bar; unset, it read
+    // "Avalonia Application".
+    [AvaloniaFact]
+    public void The_application_carries_the_product_name() =>
+        Assert.Equal("DJI Metadata Embedder", Application.Current!.Name);
 
     // #642's goal: at the default window size the action is reachable
     // without scrolling, in every mode, with Advanced closed.
