@@ -1285,7 +1285,7 @@
                                 <Button Name="ClosePreviewButton"
                                         Command="{Binding GoHomeCommand}"
                                         AutomationProperties.Name="Close this map"
-                                        ToolTip.Tip="Close this map and go back to the start">
+                                        ToolTip.Tip="Close this map and keep the folder selected">
                                     <TextBlock FontSize="12"
                                                Text="{Binding Step,
                                                    Converter={x:Static views:WorkspaceConverters.PreviewGoHomeLabel}}" />
@@ -1304,7 +1304,7 @@
                               IsVisible="{Binding !!Warnings.Count}">
                         <Expander.Header>
                             <TextBlock Text="{Binding Warnings.Count,
-                                           StringFormat='⚠️ {0} warnings'}"
+                                           Converter={x:Static views:WorkspaceConverters.WarningsHeading}}"
                                        FontSize="12" />
                         </Expander.Header>
                         <ScrollViewer MaxHeight="140"

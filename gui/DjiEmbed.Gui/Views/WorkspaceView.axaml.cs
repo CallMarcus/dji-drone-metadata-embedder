@@ -125,7 +125,10 @@ public partial class WorkspaceView : UserControl
         {
             _webView ??= new NativeWebView();
             PreviewHost.Child = _webView;
-            _webView.Source = new Uri(url);
+            // Navigate, not Source: a second run writes the same file, so
+            // the URL is unchanged and setting Source again does nothing.
+            // On macOS the re-attached view then stayed blank.
+            _webView.Navigate(new Uri(url));
         }
         catch (Exception)
         {

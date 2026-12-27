@@ -1,6 +1,7 @@
 using System;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using Avalonia.Threading;
 using DjiEmbed.Gui.ViewModels;
 
 namespace DjiEmbed.Gui.Views;
@@ -19,9 +20,12 @@ public partial class TopBar : UserControl
     {
         InitializeComponent();
         // Any click inside the source menu (a recent, a Choose item) is a
-        // choice: close the menu so it doesn't sit over the result.
+        // choice: close the menu so it doesn't sit over the result. Posted,
+        // because a button raises Click before it runs its command, and
+        // closing the menu detaches the recents and unbinds that command.
         SourceMenu.AddHandler(Button.ClickEvent,
-            (_, _) => SourceChip.Flyout?.Hide(), RoutingStrategies.Bubble);
+            (_, _) => Dispatcher.UIThread.Post(() => SourceChip.Flyout?.Hide()),
+            RoutingStrategies.Bubble);
     }
 
     private void OnChooseFolderClick(object? sender, RoutedEventArgs e) =>

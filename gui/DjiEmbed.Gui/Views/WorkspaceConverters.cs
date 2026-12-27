@@ -56,6 +56,10 @@ public static class WorkspaceConverters
     public static readonly FuncValueConverter<FlowStep, string> PreviewGoHomeLabel =
         new(static step => step == FlowStep.Done ? "Process another" : "Close map");
 
+    /// <summary>Heading of the preview's collapsed warnings list.</summary>
+    public static readonly FuncValueConverter<int, string> WarningsHeading =
+        new(static count => count == 1 ? "⚠️ 1 warning" : $"⚠️ {count} warnings");
+
     /// <summary>A Verify report row's at-a-glance glyph.</summary>
     public static readonly IValueConverter VerifyGlyph =
         new FuncValueConverter<VerifyStatus, string>(status => status switch

@@ -1,8 +1,8 @@
 """One-shot generator for the samples/photos/ fixtures.
 
-Creates four tiny (under 1 KB) JPEGs: three GPS-tagged (two over Helsinki
-churches with an embedded EXIF thumbnail, one a GPano panorama) and one
-without GPS. Requires ExifTool.
+Creates four small JPEGs: three GPS-tagged (two over Helsinki churches with
+an embedded EXIF thumbnail, one a GPano panorama) and one without GPS.
+Requires ExifTool and Pillow.
 
 Also creates samples/photos/phone/ (#623): four small phone-style JPEGs
 whose EXIF mirrors what real iPhone and Pixel files carry (portrait
@@ -21,7 +21,6 @@ run that part in a throwaway environment:
 
 from __future__ import annotations
 
-import base64
 import io
 import shutil
 import subprocess
@@ -29,13 +28,6 @@ import sys
 from pathlib import Path
 
 from dji_metadata_embedder.utils.exiftool import exiftool_exe
-
-# Minimal valid 1x1 grey baseline JPEG (140 bytes, no EXIF).
-_MINIMAL_JPEG_B64 = (
-    "/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////"
-    "////////////////////////////////////////////////////////////wgALCAAB"
-    "AAEBAREA/8QAFBABAAAAAAAAAAAAAAAAAAAAAP/aAAgBAQABPxA="
-)
 
 _PHOTOS = Path(__file__).resolve().parents[1] / "samples" / "photos"
 
@@ -115,6 +107,28 @@ _PHONE = {
         "tags": ["-Make=Apple", "-Model=iPhone 15 Pro", "-Orientation=1"],
     },
 }
+
+
+def _pano_jpeg(size: tuple[int, int]) -> bytes:
+    """A generated equirectangular scene: blue sky, green ground, and eight
+    numbered posts on the horizon, so turning the view is easy to see."""
+    from PIL import Image, ImageDraw
+
+    width, height = size
+    im = Image.new("RGB", size, (120, 170, 220))
+    draw = ImageDraw.Draw(im)
+    draw.rectangle((0, height // 2, width, height), fill=(90, 130, 80))
+    for i in range(8):
+        x = (2 * i + 1) * width // 16
+        half = max(width // 100, 1)
+        draw.rectangle(
+            (x - half, height * 3 // 8, x + half, height * 5 // 8),
+            fill=(200, 60, 40) if i % 2 else (250, 200, 60),
+        )
+        draw.text((x - 3, height * 5 // 8 + 4), str(i + 1), fill=(255, 255, 255))
+    buf = io.BytesIO()
+    im.save(buf, format="JPEG", quality=80)
+    return buf.getvalue()
 
 
 def _two_tone_jpeg(size: tuple[int, int]) -> bytes:
@@ -220,12 +234,16 @@ def main() -> None:
         _write_heic_fixtures(exiftool)
         return
     _PHOTOS.mkdir(parents=True, exist_ok=True)
-    blob = base64.b64decode(_MINIMAL_JPEG_B64)
+    blob = _two_tone_jpeg((64, 48))
     thumb = _PHOTOS / "_thumb.jpg"
-    thumb.write_bytes(blob)
+    thumb.write_bytes(_two_tone_jpeg((32, 24)))
+    pano_thumb = _PHOTOS / "_pano_thumb.jpg"
+    pano_thumb.write_bytes(_pano_jpeg((160, 80)))
     try:
-        for name in (*_GPS, "pano.jpg", "no_gps.jpg"):
+        for name in (*_GPS, "no_gps.jpg"):
             (_PHOTOS / name).write_bytes(blob)
+        # A real 2:1 picture: the 360° viewer has to be able to open it.
+        (_PHOTOS / "pano.jpg").write_bytes(_pano_jpeg((1024, 512)))
         for name, (lat, lon, alt) in _GPS.items():
             subprocess.run(
                 [
@@ -267,7 +285,7 @@ def main() -> None:
                 "-Model=FC8482",
                 "-XMP-GPano:ProjectionType=equirectangular",
                 "-XMP-GPano:UsePanoramaViewer=true",
-                f"-ThumbnailImage<={thumb}",
+                f"-ThumbnailImage<={pano_thumb}",
                 str(_PHOTOS / "pano.jpg"),
             ],
             check=True,
@@ -285,6 +303,7 @@ def main() -> None:
         )
     finally:
         thumb.unlink(missing_ok=True)
+        pano_thumb.unlink(missing_ok=True)
     _write_phone_fixtures(exiftool)
     for p in sorted(_PHOTOS.rglob("*.jpg")):
         print(f"{p} ({p.stat().st_size} bytes)")

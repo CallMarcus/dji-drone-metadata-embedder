@@ -123,8 +123,8 @@
                     IsEnabled="{Binding !IsBusy}"
                     Command="{Binding ClearSourceCommand}"
                     AutomationProperties.Name="Remove source"
-                    ToolTip.Tip="Remove">
-                <TextBlock Text="✕" FontSize="12" Opacity="0.7" />
+                    ToolTip.Tip="Remove this folder or file and go back to the start page">
+                <TextBlock Text="✕" FontSize="15" />
             </Button>
             <Button Name="SourceChip" Classes="chip"
                     IsEnabled="{Binding !IsBusy}"
