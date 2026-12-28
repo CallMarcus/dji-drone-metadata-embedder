@@ -292,8 +292,8 @@ popups. Terrain comes from Mapterhorn (Copernicus elevation data), loaded
 keylessly over the network — like the 2D map it needs a connection to
 render, and if the terrain tiles can't load, it falls back to a flat view
 with an on-map notice. The flights are drawn before the terrain has loaded:
-until it has, a notice says the heights aren't final, and they are plain
-height above takeoff. If the terrain is still missing after 15 seconds the
+until it has, the map is flat, heights are plain height above takeoff, and
+a notice says they aren't final. If the terrain is still missing after 15 seconds the
 notice says so, and the map corrects itself if it arrives later. Browsers without WebGL get a plain HTML message
 instead. `--tile-style` has no effect in 3D (ignored, with a warning).
 

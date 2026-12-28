@@ -89,6 +89,15 @@ def _tiles_only(url: str) -> bool:
     return not url.endswith("tilejson.json")
 
 
+def _ground_drawn(page) -> float:
+    """Highest ground the renderer uses under the flight, at any zoom."""
+    return page.evaluate(
+        "() => Math.max(...flights[0].pts.flatMap(p => [8, 10, 12, 14, 16].map("
+        "z => map.terrain.getElevationForLngLatZoom("
+        "maplibregl.LngLat.convert([p[0], p[1]]), z))))"
+    )
+
+
 def _assert_level(page) -> None:
     heights = page.evaluate(_DRAWN_JS)
     assert len(heights) == 4
@@ -128,6 +137,13 @@ def test_heights_stay_provisional_until_every_tile_has_settled(serve_map, page):
     expect(page.locator(".map-note")).to_contain_text(_LOADING)
     assert page.evaluate("() => terrainElevAt([20.0, 10.0])") is None
     _assert_level(page)
+    # The renderer stands the sculpture on the ground it draws, so the tile
+    # that did arrive must not lift part of the path.
+    assert _ground_drawn(page) == 0
+
+    terrain.release()
+    expect(page.locator(".map-note")).to_have_count(0, timeout=20000)
+    assert abs(_ground_drawn(page) - _GROUND_M) < 2
 
 
 def test_terrain_that_never_arrives_says_so_and_still_recovers(serve_map, page):

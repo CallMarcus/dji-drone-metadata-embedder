@@ -331,7 +331,9 @@ if (map) {
   // Not 'load': that waits until every source has answered, so one slow
   // tile server would keep the whole page blank.
   map.on('style.load', () => {
-    map.setTerrain({ source: 'terrain', exaggeration: 1 });
+    // Flat until every tile is in: the sculpture stands on the rendered
+    // ground, so half a terrain would lift half the flight.
+    map.setTerrain({ source: 'terrain', exaggeration: 0 });
     watchTerrain();
     flights.forEach((f, fi) => {
       map.addSource(f.id, { type: 'geojson', data: {
@@ -587,6 +589,7 @@ function watchTerrain() {
     settled = map.isSourceLoaded('terrain') ? settled + 1 : 0;
     if (settled >= 2) {
       terrainReady = true;
+      map.setTerrain({ source: 'terrain', exaggeration: 1 });
       terrainRebuilds.forEach(rebuild => rebuild());
       // A ghost view entered before now flies at the logged altitude.
       if (ghost.active) firmGhostHeight(20);
