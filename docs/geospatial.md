@@ -260,6 +260,18 @@ and `cyclosm` (cycling-oriented, detailed paths). Each style carries its
 provider's attribution automatically. KML and GeoJSON outputs have no
 basemap and are unchanged.
 
+#### Maps opened from disk
+
+OpenStreetMap's tile server refuses requests that don't say which site they
+come from, and a browser never says so for a file opened from disk. When you
+double-click a saved map, its `osm` background therefore comes from
+[OpenFreeMap](https://openfreemap.org): the same OpenStreetMap data, free and
+without a key, drawn slightly differently. That needs WebGL; without it the
+flight shows on a plain background. Maps opened from the desktop app, with
+`dji-embed serve` or on a website keep OpenStreetMap's own tiles. The other
+styles are the same everywhere. This applies to every HTML map, including
+`--3d` and `convert html`.
+
 ### 3D terrain view
 
 ```bash

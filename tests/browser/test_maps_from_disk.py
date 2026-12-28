@@ -1,0 +1,188 @@
+"""Maps opened from disk (file://) must not ask OpenStreetMap for tiles.
+
+Browsers send no Referer from a file:// page, and OpenStreetMap answers such
+requests with an "Access blocked" picture. From disk the maps draw OpenFreeMap
+instead; served over HTTP they keep OpenStreetMap.
+"""
+
+import re
+from datetime import datetime, timedelta
+
+import pytest
+
+pytest.importorskip("playwright")
+
+from playwright.sync_api import expect
+
+from dji_metadata_embedder.geo.flightmap3d_html import flights_to_3d_html
+from dji_metadata_embedder.geo.flightmap_html import flights_to_html
+from dji_metadata_embedder.geo.html_viewer import track_to_html
+from dji_metadata_embedder.geo.track import Track, TrackPoint
+
+from .conftest import _STUB_PNG, _fetch_asset
+
+pytestmark = pytest.mark.browser
+
+_STYLE = {
+    "version": 8,
+    "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
+    "sprite": "https://tiles.openfreemap.org/sprites/ofm",
+    "sources": {
+        "openmaptiles": {
+            "type": "vector",
+            "url": "https://tiles.openfreemap.org/planet",
+        }
+    },
+    "layers": [
+        {"id": "background", "type": "background"},
+        {
+            "id": "water",
+            "type": "fill",
+            "source": "openmaptiles",
+            "source-layer": "water",
+        },
+        {
+            "id": "building-3d",
+            "type": "fill-extrusion",
+            "source": "openmaptiles",
+            "source-layer": "building",
+        },
+    ],
+}
+_TILEJSON = {
+    "tilejson": "3.0.0",
+    "tiles": ["https://tiles.openfreemap.org/planet/{z}/{x}/{y}.pbf"],
+    "minzoom": 0,
+    "maxzoom": 14,
+    "vector_layers": [{"id": "water", "fields": {}}, {"id": "building", "fields": {}}],
+}
+# Every library the pages can load, from their own integrity declarations.
+_ASSET_RE = re.compile(
+    r'"(https://unpkg\.com/[^"]+)"[,\s]+(?:integrity=)?"(sha256-[^"]+)"'
+)
+
+
+def _track() -> Track:
+    t0 = datetime(2026, 6, 15, 12, 0, 0)
+    return Track(
+        name="DJI_0001",
+        points=[
+            TrackPoint(
+                lat=10.0,
+                lon=20.0 + i * 0.0006,
+                alt=100.0 + i,
+                timestamp=f"00:00:{i:02d},000",
+                utc=t0 + timedelta(seconds=i * 10.0),
+            )
+            for i in range(5)
+        ],
+    )
+
+
+_FLAT_MAPS = {
+    "flightmap": lambda: flights_to_html([_track()], "trip"),
+    "convert-html": lambda: track_to_html(_track()),
+}
+
+
+@pytest.fixture
+def open_from_disk(page, tmp_path):
+    """Open an HTML string as a file:// page; return the URLs it requests."""
+
+    def _open(html: str, *, style_status: int = 200) -> list[str]:
+        path = tmp_path / "map.html"
+        path.write_text(html, encoding="utf-8")
+        assets = {u: _fetch_asset(u, sri) for u, sri in _ASSET_RE.findall(html)}
+        requested: list[str] = []
+        cors = {"Access-Control-Allow-Origin": "*"}
+
+        def route(r):
+            url = r.request.url
+            if url.startswith("file:"):
+                return r.continue_()
+            requested.append(url)
+            if url in assets:
+                ctype = "text/css" if url.endswith(".css") else "text/javascript"
+                return r.fulfill(
+                    body=assets[url].read_bytes(), content_type=ctype, headers=cors
+                )
+            if url.endswith("/styles/liberty"):
+                return r.fulfill(status=style_status, json=_STYLE, headers=cors)
+            if url.endswith("/planet"):
+                return r.fulfill(json=_TILEJSON, headers=cors)
+            if url.endswith("/sprites/ofm.json"):
+                return r.fulfill(json={}, headers=cors)
+            if url.endswith(".pbf"):  # an empty vector tile is a valid one
+                return r.fulfill(body=b"", headers=cors)
+            if url.endswith(".png"):
+                return r.fulfill(body=_STUB_PNG, content_type="image/png", headers=cors)
+            return r.abort()
+
+        page.route("**/*", route)
+        page.goto(path.as_uri())
+        return requested
+
+    return _open
+
+
+def _asks_osm(urls: list[str]) -> bool:
+    return any("tile.openstreetmap.org" in u for u in urls)
+
+
+@pytest.mark.parametrize("make", _FLAT_MAPS.values(), ids=_FLAT_MAPS.keys())
+def test_flat_map_from_disk_draws_openfreemap(open_from_disk, page, make):
+    requested = open_from_disk(make())
+    expect(page.locator(".leaflet-gl-layer canvas")).to_be_visible(timeout=15000)
+    credit = page.locator(".leaflet-control-attribution")
+    expect(credit).to_contain_text("OpenFreeMap")
+    expect(credit).to_contain_text("OpenStreetMap contributors")
+    expect(credit).to_contain_text("dji-embed")
+    assert page.evaluate("map.getMaxZoom()") == 19
+    assert page.locator(".leaflet-overlay-pane path").count() >= 1
+    assert not _asks_osm(requested)
+
+
+def test_flat_map_from_disk_survives_a_missing_library(open_from_disk, page):
+    # The flight must show even when the basemap's libraries can't load.
+    html = flights_to_html([_track()], "trip").replace("maplibre-gl@", "missing@")
+    html = re.sub(r"https://unpkg\.com/missing@[^\"]+", "https://unpkg.invalid/x", html)
+    with page.expect_console_message(lambda m: "No basemap" in m.text):
+        open_from_disk(html)
+    assert page.locator(".leaflet-overlay-pane path").count() >= 1
+
+
+def test_3d_map_from_disk_draws_openfreemap_under_the_flight(open_from_disk, page):
+    requested = open_from_disk(flights_to_3d_html([_track()], "trip"))
+    page.wait_for_function(
+        "map.getLayer('water') && map.getStyle().layers.at(-1).id !== 'water'",
+        timeout=15000,
+    )
+    ids = page.evaluate("map.getStyle().layers.map(l => l.id)")
+    assert ids[:2] == ["background", "water"]
+    assert "building-3d" not in ids  # would hide the draped track
+    expect(page.locator(".maplibregl-ctrl-attrib")).to_contain_text("OpenFreeMap")
+    assert not _asks_osm(requested)
+
+
+def test_3d_map_from_disk_says_when_the_basemap_fails(open_from_disk, page):
+    open_from_disk(flights_to_3d_html([_track()], "trip"), style_status=503)
+    expect(
+        page.locator(".map-note", has_text="Background map unavailable")
+    ).to_be_visible(timeout=15000)
+    expect(page.locator("#flights-panel")).to_be_visible(timeout=15000)
+
+
+@pytest.mark.parametrize(
+    "make",
+    [
+        lambda: flights_to_html([_track()], "trip"),
+        lambda: flights_to_3d_html([_track()], "trip"),
+    ],
+    ids=["flat", "3d"],
+)
+def test_served_map_keeps_openstreetmap(serve_map, page, make):
+    requested: list[str] = []
+    page.on("request", lambda r: requested.append(r.url))
+    with page.expect_request(lambda r: "tile.openstreetmap.org" in r.url):
+        serve_map(make())
+    assert not any("openfreemap" in u for u in requested)

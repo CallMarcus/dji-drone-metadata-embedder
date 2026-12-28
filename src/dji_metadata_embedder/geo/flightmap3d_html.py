@@ -30,15 +30,16 @@ from .flightmap3d_airspace_js import AIRSPACE_3D_JS
 from .flightmap3d_gaze_js import GAZE_JS
 from .flightmap_js import FLIGHT_POPUP_JS
 from .provenance import attribution_credit, stamp
+from .tiles import (
+    MAPLIBRE_CSS_SRI,
+    MAPLIBRE_JS_SRI,
+    MAPLIBRE_VERSION,
+    OPENFREEMAP_ATTRIBUTION,
+    OPENFREEMAP_STYLE,
+)
 from .track import Track
 
 logger = logging.getLogger(__name__)
-
-# Pinned MapLibre GL JS release + Subresource Integrity hashes (UMD build;
-# v6+ is ESM-only and cannot be pinned as a single script tag).
-_MAPLIBRE_VERSION = "5.24.0"
-_MAPLIBRE_CSS_SRI = "sha256-qx5w1Z7EBGW65+cDDaLzzPKBM/1QLmK9WY7vut/XpzI="
-_MAPLIBRE_JS_SRI = "sha256-RamwepGJzlYFTGIKlHzPQeKR5YyV6bYVM7dAqqZe5cs="
 
 _MAPTERHORN_TILEJSON = "https://tiles.mapterhorn.com/tilejson.json"
 # Single host on purpose: OSM deprecated the a/b/c subdomain round-robin.
@@ -210,6 +211,29 @@ function showNote(text, dismissible) {
   document.body.appendChild(note);
 }
 
+// From disk the page sends no Referer and OpenStreetMap blocks its tiles
+// (see tiles.py), so the basemap comes from OpenFreeMap there.
+const fromDisk = location.protocol === 'file:';
+
+async function addOpenFreeMap() {
+  const res = await fetch('__OFM_STYLE__');
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const style = await res.json();
+  // Everything already on the map belongs on top of the basemap.
+  const first = map.getStyle().layers[0];
+  map.setGlyphs(style.glyphs);
+  map.setSprite(style.sprite);
+  for (const [id, source] of Object.entries(style.sources)) {
+    map.addSource(id, source.type === 'vector'
+      ? { ...source, attribution: '__OFM_ATTRIBUTION__ | __CREDIT__' } : source);
+  }
+  for (const layer of style.layers) {
+    // 3D buildings would hide the tracks draped on the ground.
+    if (layer.type === 'fill-extrusion') continue;
+    map.addLayer(layer, first && first.id);
+  }
+}
+
 let map = null;
 try {
   const options = {
@@ -243,6 +267,10 @@ try {
     options.center = [0, 20];
     options.zoom = 1.5;
   }
+  if (fromDisk) {
+    delete options.style.sources.osm;
+    options.style.layers = options.style.layers.filter(l => l.id !== 'osm');
+  }
   map = new maplibregl.Map(options);
 } catch (e) {
   // No WebGL (or MapLibre failed to start): plain-HTML fallback.
@@ -266,6 +294,11 @@ if (map) {
       showNote('Terrain tiles unavailable \\u2014 showing flat view.', true);
     }
   });
+
+  if (fromDisk) {
+    map.once('style.load', () => addOpenFreeMap().catch(
+      () => showNote('Background map unavailable.', true)));
+  }
 
   map.on('load', () => {
     map.setTerrain({ source: 'terrain', exaggeration: 1 });
@@ -1196,6 +1229,8 @@ def render_3d_html(
         .replace("__PHOTO_3D_JS__", photo_js)
         .replace("__AIRSPACE_3D_JS__", airspace_js)
         .replace("__OSM_TILES__", _OSM_TILES)
+        .replace("__OFM_STYLE__", OPENFREEMAP_STYLE)
+        .replace("__OFM_ATTRIBUTION__", OPENFREEMAP_ATTRIBUTION)
         .replace("__MAPTERHORN__", _MAPTERHORN_TILEJSON)
         .replace("__CREDIT__", attribution_credit())
         .replace("__FLAT_MAP__", flat_map)
@@ -1203,9 +1238,9 @@ def render_3d_html(
     return stamp(
         _TEMPLATE.format(
             title=escape(title),
-            maplibre=_MAPLIBRE_VERSION,
-            css_sri=_MAPLIBRE_CSS_SRI,
-            js_sri=_MAPLIBRE_JS_SRI,
+            maplibre=MAPLIBRE_VERSION,
+            css_sri=MAPLIBRE_CSS_SRI,
+            js_sri=MAPLIBRE_JS_SRI,
             data=data,
             airspace_block=airspace_block,
             app_js=app_js,

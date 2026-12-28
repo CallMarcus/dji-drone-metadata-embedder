@@ -37,3 +37,21 @@ def test_tile_layer_js_unknown_style_raises():
     # error, not bad user input.
     with pytest.raises(KeyError):
         tile_layer_js("watercolor")
+
+
+def test_osm_from_disk_uses_openfreemap_and_served_keeps_osm():
+    # OpenStreetMap blocks tile requests without a Referer, and a page opened
+    # from disk never sends one.
+    js = tile_layer_js("osm")
+    from_disk, _, served = js.partition("} else {")
+    assert "location.protocol === 'file:'" in from_disk
+    assert "tiles.openfreemap.org" in from_disk
+    assert "OpenStreetMap contributors" in from_disk
+    assert "tile.openstreetmap.org" not in from_disk
+    assert "tile.openstreetmap.org" in served
+    assert "openfreemap" not in served.lower()
+
+
+@pytest.mark.parametrize("style", [s for s in TILE_STYLES if s != "osm"])
+def test_other_styles_stay_the_same_from_disk(style):
+    assert "openfreemap" not in tile_layer_js(style).lower()

@@ -15,7 +15,8 @@ from html import escape
 from pathlib import Path
 
 from .geojson import track_to_geojson
-from .provenance import attribution_credit, stamp
+from .provenance import stamp
+from .tiles import DEFAULT_TILE_STYLE, tile_layer_js
 from .track import Track, build_track
 
 logger = logging.getLogger(__name__)
@@ -66,10 +67,7 @@ _TEMPLATE = """<!DOCTYPE html>
 _APP_JS = """
 const data = JSON.parse(document.getElementById('flight-data').textContent);
 const map = L.map('map');
-L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19,
-  attribution: '&copy; OpenStreetMap contributors | __CREDIT__'
-}).addTo(map);
+__TILE_LAYER__
 
 const features = data.features || [];
 const line = features.find(f => f.geometry && f.geometry.type === 'LineString');
@@ -141,7 +139,7 @@ def track_to_html(track: Track) -> str:
             css_sri=_LEAFLET_CSS_SRI,
             js_sri=_LEAFLET_JS_SRI,
             data=data,
-            app_js=_APP_JS.replace("__CREDIT__", attribution_credit()),
+            app_js=_APP_JS.replace("__TILE_LAYER__", tile_layer_js(DEFAULT_TILE_STYLE)),
         )
     )
 

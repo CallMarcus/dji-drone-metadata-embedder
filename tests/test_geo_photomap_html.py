@@ -321,7 +321,8 @@ def test_html_pano_container_reset_on_every_open():
 
 
 def test_html_file_protocol_help_absent_without_panos():
-    html = photos_to_html(POINTS, title="t", link_base="")
+    # Not the default style: its basemap checks the protocol for its own reasons.
+    html = photos_to_html(POINTS, title="t", link_base="", tile_style="osm-hot")
     assert "pano-blocked" not in html
     assert "location.protocol" not in html
 
