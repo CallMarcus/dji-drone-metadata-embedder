@@ -17,6 +17,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **GUI tests on Linux**: the tests no longer fail at random with "Text file busy". Thanks to @Beehtrix (#659)
 
+### Security
+
+- **`embed --redact` now redacts the video's telemetry track**: up to 2.22.0, `drop` and `fuzz` cleaned the JSON file and the location tag, but the track inside the video kept every exact position. The desktop app's Privacy choice for Embed was affected too. The source file's own location tags, data tracks and subtitle tracks are now left out as well, because they can hold exact positions. **Copies made with an earlier version still contain the exact positions: make them again from the original videos and replace any you have shared.** `convert --redact` was not affected
+
 ## [2.22.0] - 2026-12-28
 
 ### Added

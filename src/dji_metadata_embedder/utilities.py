@@ -630,6 +630,38 @@ def redact_home(home: "Home | None", mode: str) -> "Home | None":
     return home
 
 
+# Where a telemetry cue can state a position, in every documented format:
+#   [latitude: 59.302335] [longitude: 18.203059]   (``longtitude`` on old models)
+_BRACKET_POSITION_RE = re.compile(
+    r"\[\s*(?:latitude|longt?itude)\s*:[^\]]*\][ \t]*", re.IGNORECASE
+)
+#   GPS(39.9,116.3,69.8), GPS (-58.8, -34.2, 15), GPS(W: -117.9, N: 33.6, -37), HOME(...)
+_PAREN_POSITION_RE = re.compile(
+    r"\b(?:GPS|HOME)\s*\([^)\n]*\)?[ \t]*,?[ \t]*", re.IGNORECASE
+)
+# Decimals past the third. ``\.-?`` also takes Autel's malformed ``-117.-9605``.
+_EXTRA_DECIMALS_RE = re.compile(r"(\d\.-?\d{3})\d+")
+
+
+def redact_telemetry_text(text: str, mode: str) -> str:
+    """Redact the positions inside telemetry subtitle text.
+
+    ``drop`` removes every position, ``fuzz`` cuts it to three decimals
+    (~100 m) and ``none`` returns *text* unchanged. HOME, the launch point, is
+    treated like any other position. Everything else in the cue stays.
+    """
+    if mode == "none":
+        return text
+    for pattern in (_BRACKET_POSITION_RE, _PAREN_POSITION_RE):
+        if mode == "drop":
+            text = pattern.sub("", text)
+        else:
+            text = pattern.sub(
+                lambda m: _EXTRA_DECIMALS_RE.sub(r"\1", m.group(0)), text
+            )
+    return text
+
+
 def apply_redaction(telemetry: dict, mode: str) -> None:
     """Modify ``telemetry`` in place according to the redaction ``mode``."""
     telemetry["gps_coords"] = redact_coords(telemetry.get("gps_coords", []), mode)
