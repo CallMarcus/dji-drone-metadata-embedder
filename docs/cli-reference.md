@@ -56,7 +56,8 @@ dji-embed embed [OPTIONS] DIRECTORY
 Options:
   -o, --output DIRECTORY     Output directory (ignored if --overwrite)
   --overwrite                Overwrite original video files in place
-                             (destination = input folder)
+                             (destination = input folder). Not with
+                             --container mkv.
   --exiftool                 Also use ExifTool for GPS metadata
   --dat PATH                 DAT flight log to merge
   --dat-auto                 Auto-detect DAT logs matching videos

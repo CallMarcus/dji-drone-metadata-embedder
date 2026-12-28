@@ -297,7 +297,8 @@ _tile_style_option = click.option(
 @click.option(
     "--overwrite",
     is_flag=True,
-    help="Overwrite original video files in place (destination = input folder)",
+    help="Overwrite original video files in place (destination = input folder). "
+    "Not with --container mkv.",
 )
 @click.option("--exiftool", is_flag=True, help="Also use ExifTool for GPS metadata")
 @click.option("--dat", type=click.Path(exists=True), help="DAT flight log to merge")
@@ -353,6 +354,12 @@ def embed(
         quiet = True  # stdout belongs to the JSONL events
     setup_logging(verbose, quiet)
     with _jsonl_terminal(progress, "embed"):
+        if overwrite and container.lower() == "mkv":
+            raise click.UsageError(
+                "--overwrite can't be combined with --container mkv, because it "
+                "keeps each video's own file name. Leave out --overwrite to get "
+                "MKV copies in a separate folder."
+            )
         deps_ok, missing = check_dependencies()
         if not deps_ok:
             raise click.ClickException(f"Missing dependencies: {', '.join(missing)}")
