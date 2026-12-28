@@ -13,7 +13,7 @@
 it embeds SRT telemetry into MP4 videos (via FFmpeg, no re-encoding),
 converts telemetry to GPX/CSV/GeoJSON/KML/CoT/HTML, and maps flights and
 GPS-tagged photos as interactive HTML maps. Two front doors share one
-engine: the `dji-embed` CLI (Python) and a Windows desktop app
+engine: the `dji-embed` CLI (Python) and a Windows and macOS desktop app
 (`gui/`, Avalonia/.NET) that shells out to the CLI over a JSONL contract.
 Everything runs on the user's machine; nothing is uploaded anywhere.
 
@@ -59,8 +59,8 @@ uv run ruff format --check .   # or `uv run ruff format .` to apply
 uv run mypy
 ```
 
-CI enforces all four on Linux and Windows (Python 3.11, 3.12 and 3.14) plus
-the GUI test suite on Linux and Windows. If you touched `gui/`, also run
+CI enforces all four on Linux (Python 3.11, 3.12 and 3.14) and Windows
+(Python 3.12), plus the GUI test suite on Linux and Windows. If you touched `gui/`, also run
 `dotnet test gui/DjiEmbed.Gui.sln`.
 
 ## Conventions
@@ -126,32 +126,43 @@ links.
 4. Add a row to the model table in `docs/SRT_FORMATS.md` and the model's
    name to the README's "Supported drones" paragraph.
 
-## GUI design constraints (binding)
+## Desktop app: how it works and what to keep
 
-The binding spec is the "GUI 2.0" design of 2026-07-18 — read it before
-extending the desktop app. Design specs are local-only working notes since
-2026-07-29; this one remains in git history at
-[`docs/superpowers/specs/2026-07-18-gui-full-workspace-design.md` (permalink)](https://github.com/CallMarcus/dji-drone-metadata-embedder/blob/e51ab2a/docs/superpowers/specs/2026-07-18-gui-full-workspace-design.md). It amends the
-original 2026-07-14 design: a single window, split into a source/mode/action
-column on the left and a preview pane on the right, replaces the three
-task-flow pages. The spec's mode strip topped out at six modes (Embed,
-Flight map, Photo map, Convert, Verify, Setup); M1 wired up four (Flight
-map, Photo map, Embed, Setup), with Convert and Verify joining in M4, and
-a seventh mode — 360° views, fronting the `panoedit` opening-view
-editor — was added after the 2.0 arc (#440). Options stay curated,
-not exhaustive: they arrive in M3+, one *Advanced* expander per mode for the
-long tail, exotic flags remain CLI-only. As of M4a, the SOURCE door also
-accepts a single telemetry file (`.SRT`/`.MP4`/`.MOV`; since #614 also
-Autel `.ass` and the action-camera `.360`/`.insv`/`.lrv`), not just a folder,
-and Convert turns it (or a folder) into GPX/CSV/GeoJSON/KML/an HTML map/CoT.
-As of M4b the sixth mode, Verify footage, merges `check` / `validate` /
-`verify-sun` behind a sub-action switch and renders their result
-summaries as report cards in the done pane; `check` now expands a
-directory argument to its top-level media files. A WebView is now allowed, but
-solely for the preview pane (arrives M2) — no other embedded browser
-surface. There is still no settings dialog; the only state the app persists
-is MRU folders and window bounds. The thin-frontend architecture is
-unchanged: it shells out to the bundled CLI over the `--progress jsonl`
-contract, users' original files are never modified, and no logic is
-reimplemented in C#. The CLI remains fully supported and documented as a
-first-class interface, not a fallback.
+No design spec is binding for the desktop app. The
+[GUI 2.0 design of 2026-07-18](https://github.com/CallMarcus/dji-drone-metadata-embedder/blob/e51ab2a/docs/superpowers/specs/2026-07-18-gui-full-workspace-design.md)
+is history: it explains why the app became a single window, but the layout has
+moved on since. For what the app does today, read `docs/desktop-app.md` and the
+code. The current redesign is discussed in
+[#642](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/642).
+
+**Layout today**
+
+- One window. The top bar holds the source button (recent folders and the
+  folder and file pickers), the mode tabs and the Tools button. Below it, the
+  selected mode's options and Run button are on the left, and the folder
+  summary, progress and results are on the right.
+- Six modes: Flight map, Photo map, Embed, Convert, Verify and 360° views.
+  They are defined in `gui/DjiEmbed.Gui/ViewModels/WorkspaceMode.cs`.
+- Setup is not a mode. The Tools button shows whether FFmpeg and ExifTool were
+  found, installs ExifTool and opens the full `doctor` report.
+- Every mode takes a folder. Convert and Verify also take a single file. The
+  accepted file types are in `gui/DjiEmbed.Gui/Services/file-rules.json`,
+  and `tests/test_gui_file_rules_contract.py` checks that they match the CLI.
+  If the CLI's file types change, change that file too.
+
+**Keep these when you change it**
+
+- **Thin front end.** The app runs the bundled CLI and reads its
+  `--progress jsonl` output. Don't reimplement CLI logic in C#. The CLI stays
+  fully supported and documented in its own right.
+- **Few options.** Each mode shows a small, curated set, with less common ones
+  under *Advanced*. Rare flags stay CLI-only. The strip by the Run button
+  always shows the exact command.
+- **The WebView is only for the preview pane.** Without a usable WebView,
+  results open in the user's browser.
+- **Nothing drawn over the WebView.** On Windows an in-window overlay is hidden
+  behind it. Use a popup such as a `Flyout`, which gets its own native window.
+- **Little stored state.** There is no settings dialog. `state.json` holds
+  recent folders, window bounds and the time of the last update check.
+- **Light and dark.** The app follows the system theme, so check a visual
+  change in both.

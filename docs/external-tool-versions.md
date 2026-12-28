@@ -1,110 +1,109 @@
 # External Tool Versions
 
-This document specifies the recommended and tested versions of external tools used by dji-embed.
+`dji-embed` relies on two external programs: FFmpeg writes the video files,
+and ExifTool reads photo metadata and the telemetry stored inside videos.
+This page lists the versions the project ships and the oldest ones it can use.
+
+## Which version do I need?
+
+| Tool | Shipped version | Oldest version |
+|------|-----------------|----------------|
+| FFmpeg | 9.0.2 | 4.4 for embedding; a current release for HEIC previews (9.0 is tested) |
+| ExifTool | 13.69 | 11.00 for `.SRT` work; 13.05 for telemetry inside MP4 files, and newer for some drones (see below) |
+
+The oldest versions are not retested for each release. If something goes wrong
+with an old tool, update it first.
+
+The Windows installer bundles the shipped versions. The one-line Windows
+install downloads the same ones and checks them against pinned SHA-256 values.
+On macOS and Linux, FFmpeg comes from your package manager.
+
+To see what you have:
+
+```bash
+dji-embed --version    # versions of dji-embed, FFmpeg and ExifTool
+dji-embed doctor       # full check, including which drones your ExifTool can read
+```
 
 ## FFmpeg
 
-### Recommended Version: 6.1.1
+**Shipped version: 9.0.2** (the "essentials" build from gyan.dev)
 
-**Why this version:**
-- Stable release with good H.264/H.265 codec support
-- Reliable subtitle stream handling
-- Cross-platform availability
-- Well-tested metadata embedding
-
-**Download sources:**
-- **Windows**: https://www.gyan.dev/ffmpeg/builds/ (Static builds)
-- **macOS**: `brew install ffmpeg` 
+- **Windows**: bundled with the installer, or download it from
+  <https://www.gyan.dev/ffmpeg/builds/>
+- **macOS**: `brew install ffmpeg`
 - **Linux**: `apt install ffmpeg` or equivalent
 
-**Minimum supported:** 4.4.0+  
-**Latest tested:** 7.0.2
+You don't need to match the shipped version for embedding: it copies the video
+and audio streams without re-encoding them. Previews of HEIC photos are the
+exception. Old FFmpeg releases can't put the tiles of an iPhone photo together,
+so the map shows the pin without a picture.
 
-### Version Detection
+## ExifTool
+
+**Shipped version: 13.69**
+
+- **Any OS (recommended)**: `dji-embed doctor --install exiftool` downloads the
+  shipped version, checks it against a pinned SHA-256 value and installs it for
+  your user only
+- **Windows**: bundled with the installer, or see
+  <https://exiftool.org/install.html#Windows>
+- **macOS**: `brew install exiftool`
+- **Linux**: `apt install libimage-exiftool-perl` or equivalent, which is often
+  too old for the drones below
+
+Drones that store telemetry inside the video need a recent ExifTool:
+
+| Drone | Oldest ExifTool |
+|-------|-----------------|
+| Neo | 13.35 |
+| Air 3S | 13.39 |
+| Mini 5 Pro | 13.52 |
+| Mavic 4 Pro | 13.59 |
+| Neo 2 | 13.60 |
+
+Ubuntu 24.04 packages ExifTool 12.76. It recognises the telemetry in DJI
+videos but reads **no GPS** from it, so run
+`dji-embed doctor --install exiftool` there.
+
+## Docker
+
+The `Dockerfile` installs FFmpeg and ExifTool from the base image's Debian
+packages and pins neither. Check what an image contains with:
 
 ```bash
-# Check your FFmpeg version
-ffmpeg -version
-
-# Via dji-embed (shows detected version)
-dji-embed --version
+docker run --rm <your-image> --version
 ```
 
-## ExifTool  
-
-### Recommended Version: 13.69
-
-**Why this version:**
-- Current production release
-- Decodes DJI `djmd`/`dbgi` MP4 timed metadata for all supported models
-  (Air 3S ≥ 13.39, Mini 5 Pro ≥ 13.52, Neo 2 ≥ 13.60)
-- Matches the `dji-embed doctor --install exiftool` pin
-
-**Note:** 12.76 (Ubuntu 24.04's package) recognises DJI MP4 telemetry streams
-but decodes **no GPS** — run `dji-embed doctor --install exiftool` on such
-systems.
-
-**Download sources:**
-- **Any OS (recommended):** `dji-embed doctor --install exiftool` — pinned, checksum-verified, per-user install
-- **Windows**: https://exiftool.org/install.html#Windows (Standalone executable)
-- **macOS**: `brew install exiftool`
-- **Linux**: `apt install exiftool` or equivalent
-
-**Minimum supported:** 11.00+ (SRT workflows); 13.05+ (MP4 timed metadata)  
-**Latest tested:** 13.69
-
-### Version Detection
-
-```bash  
-# Check your ExifTool version
-exiftool -ver
-
-# Via dji-embed (shows detected version)
-dji-embed --version
-```
-
-## Docker/Container Versions
-
-The Dockerfile pins these exact versions:
-
-```dockerfile
-ARG FFMPEG_VERSION=6.1.1
-
-# Usage in Dockerfile
-RUN curl -L "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz" \
-    | tar -xJ --strip-components=1 -C /usr/local/bin/
-```
-
-The image installs ExifTool from apt with no version pin (`apt-get install ffmpeg exiftool`).
-
-## Compatibility Matrix
+## Compatibility
 
 | dji-embed | FFmpeg | ExifTool | Status |
-|-----------|---------|----------|--------|
-| 2.22.0    | 6.1.1   | 13.69    | ✅ Recommended |
-| 2.22.0    | 6.0.x   | 12.70+   | ✅ Supported |
-| 2.22.0    | 5.1.x   | 12.50+   | ⚠️ Limited testing |
-| 2.22.0    | 4.4.x   | 11.00+   | ⚠️ Minimum support |
+|-----------|--------|----------|--------|
+| 2.22.0    | 9.0.2  | 13.69    | Shipped and recommended |
+| 2.22.0    | 4.4 or newer | 13.05 or newer | Supported, with the per-drone limits above |
+| 2.22.0    | 4.4 or newer | 11.00 to 13.04 | `.SRT` work only |
 
-## Known Issues
+## What `--version` prints
 
-### FFmpeg
-- **Versions < 4.4.0**: May have subtitle embedding issues
-- **Development builds**: Can have unstable behavior
-
-### ExifTool  
-- **Versions < 11.00**: Limited GPS coordinate format support
-- **Very old versions (< 10.x)**: May not handle MP4 metadata correctly
-
-## Version Verification
-
-The `dji-embed --version` command now shows detected tool versions:
+With the shipped tools on Windows, the output looks like this:
 
 ```
 dji-embed 2.22.0
-  python: python
-  ffmpeg: 6.1.1
-  exiftool: 13.69
+ffmpeg 9.0.2-essentials_build-www.gyan.dev
+exiftool 13.69
 ```
 
-If tools show "not available", they need to be installed or added to PATH.
+A tool that shows as "not available" isn't installed or isn't on your `PATH`.
+See [Troubleshooting](troubleshooting.md).
+
+## For maintainers: where the pins live
+
+This page repeats the pins, so change it whenever you change one of them.
+
+- **FFmpeg**: `FFMPEG_VERSION` in `.github/workflows/release-installer.yml` and
+  `$FFmpegVersion` in `tools/bootstrap.ps1`, each with its SHA-256 value
+- **ExifTool**: `EXIFTOOL_VERSION` in
+  `src/dji_metadata_embedder/utils/provision.py` and the same version in
+  `tools/bootstrap.ps1`, each with its SHA-256 values
+- **Per-drone ExifTool versions**: `EXIFTOOL_FLOORS` in
+  `src/dji_metadata_embedder/utils/exiftool.py`

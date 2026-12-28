@@ -1,121 +1,91 @@
-# Repository Housekeeping Recommendations
+# Repository Housekeeping
 
-**Last refreshed:** 2026-06-21
-**Current state:** v2.22.0, production-ready, root directory already slim
+**Last refreshed:** 2026-12-28
+**Current state:** v2.22.0, production-ready
 
----
+What lives where in this repository, and how to keep it tidy. The rules for
+making changes are in [`AGENTS.md`](AGENTS.md).
 
-## Context
+## Layout
 
-This file started life in August 2025 as a cleanup plan for what was then a
-132-branch repository with several ad-hoc release scripts at the root. Most
-of that cleanup has already happened:
+### Root directory
 
-- **Branch count** is down from 132 to ~13 remote branches (`master`, active
-  `feat/*`, `fix/*`, `chore/*`, plus Dependabot and Claude session branches).
-- **Ad-hoc root scripts** (`create_github_release.ps1`, `create_release.ps1`,
-  `create_release.sh`, `get-exe-info.ps1`, `create-issues.ps1`,
-  `test-exe.ps1`) have all been removed. The only scripts still at the root
-  are the three user-facing convenience wrappers below.
-- **Cleanup scripts** `scripts/delete-stale-branches.sh` and
-  `scripts/delete-stale-branches.ps1` are still available when branches
-  accumulate again.
-- **2026-06 file sweep** (commit `832bbf1`): a repo-wide pass over all
-  tracked files removed the dead `gui/` Tk skeleton (superseded by the Flask
-  UI) and the stray `PR_DESCRIPTION.md` (leftover body of an earlier
-  housekeeping PR). `docs/superpowers/plans/` was made local-only via
-  `.gitignore` + mkdocs `exclude_docs`; the design specs under
-  `docs/superpowers/specs/` remain committed. `CLAUDE.md` is local-only
-  (gitignored) since 2026-07-16 — `AGENTS.md` is the committed, generic
-  guidance for contributors and their AI agents.
-
-This document is kept as a living reference for the ongoing "keep it tidy"
-work rather than as a one-shot cleanup plan.
-
----
-
-## Current layout
-
-### Root scripts (all user-facing – keep)
+Only two scripts belong here, because people run them directly:
 
 | File | Purpose |
 |------|---------|
 | `process_drone_footage.bat` | Windows double-click wrapper around `dji-embed embed` |
 | `process_drone_footage.sh` | macOS/Linux shell wrapper around `dji-embed embed` |
 
-If you add another script, put it in `scripts/` (developer tooling) or
-`tools/` (release/packaging tooling) unless it is intended to be invoked by
-end users.
+Put any other script in `tools/` (build, release and user tools) or `scripts/`
+(repository upkeep).
 
-### Test directories (both needed)
+### Tests
 
-- `tests/` – fast, focused pytest suite (16 files, 55 tests at last count).
-- `validation_tests/` – integration / E2E runners that need FFmpeg, ExifTool
-  and real media to exercise fully. See `docs/ci_baseline.md` for expected
-  pass/fail in minimal environments.
+- `tests/`: the pytest suite, run on every change. `tests/browser/` drives the
+  generated maps in headless Chromium.
+- `gui/DjiEmbed.Gui.Tests/`: the desktop app's tests.
+- `validation_tests/`: an older end-to-end suite that is out of date and can't
+  pass at the moment. See `docs/ci_baseline.md`.
 
-### Tools directory
+### `tools/`
 
-All of these are actively referenced by CI or documentation — do not remove
-without checking `.github/workflows/` and the relevant docs first:
+Check `.github/workflows/`, `docs/` and `tests/` before you move or remove any
+of these.
 
-- `tools/bootstrap.ps1` – Windows one-click installer.
-- `tools/sync_version.py` – single-source version sync across package,
-  bootstrap, spec, and winget manifests.
-- `tools/build_exe.py` – PyInstaller build wrapper.
-- `tools/diagnostic_script.py` – user-facing diagnostics.
-- `tools/test_exe.py` – post-build smoke checks for the EXE.
+| File | Purpose |
+|------|---------|
+| `bootstrap.ps1` | One-line Windows install. Users run it straight from `master`, so a merged change is live at once |
+| `mtp-copy.ps1` | Copies flight records off a DJI remote controller over USB |
+| `diagnostic_script.py` | Checks a user's setup |
+| `sync_version.py` | Keeps the version number the same in every file that states it |
+| `build_exe.py`, `test_exe.py` | Build the standalone command line and check that it runs |
+| `build_installer_local.ps1` | Fallback for building the Windows installer outside CI |
+| `macos_bundle.py` | Assembles the macOS app |
+| `make_app_icon.py` | Generates the app icons |
 
----
+### Kept out of the repository
 
-## Ongoing housekeeping practice
+`.gitignore` covers design specs and plans (`docs/superpowers/`), `CLAUDE.md`,
+and real footage and telemetry. Only small, cleared fixtures under `samples/`
+and `examples/` are committed.
 
-### Branch hygiene
+## Regular upkeep
 
-- Enable "Automatically delete head branches" in the GitHub repo settings so
-  merged feature branches disappear on their own.
-- When a long-lived branch goes cold, run
-  `bash scripts/delete-stale-branches.sh` (or the `.ps1` equivalent) in
-  dry-run mode first and then actually delete.
-- Keep branch names aligned with the convention in `AGENTS.md`: `feat/`,
-  `fix/`, `docs/`, `ci/`, `chore/`, `claude/<session-id>`.
+### Branches
 
-### Root directory
+- Name branches as `AGENTS.md` describes.
+- Delete a branch once its pull request is merged. GitHub can do this for you:
+  Settings > General > "Automatically delete head branches".
+- `scripts/delete-stale-branches.sh` and its `.ps1` version pick branches **by
+  name only**. They don't check whether a branch is merged, so read the dry run
+  and compare it with the open pull requests before you delete anything.
 
-- User-facing wrappers only at the root. Anything else belongs under
-  `scripts/` or `tools/`.
-- Ad-hoc release scripts are not needed — `release-pypi.yml`,
-  `release-exe.yml`, and `release-winget.yml` own those flows.
+### Documentation
 
-### Documentation hygiene
+- `docs/development_roadmap.md`: update it when something ships, or when an
+  issue it lists is closed.
+- `docs/external-tool-versions.md`: update it when an FFmpeg or ExifTool pin
+  changes.
+- `docs/ci_baseline.md`: update it when the checks or their expected results
+  change.
+- `CHANGELOG.md`: see `docs/CHANGELOG_AUTOMATION.md`.
 
-- Update `docs/development_roadmap.md` whenever a milestone ships or the
-  direction of travel changes.
-- Update `docs/ci_baseline.md` when you add tests or change dependencies so
-  contributors know what "green" looks like today.
-- Update `CHANGELOG.md` via the auto-changelog workflow — see
-  `docs/CHANGELOG_AUTOMATION.md`. Avoid hand-editing historical sections.
+`tools/sync_version.py` updates the version number in this file, the roadmap
+and the tool versions page. It doesn't touch the dates or the text around them.
 
-### Repeat-cleanup checklist
+### Checklist
 
-When the repository drifts again, re-run this short list:
+1. Run `git fetch --all --prune` and look through `git branch -r` for branches
+   whose pull request is merged or closed.
+2. Look at the root directory. Move or delete anything users don't run
+   directly.
+3. Check that every issue the roadmap lists as open is still open.
+4. Compare `docs/external-tool-versions.md` with the pins it names.
+5. Run the checks in `AGENTS.md`.
 
-1. `git fetch --all --prune` and skim `git branch -r` for branches that are
-   merged or older than ~3 months.
-2. `ls` the repo root — anything new that is not user-facing should move
-   into `scripts/` or `tools/` or be deleted.
-3. `uv run ruff check src/ tests/` and `uv run pytest -q` to confirm the
-   baseline from `docs/ci_baseline.md` still holds.
-4. If you ran the validation suite, update the "Last verified" date on
-   `docs/ci_baseline.md`.
+## History
 
----
-
-## Historical notes
-
-The original Phase 1 / Phase 2 / Phase 3 cleanup plan (deleting 125+ merged
-branches, removing six ad-hoc PowerShell scripts, adding `.gitignore`
-entries for development helpers) was executed between August 2025 and early
-2026. It is no longer a live plan — the information has been distilled into
-the practices above. If you need the full original text, it is available in
-this file's git history.
+This file began in August 2025 as a clean-up plan for 132 branches and several
+ad-hoc release scripts. That work was finished in early 2026, and the original
+plan is in this file's git history.
