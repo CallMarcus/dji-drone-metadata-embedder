@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.22.0] - 2026-12-28
+
 ### Added
 
 - **Desktop app: dark mode**: the app follows the system's light or dark theme, also when it changes while the app is open. 2.21.0 had pinned it to light because dark left labels unreadable (#646) (#654) (7797e1c)
@@ -31,29 +33,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Security
 
 - **One-line Windows install**: the bootstrap script checks FFmpeg and ExifTool against pinned SHA-256 values before unpacking them, and skips a download that doesn't match. It now installs FFmpeg 9.0.2, the version the installer ships, instead of whatever is newest (#640) (#656) (523a03a)
-
-## [2.22.0] - 2026-12-28
-
-### Added
-
-- **gui**: Support dark mode and follow the system theme (#654) (7797e1c)
-
-### Fixed
-
-- **bootstrap**: Verify FFmpeg and ExifTool downloads before unpacking them (#656) (523a03a)
-- **gui**: Blank preview on macOS, recent folders menu, small finds (#658) (2b624bf)
-- **gui**: Make empty checkboxes, toggles and slider tracks visible (#655) (f3be996)
-- **gui**: Readable small text, steady layout under the top bar (#651) (62c2eb3)
-- **gui**: Trim long recent paths, name the theme's icon toggles (#652) (1f947af)
-
-### Maintenance
-
-- **deps**: Bump docutils from 0.22.4 to 0.23.1 (#650) (b1a4acd)
-
-### Other
-
-- Prepare version 2.22.0 (#660) (23a86e4)
-
 
 ## [2.21.0] - 2026-12-21
 
