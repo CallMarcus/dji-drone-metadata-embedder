@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.22.1] - 2026-12-28
+
+### Security
+
+- **`embed --redact` now redacts the video's telemetry track**: up to 2.22.0, `drop` and `fuzz` cleaned the JSON file and the location tag, but the track inside the video kept every exact position. The desktop app's Privacy choice for Embed was affected too. The source file's own location tags, data tracks and subtitle tracks are now left out as well, because they can hold exact positions. **Copies made with an earlier version still contain the exact positions: make them again from the original videos and replace any you have shared.** `convert --redact` was not affected (#687) (cfc9162)
+
 ### Changed
 
 - **A guessed timezone that doesn't exist is refused**: without `--tz-offset`, the timezone of an SRT is guessed from the time the file was saved. A file saved late could get an offset no country uses, such as -06:30, and wrong UTC times without a warning. The guess is now dropped with the existing "Timezone auto-detection failed" warning. GPX points then carry the time within the clip, so give `--tz-offset` for real times (#670) (98f2638)
@@ -26,7 +32,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Spanish airspace**: one ENAIRE zone without a GUID no longer discards the whole feed. The zone is kept and labelled (#666) (3b63dc5)
 - **Downloads on a new Windows install**: airspace, terrain, flight-log and update-check downloads are now verified by Windows itself, as the ExifTool download already was. A missing root certificate no longer has to stop them (#667) (1149cad)
 - **One-line Windows install**: the script now needs Python 3.11, like the package. It used to accept 3.10, and the install then stopped (#664) (0d39e34)
-- **Desktop app: no more "Tools missing" right after installing**: an app started from the installer's last page did not find the FFmpeg and ExifTool that came with it until it was reopened (#685)
+- **Desktop app: no more "Tools missing" right after installing**: an app started from the installer's last page did not find the FFmpeg and ExifTool that came with it until it was reopened (#685) (2454c1a)
 - **Desktop app: title bar stays on screen**: on a small screen with high scaling, such as 1920 × 1080 at 150 %, the window could open with its title bar above the top edge. It now shrinks to fit (#675) (175854a)
 - **Hover previews stay inside the map**: near the edge of a photo map they were cut off (#677) (e319dde)
 - **Desktop app: button outlines follow the theme**: a hovered or open button no longer keeps its old blue after the system switches between light and dark (#676) (bc7998b)
@@ -38,11 +44,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Testing
 
-- **GUI tests on Linux**: the tests no longer fail at random with "Text file busy". Thanks to @Beehtrix (#659)
-
-### Security
-
-- **`embed --redact` now redacts the video's telemetry track**: up to 2.22.0, `drop` and `fuzz` cleaned the JSON file and the location tag, but the track inside the video kept every exact position. The desktop app's Privacy choice for Embed was affected too. The source file's own location tags, data tracks and subtitle tracks are now left out as well, because they can hold exact positions. **Copies made with an earlier version still contain the exact positions: make them again from the original videos and replace any you have shared.** `convert --redact` was not affected
+- **GUI tests on Linux**: the tests no longer fail at random with "Text file busy". Thanks to @Beehtrix (#659) (ceba45f)
 
 ## [2.22.0] - 2026-12-28
 
