@@ -13,6 +13,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- **Desktop app: dark mode**: the app follows the system's light or dark theme, also when it changes while the app is open. 2.21.0 had pinned it to light because dark left labels unreadable (#646) (#654) (7797e1c)
+
+### Changed
+
+- **Desktop app: easier to read**: secondary text, placeholders and the summary pills are darker, and small text is set in a heavier weight (#651) (62c2eb3). Empty checkboxes, radio buttons, switched-off toggles and slider tracks have a visible outline in both themes (#655) (f3be996). The ✕ beside the source button is larger and darker, and its tooltip and the one on *Process another* say what they do (#658) (2b624bf)
+
+### Fixed
+
+- **Desktop app: recent folders open from the source menu again**: picking one only closed the menu (#658) (2b624bf)
+- **Desktop app on macOS**: making a map again for the same folder no longer leaves the preview blank, and the menu bar shows the app's own name instead of "Avalonia Application" (#658) (2b624bf)
+- **Desktop app: steadier layout**: the "Suggested for this folder" line no longer pushes the panes down, and Flight map fits the default window at 150 % scaling (#651) (62c2eb3). A long path on a recent folder card ends in "…" instead of being cut off, and screen readers no longer read out internal names for dropdown arrows and the *Advanced* toggle (#652) (1f947af)
+- **Panorama errors name the actual cause**: a 360° photo that won't open from a map is no longer always blamed on the graphics card; the message now tells apart a missing or damaged file, a picture too large for the card, a server that blocks access, and a browser without WebGL (#658) (2b624bf)
+
+### Security
+
+- **One-line Windows install**: the bootstrap script checks FFmpeg and ExifTool against pinned SHA-256 values before unpacking them, and skips a download that doesn't match. It now installs FFmpeg 9.0.2, the version the installer ships, instead of whatever is newest (#640) (#656) (523a03a)
+
 ## [2.21.0] - 2026-12-21
 
 ### Added
