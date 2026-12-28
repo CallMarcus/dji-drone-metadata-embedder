@@ -32,6 +32,7 @@ from .flightmap_js import FLIGHT_POPUP_JS
 from .provenance import attribution_credit, stamp
 from .tiles import (
     BASEMAP_FAILED_NOTE,
+    BASEMAP_TIMEOUT_MS,
     MAPLIBRE_CSS_SRI,
     MAPLIBRE_JS_SRI,
     MAPLIBRE_VERSION,
@@ -326,10 +327,6 @@ if (map) {
     }
   });
 
-  if (fromDisk) {
-    map.once('style.load', () => addOpenFreeMap().catch(basemapFailed));
-  }
-
   map.on('load', () => {
     map.setTerrain({ source: 'terrain', exaggeration: 1 });
     flights.forEach((f, fi) => {
@@ -379,6 +376,12 @@ if (map) {
     sculptSettle();
     buildPanel();
     mountPlayback();
+    if (fromDisk) {
+      // Last, because 'load' waits for every source on the map: adding it
+      // earlier would let a slow basemap hold back the flights.
+      setTimeout(basemapFailed, __BASEMAP_TIMEOUT_MS__);
+      addOpenFreeMap().catch(basemapFailed);
+    }
   });
 }
 
@@ -1260,6 +1263,7 @@ def render_3d_html(
         .replace("__AIRSPACE_3D_JS__", airspace_js)
         .replace("__OSM_TILES__", _OSM_TILES)
         .replace("__BASEMAP_FAILED_NOTE__", json.dumps(BASEMAP_FAILED_NOTE))
+        .replace("__BASEMAP_TIMEOUT_MS__", str(BASEMAP_TIMEOUT_MS))
         .replace("__OFM_STYLE__", OPENFREEMAP_STYLE)
         .replace("__OFM_ATTRIBUTION__", OPENFREEMAP_ATTRIBUTION)
         .replace("__MAPTERHORN__", _MAPTERHORN_TILEJSON)

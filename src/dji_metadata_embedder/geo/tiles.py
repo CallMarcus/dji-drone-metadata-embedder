@@ -43,6 +43,9 @@ BASEMAP_FAILED_NOTE = (
     "open this map from the DJI Metadata Embedder app or with "
     "\u201cdji-embed serve\u201d to use another background."
 )
+# A server that never answers raises no error, so the note also shows after
+# this long without a tile. It goes away if one arrives later.
+BASEMAP_TIMEOUT_MS = 10000
 
 
 @dataclass(frozen=True)
@@ -172,6 +175,7 @@ def _openfreemap_js(max_zoom: int) -> str:
     note.appendChild(close);
     document.body.appendChild(note);
   }};
+  setTimeout(() => failed(new Error('no answer yet')), {BASEMAP_TIMEOUT_MS});
   loadAsset('link', 'href', "{base}.css", "{MAPLIBRE_CSS_SRI}")
     .then(() => loadAsset('script', 'src', "{base}.js", "{MAPLIBRE_JS_SRI}"))
     .then(() => loadAsset('script', 'src', "{plugin}", "{_MAPLIBRE_LEAFLET_SRI}"))

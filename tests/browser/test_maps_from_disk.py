@@ -92,7 +92,7 @@ def open_from_disk(page, tmp_path):
     """Open an HTML string as a file:// page; return the URLs it requests."""
 
     def _open(
-        html: str, *, style_status: int = 200, tile_status: int = 200
+        html: str, *, style_status: int | None = 200, tile_status: int | None = 200
     ) -> list[str]:
         path = tmp_path / "map.html"
         path.write_text(html, encoding="utf-8")
@@ -111,12 +111,16 @@ def open_from_disk(page, tmp_path):
                     body=assets[url].read_bytes(), content_type=ctype, headers=cors
                 )
             if url.endswith("/styles/liberty"):
+                if style_status is None:
+                    return None  # never answered
                 return r.fulfill(status=style_status, json=_STYLE, headers=cors)
             if url.endswith("/planet"):
                 return r.fulfill(json=_TILEJSON, headers=cors)
             if url.endswith("/sprites/ofm.json"):
                 return r.fulfill(json={}, headers=cors)
             if url.endswith(".pbf"):  # an empty vector tile is a valid one
+                if tile_status is None:
+                    return None
                 return r.fulfill(status=tile_status, body=b"", headers=cors)
             if url.endswith(".png"):
                 return r.fulfill(body=_STUB_PNG, content_type="image/png", headers=cors)
@@ -185,6 +189,28 @@ def test_3d_map_from_disk_draws_openfreemap_under_the_flight(open_from_disk, pag
     expect(credit).to_contain_text("OpenFreeMap")
     expect(page.locator(".map-note", has_text="dji-embed serve")).to_have_count(0)
     assert not _asks_osm(requested)
+
+
+@pytest.mark.parametrize(
+    ("make", "note", "flight"),
+    [
+        (flights_to_html, ".basemap-note", "!!document.querySelector('path')"),
+        (
+            flights_to_3d_html,
+            ".map-note",
+            "!!(map.getLayer && map.getLayer('flight-0'))",
+        ),
+    ],
+    ids=["flat", "3d"],
+)
+@pytest.mark.parametrize("silent", ["style_status", "tile_status"])
+def test_unanswered_openfreemap_holds_nothing_up(
+    open_from_disk, page, make, note, flight, silent
+):
+    # A server that accepts the request and never answers raises no error.
+    open_from_disk(make([_track()], "trip"), **{silent: None})
+    page.wait_for_function(flight, polling=100, timeout=9000)
+    expect(page.locator(note, has_text="dji-embed serve")).to_be_visible(timeout=15000)
 
 
 @pytest.mark.parametrize("fault", [{"style_status": 503}, {"tile_status": 403}])
