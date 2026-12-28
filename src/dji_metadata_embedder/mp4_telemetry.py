@@ -15,6 +15,7 @@ import re
 import subprocess
 from datetime import datetime, timedelta
 from importlib.resources import files
+from itertools import pairwise
 from pathlib import Path
 
 from .utilities import TelemetrySample, is_gps_fix
@@ -286,6 +287,50 @@ def _shift_datetime(value: object, seconds: float) -> datetime | None:
     return parsed + timedelta(seconds=seconds)
 
 
+# Playback seconds per real second between which a clip is taken for DJI slow
+# motion (2x to 8x). Below it the two clocks agree or the clip is a time-lapse;
+# above it ``TimeStamp`` is more likely broken than the clip that slow.
+_SLOWMO_MIN = 1.5
+_SLOWMO_MAX = 16.0
+# ExifTool prints a synthesised ``GPSDateTime`` to the millisecond.
+_SYNTHETIC_CLOCK_TOLERANCE_S = 0.005
+
+
+def _unstretch_slow_motion(
+    docs: list[dict], timed: list[tuple[float, TelemetrySample]]
+) -> None:
+    """Put slow-motion samples back on real time, in place.
+
+    Most DJI models store no date in the video, so ExifTool synthesises
+    ``GPSDateTime`` as ``CreateDate + SampleTime``. ``SampleTime`` is playback
+    time: an 8x clip of 10 real seconds would claim to span 80. Where the
+    stream has its own ``TimeStamp``, count the elapsed time from that. A
+    ``GPSDateTime`` that does not follow ``SampleTime`` came from the drone
+    and is left alone. ``timed`` holds (``SampleTime``, sample) pairs.
+    """
+    clock = [
+        (played, stamp)
+        for doc in docs
+        if (played := _as_float(doc.get("SampleTime"))) is not None
+        and (stamp := _as_float(doc.get("TimeStamp"))) is not None
+    ]
+    if not timed or any(b[1] < a[1] for a, b in pairwise(clock)):
+        return
+    if any(s.dt is None or s.real_s is None for _, s in timed) or len(clock) < 2:
+        return
+    played0, stamp0 = clock[0]
+    playback_s, real_s = clock[-1][0] - played0, clock[-1][1] - stamp0
+    if real_s <= 0 or not _SLOWMO_MIN < playback_s / real_s <= _SLOWMO_MAX:
+        return
+    starts = [s.dt - timedelta(seconds=t) for t, s in timed if s.dt is not None]
+    if (max(starts) - min(starts)).total_seconds() > _SYNTHETIC_CLOCK_TOLERANCE_S:
+        return
+    for played, sample in timed:
+        if sample.dt is not None and sample.real_s is not None:
+            shift = (sample.real_s - stamp0) - (played - played0)
+            sample.dt += timedelta(seconds=shift)
+
+
 def _doc_groups(root: dict) -> list[list[dict]]:
     """Per-sample documents grouped so ``DocN-k`` stays with ``DocN``.
 
@@ -338,6 +383,7 @@ def _samples_from_exiftool(data: list) -> tuple[list[TelemetrySample], bool]:
         key: 0.0 if any(key in doc for doc in flat) else None for key in _DEFAULTED_KEYS
     }
     samples: list[TelemetrySample] = []
+    timed: list[tuple[float, TelemetrySample]] = []
     saw_telemetry = False
     starts = [
         _parse_gps_datetime(str(_first_present(group, "GPSDateTime") or ""))
@@ -406,20 +452,21 @@ def _samples_from_exiftool(data: list) -> tuple[list[TelemetrySample], bool]:
             gy = doc.get("GimbalYaw", defaults["GimbalYaw"])
             gp = doc.get("GimbalPitch", defaults["GimbalPitch"])
             ts = doc.get("TimeStamp")
-            samples.append(
-                TelemetrySample(
-                    lat,
-                    lon,
-                    alt,
-                    _sample_time_to_cue(cue_s),
-                    when,
-                    rel_alt=float(rel) if rel is not None else None,
-                    focal_len=None,
-                    gimbal_yaw=float(gy) if gy is not None else None,
-                    gimbal_pitch=float(gp) if gp is not None else None,
-                    real_s=float(ts) if ts is not None else None,
-                )
+            sample = TelemetrySample(
+                lat,
+                lon,
+                alt,
+                _sample_time_to_cue(cue_s),
+                when,
+                rel_alt=float(rel) if rel is not None else None,
+                focal_len=None,
+                gimbal_yaw=float(gy) if gy is not None else None,
+                gimbal_pitch=float(gp) if gp is not None else None,
+                real_s=float(ts) if ts is not None else None,
             )
+            samples.append(sample)
+            timed.append((cue_s, sample))
+    _unstretch_slow_motion(flat, timed)
     return samples, saw_telemetry
 
 
@@ -473,10 +520,10 @@ def _run_exiftool_json(path: Path) -> list:
             "-api",
             "LargeFileSupport=1",
             # QuickTime CreateDate is UTC by spec. A stream without its own
-            # wall-clock time (Parrot) gets GPSDateTime synthesised as
+            # wall-clock time (Parrot, most DJI drones) gets GPSDateTime synthesised as
             # CreateDate + SampleTime, and without this option ExifTool
-            # shifts it by the machine's local zone (#323). DJI protobuf
-            # streams carry GPSDateTime themselves and are unaffected.
+            # shifts it by the machine's local zone (#323). DJI streams that
+            # carry GPSDateTime themselves (Mavic 3 Pro) are unaffected.
             "-api",
             "QuickTimeUTC=1",
             str(path),
