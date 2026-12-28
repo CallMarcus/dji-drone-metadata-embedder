@@ -45,6 +45,7 @@ uv run pytest tests/browser -v
 reasons are:
 
 - ExifTool isn't installed. `dji-embed doctor --install exiftool` fixes that.
+- FFmpeg isn't installed.
 - The browser extra or Chromium isn't installed.
 - The test needs Windows, network access or real footage.
 

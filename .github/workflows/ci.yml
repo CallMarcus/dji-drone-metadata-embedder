@@ -48,9 +48,10 @@ jobs:
         run: uv run ruff format --check .
       - name: Mypy
         run: uv run mypy
-      - name: Install ExifTool (Linux)
+      # FFmpeg is for tests/test_embed_real_ffmpeg.py, which skips without it.
+      - name: Install ExifTool and FFmpeg (Linux)
         if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libimage-exiftool-perl
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends libimage-exiftool-perl ffmpeg
       # Dogfoods our own pinned, checksum-verified provisioning instead of
       # chocolatey (whose community feed outages kept breaking this leg);
       # the shared resolver (env -> provisioned -> PATH) finds the copy.
