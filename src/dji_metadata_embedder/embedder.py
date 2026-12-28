@@ -271,9 +271,8 @@ class DJIMetadataEmbedder:
         self.redact = redact
         self.time_offset = time_offset
         self.resample_strategy = resample_strategy
-        # Output container. "mp4" (default) drops DJI's untaggable djmd/dbgi
-        # data streams; "mkv" preserves them — Matroska's codec table accepts
-        # the codec=none streams the MP4 muxer rejects (issue #197).
+        # Output container. FFmpeg can write DJI's djmd/dbgi data streams to
+        # neither "mp4" (default) nor "mkv", so both leave them out.
         self.container = container
         # Opt-in only: the HOME/launch point is the operator's location, so it
         # is parsed solely when explicitly requested and never written to MP4.
@@ -586,24 +585,19 @@ class DJIMetadataEmbedder:
 
             # Build ffmpeg command.
             #
-            # MP4 (default): -map 0 -map -0:d -map 1 keeps every video/audio
-            # stream from the source plus the SRT subtitle, but explicitly
-            # drops DJI's proprietary data streams (`djmd` / `dbgi`, gyro and
-            # debug metadata on Air 3S / Neo 2 / etc.). The MP4 muxer cannot
-            # tag their codec, so without the drop the whole mux fails with
+            # -map 0 -map -0:d -map 1 keeps every video/audio stream from the
+            # source plus the SRT subtitle, but explicitly drops DJI's
+            # proprietary data streams (`djmd` / `dbgi`, gyro and debug
+            # metadata on Air 3S / Neo 2 / etc.). The MP4 muxer cannot tag
+            # their codec, so without the drop the whole mux fails with
             # "Could not find tag for codec none". Background: GH discussion
             # #192, follow-up to #193.
             #
-            # MKV (--container mkv): Matroska's codec table accepts those
-            # streams, so we keep -map 0 (no -0:d) to round-trip djmd/dbgi
-            # byte-for-byte, and use the Matroska-native `srt` subtitle codec
-            # rather than the MP4-only `mov_text` (issue #197).
-            if self.container == "mkv":
-                stream_maps = ["-map", "0", "-map", "1"]
-                subtitle_codec = "srt"
-            else:
-                stream_maps = ["-map", "0", "-map", "-0:d", "-map", "1"]
-                subtitle_codec = "mov_text"
+            # MKV (--container mkv) needs the same drop: FFmpeg's Matroska muxer
+            # takes only video, audio and subtitles, and refuses the whole file
+            # otherwise. Its subtitle codec is `srt`, not the MP4-only `mov_text`.
+            stream_maps = ["-map", "0", "-map", "-0:d", "-map", "1"]
+            subtitle_codec = "srt" if self.container == "mkv" else "mov_text"
 
             if self.redact != "none":
                 # The camera's own data and subtitle tracks can hold exact
@@ -832,44 +826,42 @@ class DJIMetadataEmbedder:
                 progress.update(task, description=video_path.name)
                 logger.debug("Processing %s", video_path.name)
 
-                # The MP4 muxer cannot carry DJI's djmd/dbgi data streams
+                # Neither output container can carry DJI's djmd/dbgi data streams
                 # (see embed_metadata_ffmpeg), so the "with metadata" output
                 # would silently lose the manufacturer's own embedded
                 # telemetry. Say so instead of staying quiet (issue #478).
-                if self.container != "mkv" or self.redact != "none":
-                    dji_tags = _dji_data_stream_tags(video_path)
-                    if dji_tags:
-                        streams = "/".join(dji_tags)
-                        if self.redact != "none":
-                            warning_msg = (
-                                f"{video_path.name} carries embedded DJI "
-                                f"telemetry ({streams}) with exact positions; "
-                                f"--redact {self.redact} leaves it out"
-                                + (
-                                    ". Overwrite mode replaces the original, so "
-                                    "this telemetry will be LOST."
-                                    if self.overwrite
-                                    else " of the copy."
-                                )
+                dji_tags = _dji_data_stream_tags(video_path)
+                if dji_tags:
+                    streams = "/".join(dji_tags)
+                    output_format = self.container.upper()
+                    if self.redact != "none":
+                        warning_msg = (
+                            f"{video_path.name} carries embedded DJI "
+                            f"telemetry ({streams}) with exact positions; "
+                            f"--redact {self.redact} leaves it out"
+                            + (
+                                ". Overwrite mode replaces the original, so "
+                                "this telemetry will be LOST."
+                                if self.overwrite
+                                else " of the copy."
                             )
-                        elif self.overwrite:
-                            warning_msg = (
-                                f"{video_path.name} carries embedded DJI "
-                                f"telemetry ({streams}) that MP4 output cannot "
-                                "include; overwrite mode replaces the original, "
-                                "so this telemetry will be LOST. Use "
-                                "--container mkv to preserve it."
-                            )
-                        else:
-                            warning_msg = (
-                                f"{video_path.name} carries embedded DJI "
-                                f"telemetry ({streams}) that MP4 output cannot "
-                                "include; the original file remains the "
-                                "authoritative source for it. Use --container "
-                                "mkv to preserve it in the output."
-                            )
-                        logger.warning(warning_msg)
-                        result["warnings"].append(warning_msg)
+                        )
+                    elif self.overwrite:
+                        warning_msg = (
+                            f"{video_path.name} carries embedded DJI "
+                            f"telemetry ({streams}) that {output_format} output "
+                            "cannot include; overwrite mode replaces the "
+                            "original, so this telemetry will be LOST."
+                        )
+                    else:
+                        warning_msg = (
+                            f"{video_path.name} carries embedded DJI "
+                            f"telemetry ({streams}) that {output_format} output "
+                            "cannot include. Keep the original file if you "
+                            "want it."
+                        )
+                    logger.warning(warning_msg)
+                    result["warnings"].append(warning_msg)
 
                 # Parse the sidecar. An .ass file is longitude-first Autel
                 # text; the temp SRT muxed below is only the subtitle track.
@@ -949,8 +941,7 @@ class DJIMetadataEmbedder:
                 if self.overwrite:
                     output_path = video_path
                 else:
-                    # MKV mode rewrites the extension so the preserved
-                    # djmd/dbgi data streams land in a Matroska container.
+                    # FFmpeg picks the container from the extension.
                     out_suffix = (
                         ".mkv" if self.container == "mkv" else video_path.suffix
                     )

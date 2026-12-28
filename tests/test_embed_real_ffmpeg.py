@@ -101,6 +101,27 @@ def test_embed_adds_telemetry_and_leaves_the_footage_alone(
     assert "[latitude: 59.0001] [longitude: 18.0001]" in subtitles
 
 
+def test_embed_to_mkv_leaves_out_data_tracks(footage: Path) -> None:
+    """FFmpeg writes no MKV at all when a data track is asked to come along.
+
+    A timecode track stands in for DJI's own, because FFmpeg can generate one.
+    """
+    plain = footage / "DJI_0001.MP4"
+    with_data = footage.parent / "with_data.MP4"
+    _run(
+        *("ffmpeg", "-v", "error", "-i", plain, "-c", "copy"),
+        *("-timecode", "01:00:00:00", with_data),
+    )
+    os.replace(with_data, plain)
+    assert "data" in [s["codec_type"] for s in _probe(plain)["streams"]]
+
+    video = _embed(footage, container="mkv")
+
+    kinds = [s["codec_type"] for s in _probe(video)["streams"]]
+    assert sorted(kinds) == ["audio", "subtitle", "video"]
+    assert _packet_hashes(video) == _packet_hashes(plain)
+
+
 def test_embed_writes_the_start_position(footage: Path) -> None:
     tags = _probe(_embed(footage))["format"]["tags"]
     assert tags["location"].startswith("+59.0000+018.0000")

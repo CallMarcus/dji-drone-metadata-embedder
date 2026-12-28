@@ -163,7 +163,7 @@ focal length are written as **literal decimals** rather than the legacy
 - The Air 3S variant omits the `pp_*` stabilization block but is the first
   observed fixture to report `color_md: hlg` (HLG color mode, alongside the
   usual `default`/`dlog_m`). Its MP4 also carries DJI's proprietary
-  `djmd`/`dbgi` data streams, dropped on MP4 mux and round-tripped on MKV.
+  `djmd`/`dbgi` data streams, which `embed` leaves out of its copy.
 - The Mavic 4 Pro variant appends a tint to the colour-temperature token,
   `[ct: 5562, tint: 0]`, parsed as `ct` and `tint` (CSV gets a `tint` column
   next to `ct`). It logs at 60 fps with no gimbal fields; the MP4 and the

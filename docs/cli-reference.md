@@ -64,9 +64,9 @@ Options:
                              (e.g. DJI Neo 2) and mux it into the output (no
                              re-encode).
   --redact [none|drop|fuzz]  Redact GPS coordinates  [default: none]
-  --container [mp4|mkv]      Output container. Use 'mkv' to preserve DJI
-                             djmd/dbgi data streams (dropped by the mp4
-                             muxer).  [default: mp4]
+  --container [mp4|mkv]      Output container. Neither one can hold DJI's
+                             djmd/dbgi data streams: keep the original file
+                             for those.  [default: mp4]
   --extract-home             Opt-in: extract the HOME/launch point (operator
                              location) into the JSON sidecar. Never written to
                              the MP4. Subject to --redact.

@@ -9,8 +9,7 @@ namespace DjiEmbed.Gui.ViewModels;
 /// CLI-only per the M3d spec.
 /// </summary>
 /// <param name="Container">A CLI container key: <c>mp4</c> (default) or
-/// <c>mkv</c>, which preserves the DJI djmd/dbgi data streams the mp4 muxer
-/// drops.</param>
+/// <c>mkv</c>. Neither can hold the DJI djmd/dbgi data streams.</param>
 /// <param name="ExtractHome">Write the launch point into the JSON sidecar
 /// (<c>--extract-home</c>). Never written into the video, and redacted along
 /// with everything else — <see cref="TelemetryPrivacy.Drop"/> empties it.</param>

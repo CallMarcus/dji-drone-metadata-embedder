@@ -1,10 +1,10 @@
 """Embed warns when a source carries DJI djmd/dbgi streams (issue #478).
 
-The MP4 muxer cannot tag DJI's proprietary data streams, so the default
+FFmpeg can write DJI's proprietary data streams to neither MP4 nor MKV, so
 embed drops them — previously in silence, leaving the "with metadata"
 output as the one variant *missing* the manufacturer's own embedded
-telemetry. The embed run now says so per affected file (and points at
---container mkv), and ``check`` reports the streams' presence.
+telemetry. The embed run now says so per affected file, and ``check``
+reports the streams' presence.
 """
 
 import json
@@ -122,13 +122,17 @@ class TestProcessDirectoryNotice:
         )
         return embedder.process_directory(use_exiftool=False)
 
-    def test_mp4_default_warns_and_still_processes(self, tmp_path, monkeypatch):
-        result = self._run(tmp_path, monkeypatch, streams=DJI_STREAMS)
+    @pytest.mark.parametrize("container", ["mp4", "mkv"])
+    def test_warns_and_still_processes(self, tmp_path, monkeypatch, container):
+        result = self._run(
+            tmp_path, monkeypatch, streams=DJI_STREAMS, container=container
+        )
         assert result["processed"] == 1
         notices = [w for w in result["warnings"] if "djmd" in w]
         assert len(notices) == 1
-        assert "--container mkv" in notices[0]
-        assert "authoritative" in notices[0]
+        assert f"{container.upper()} output cannot include" in notices[0]
+        assert "Keep the original" in notices[0]
+        assert "--container" not in notices[0]
         assert "LOST" not in notices[0]
 
     def test_overwrite_mode_says_lost(self, tmp_path, monkeypatch):
@@ -136,11 +140,7 @@ class TestProcessDirectoryNotice:
         notices = [w for w in result["warnings"] if "djmd" in w]
         assert len(notices) == 1
         assert "LOST" in notices[0]
-
-    def test_mkv_container_does_not_warn(self, tmp_path, monkeypatch):
-        result = self._run(tmp_path, monkeypatch, streams=DJI_STREAMS, container="mkv")
-        assert result["processed"] == 1
-        assert not [w for w in result["warnings"] if "djmd" in w]
+        assert "--container" not in notices[0]
 
     def test_no_data_streams_no_warning(self, tmp_path, monkeypatch):
         result = self._run(tmp_path, monkeypatch, streams=[])

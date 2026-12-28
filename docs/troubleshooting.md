@@ -289,29 +289,23 @@ dji-embed embed /path/to/converted/
 - ❌ **ProRes/DNxHD**: Not supported for metadata embedding
 - ❌ **VP9/AV1**: Not supported
 
-### Preserving DJI Data Streams (`djmd` / `dbgi`)
+### DJI Data Streams (`djmd` / `dbgi`)
 
 Newer DJI models (Air 3S, Neo, etc.) embed proprietary timed-metadata streams
 — `djmd` (gyro/IMU/orientation) and `dbgi` (debug info) — inside the source
-MP4. The MP4 muxer cannot tag these streams, so the default embed **drops
-them** (otherwise ffmpeg fails with `Could not find tag for codec none`). The
-video, audio, and telemetry subtitle are unaffected.
+MP4. FFmpeg can't write these streams to MP4 or MKV, so `embed` **leaves them
+out** of its copy whichever `--container` you pick. The video, audio, and
+telemetry subtitle are unaffected.
 
-`embed` warns per affected file when this happens, and `check` reports the
-streams' presence as `embedded_telemetry`. Keep the original file — it remains
-the authoritative source for the embedded telemetry — or use `--container mkv`
-below. With `--overwrite` the original *is* the output, so the telemetry is
-lost for good; prefer the default separate-output mode for these models.
+**Keep the original file** if you want the raw data: it is the only place that
+has it. `embed` warns per affected file, and `check` reports the streams'
+presence as `embedded_telemetry`. With `--overwrite` the original *is* the
+output, so the raw data is lost for good; prefer the default separate-output
+mode for these models.
 
-To keep those streams byte-for-byte, embed into a Matroska container instead:
-
-```bash
-dji-embed embed /path/to/footage --container mkv
-```
-
-This produces `<name>_metadata.mkv` with every source stream preserved (and an
-`srt` telemetry track). Use the default `mp4` unless a downstream tool needs
-the raw `djmd`/`dbgi` data.
+Earlier versions recommended `--container mkv` for keeping these streams, but
+FFmpeg refuses to put them in an MKV, so no file was written. MKV output now
+has the same video, audio and telemetry as MP4.
 
 ---
 
