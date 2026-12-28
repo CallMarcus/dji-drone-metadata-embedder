@@ -217,13 +217,11 @@ def test_embed_metadata_ffmpeg_command(tmp_path, monkeypatch):
     assert called["cmd"] == expected
 
 
-def test_embed_metadata_ffmpeg_mkv_preserves_data_streams(tmp_path, monkeypatch):
-    """MKV container preserves proprietary djmd/dbgi data streams (issue #197).
+def test_embed_metadata_ffmpeg_mkv_drops_data_streams(tmp_path, monkeypatch):
+    """MKV drops the djmd/dbgi data streams too, and uses ``srt`` subtitles.
 
-    The MP4 muxer can't tag DJI's ``codec=none`` data streams, so the default
-    mp4 path drops them with ``-map -0:d``. MKV's codec table round-trips them,
-    so in mkv mode we keep every source stream (no ``-0:d`` exclusion) and use
-    the Matroska-native ``srt`` subtitle codec instead of ``mov_text``.
+    FFmpeg's Matroska muxer takes only video, audio and subtitles. Mapping a
+    data stream makes it refuse the whole file.
     """
     video = Path(tmp_path / "DJI_0001.mp4")
     srt = Path(tmp_path / "DJI_0001.srt")
@@ -245,11 +243,8 @@ def test_embed_metadata_ffmpeg_mkv_preserves_data_streams(tmp_path, monkeypatch)
     monkeypatch.setattr(subprocess, "run", fake_run)
     assert embedder.embed_metadata_ffmpeg(video, srt, telemetry, output)
     cmd = called["cmd"]
-    # Data streams must NOT be dropped in mkv mode.
-    assert "-0:d" not in cmd
-    # Only two -map args: source (0) and subtitle (1).
-    assert cmd.count("-map") == 2
-    assert cmd[cmd.index("-map") + 1] == "0"
+    maps = [cmd[i + 1] for i, arg in enumerate(cmd) if arg == "-map"]
+    assert maps == ["0", "-0:d", "1"]
     # Matroska-native subtitle codec.
     assert cmd[cmd.index("-c:s") + 1] == "srt"
 

@@ -321,8 +321,8 @@ _tile_style_option = click.option(
     type=click.Choice(["mp4", "mkv"], case_sensitive=False),
     default="mp4",
     show_default=True,
-    help="Output container. Use 'mkv' to preserve DJI djmd/dbgi data streams "
-    "(dropped by the mp4 muxer).",
+    help="Output container. Neither one can hold DJI's djmd/dbgi data streams: "
+    "keep the original file for those.",
 )
 @click.option(
     "--extract-home",

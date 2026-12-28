@@ -19,7 +19,7 @@ public partial class EmbedTelemetryOptionsViewModel : ViewModelBase
     public IReadOnlyList<ContainerChoice> Containers { get; } =
     [
         new("MP4 (most compatible)", "mp4"),
-        new("MKV (keeps DJI data streams)", "mkv"),
+        new("MKV", "mkv"),
     ];
 
     public IReadOnlyList<TelemetryPrivacyChoice> PrivacyOptions { get; } =
