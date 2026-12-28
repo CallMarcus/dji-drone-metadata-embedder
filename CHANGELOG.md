@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.22.0] - 2026-12-28
+
 ### Added
 
 - **Desktop app: dark mode**: the app follows the system's light or dark theme, also when it changes while the app is open. 2.21.0 had pinned it to light because dark left labels unreadable (#646) (#654) (7797e1c)
