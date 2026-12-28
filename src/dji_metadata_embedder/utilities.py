@@ -203,7 +203,8 @@ def parse_bracket_position(text: str) -> BracketPosition | None:
     """Read the bracketed position in cue *text*, or ``None`` without one.
 
     A plain ``[altitude: N]`` means different things by model. On the Mavic 2
-    (``longtitude``) it is above sea level. On the Mavic Air 2 and Air 2S
+    (``longtitude``) it is above sea level, give or take the weather: the figure
+    seems to be barometric and can be tens of metres off. On the Mavic Air 2 and Air 2S
     (``longitude``) it is the height above takeoff: a public Mavic Air 2 clip
     logs 27 m where the ground is near 200 m. See docs/SRT_FORMATS.md.
     """

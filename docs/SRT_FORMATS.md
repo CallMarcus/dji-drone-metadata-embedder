@@ -161,11 +161,18 @@ Mavic Air 2 and Air 2S spell the fields correctly:
 
 | Model | `altitude` | Read as | How sure |
 |-------|------------|---------|----------|
-| Mavic 2 Pro, Mavic 2 Zoom | Above sea level | `abs_alt` | High confidence. A public Zoom clip starts at 214.0 m where the terrain is 214.3 m |
+| Mavic 2 Pro, Mavic 2 Zoom | Above sea level, but it can be far off (see below) | `abs_alt` | High confidence that it isn't height above takeoff. A public Zoom clip starts at 214.0 m where the terrain is 214.3 m |
 | Mavic Air 2 | Height above takeoff | `rel_alt` | High confidence. A public clip logs 27 m where the terrain is 197 m |
 | Air 2S | Height above takeoff | `rel_alt` | Likely. It shares the Mavic Air 2 layout; the public clip fits either reading |
 
 **Notes:**
+- Don't read the Mavic 2 figure as an exact height above sea level, and don't
+  subtract the terrain from it to get the height above ground. Pilots report
+  that the Mavic 2's absolute altitude in photos comes from air pressure and a
+  standard atmosphere, and
+  [one measured it about 120 m low](https://mavicpilots.com/threads/firmware-v01-00-0510-exif-altitude-changes.73556/).
+  We assume the SRT figure has the same weakness. Differences within one
+  flight, such as a climb, are far more reliable.
 - Early Mavic 2 Pro firmware (seen on a 2019 clip) logs no altitude at all.
   Maps and exports work, with the altitude written as 0.
 - Mavic Air 2 and Air 2S don't log an altitude above sea level. Exports that
