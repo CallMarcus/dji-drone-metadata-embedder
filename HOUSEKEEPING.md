@@ -25,8 +25,8 @@ Put any other script in `tools/` (build, release and user tools) or `scripts/`
 - `tests/`: the pytest suite, run on every change. `tests/browser/` drives the
   generated maps in headless Chromium.
 - `gui/DjiEmbed.Gui.Tests/`: the desktop app's tests.
-- `validation_tests/`: end-to-end checks that need FFmpeg, ExifTool and real
-  footage. `docs/ci_baseline.md` says what to expect without them.
+- `validation_tests/`: an older end-to-end suite that is out of date and can't
+  pass at the moment. See `docs/ci_baseline.md`.
 
 ### `tools/`
 
