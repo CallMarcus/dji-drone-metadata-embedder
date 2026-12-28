@@ -16,7 +16,7 @@ from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from fractions import Fraction
-from pathlib import Path, PurePath
+from pathlib import Path
 from xml.sax.saxutils import escape
 
 from .clipprobe import ClipFacts
@@ -46,10 +46,10 @@ def fmt_time(t: Fraction) -> str:
     return f"{t.numerator}/{t.denominator}s"
 
 
-def media_url(path: PurePath) -> str:
+def media_url(path: Path) -> str:
     """``file://`` URL; handles drive letters, UNC shares and UTF-8."""
     if not path.is_absolute():
-        path = Path(path).resolve()
+        path = path.resolve()
     return path.as_uri()
 
 

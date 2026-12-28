@@ -1,6 +1,7 @@
+import sys
 import xml.etree.ElementTree as ET
 from fractions import Fraction
-from pathlib import PurePosixPath, PureWindowsPath
+from pathlib import Path
 
 import pytest
 
@@ -156,18 +157,25 @@ def test_text_is_escaped(tmp_path):
     assert next(root.iter("asset")).get("name") == "A&B 'x'"
 
 
-def test_media_urls():
+# Path, not PureWindowsPath/PurePosixPath: Python 3.14 deprecates as_uri() on the
+# pure classes, so each platform checks its own form.
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows paths")
+@pytest.mark.parametrize(
+    ("path", "url"),
+    [
+        ("C:/Footage/Flug ä.MP4", "file:///C:/Footage/Flug%20%C3%A4.MP4"),
+        ("//nas/drone/DJI 1.MP4", "file://nas/drone/DJI%201.MP4"),
+    ],
+)
+def test_media_urls_on_windows(path, url):
+    assert media_url(Path(path)) == url
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="POSIX paths")
+def test_media_urls_on_posix():
     assert (
-        media_url(PureWindowsPath("C:/Footage/Flug ä.MP4"))
-        == "file:///C:/Footage/Flug%20%C3%A4.MP4"
-    )
-    assert (
-        media_url(PureWindowsPath("//nas/drone/DJI 1.MP4"))
-        == "file://nas/drone/DJI%201.MP4"
-    )
-    assert (
-        media_url(PurePosixPath("/home/pilot/a b/x.MP4"))
-        == "file:///home/pilot/a%20b/x.MP4"
+        media_url(Path("/home/pilot/a b/Flug ä.MP4"))
+        == "file:///home/pilot/a%20b/Flug%20%C3%A4.MP4"
     )
 
 
