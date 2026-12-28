@@ -1,5 +1,7 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.Threading;
 using DjiEmbed.Gui.Services;
 using DjiEmbed.Gui.ViewModels;
 using DjiEmbed.Gui.Views;
@@ -8,8 +10,8 @@ namespace DjiEmbed.Gui.Tests;
 
 // M5a window-bounds persistence. The restore *decision* (screen
 // intersection) is pure and covered in GuiStateTests; these tests cover
-// the window plumbing on the headless platform, where no screens are
-// reported and RestorableOn therefore always allows the restore.
+// the window plumbing on the headless platform, which reports one screen of
+// 1920 x 1280 at 100 % and no title bar height.
 public class MainWindowStateTests
 {
     private static GuiStateStore StoreWith(WindowBounds bounds)
@@ -58,6 +60,27 @@ public class MainWindowStateTests
 
         Assert.Equal(1200, window.Width);
         Assert.Equal(800, window.Height);
+        window.Close();
+    }
+
+    // Avalonia centres a window taller than the screen, which puts its title
+    // bar above the top edge. See WindowFitTests for the arithmetic.
+    [AvaloniaTheory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_window_taller_than_the_screen_opens_with_its_title_bar_on_it(
+        bool maximized)
+    {
+        var window = new MainWindow(
+            StoreWith(new WindowBounds(50, -60, 1200, 1400, maximized)))
+        { DataContext = new MainViewModel() };
+        window.Show();
+        window.WindowState = WindowState.Normal;
+        Dispatcher.UIThread.RunJobs();
+
+        Assert.Equal(new PixelPoint(50, 0), window.Position);
+        Assert.Equal(1280, window.Height);
+        Assert.Equal(1200, window.Width);
         window.Close();
     }
 
