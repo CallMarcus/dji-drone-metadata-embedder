@@ -1,0 +1,30 @@
+1
+00:00:00,000 --> 00:00:00,041
+<font size="36">FrameCnt : 1, DiffTime : 41ms
+2026-06-01 12:00:00,000,000
+[iso : 100] [shutter : 1/4000.0] [fnum : 560] [ev : -1.7] [ct : 5502] [color_md : d_log] [latitude : 59.329400] [longtitude : 18.068600] [altitude: 52.617004] </font>
+
+2
+00:00:00,041 --> 00:00:00,083
+<font size="36">FrameCnt : 2, DiffTime : 42ms
+2026-06-01 12:00:00,041,708
+[iso : 100] [shutter : 1/4000.0] [fnum : 560] [ev : -1.7] [ct : 5502] [color_md : d_log] [latitude : 59.329401] [longtitude : 18.068601] [altitude: 52.717004] </font>
+
+3
+00:00:00,083 --> 00:00:00,125
+<font size="36">FrameCnt : 3, DiffTime : 42ms
+2026-06-01 12:00:00,083,416
+[iso : 100] [shutter : 1/4000.0] [fnum : 560] [ev : -1.7] [ct : 5502] [color_md : d_log] [latitude : 59.329402] [longtitude : 18.068602] [altitude: 52.817004] </font>
+
+4
+00:00:00,125 --> 00:00:00,166
+<font size="36">FrameCnt : 4, DiffTime : 41ms
+2026-06-01 12:00:00,125,124
+[iso : 100] [shutter : 1/4000.0] [fnum : 560] [ev : -1.7] [ct : 5502] [color_md : d_log] [latitude : 59.329403] [longtitude : 18.068603] [altitude: 52.917004] </font>
+
+5
+00:00:00,166 --> 00:00:00,208
+<font size="36">FrameCnt : 5, DiffTime : 42ms
+2026-06-01 12:00:00,166,832
+[iso : 100] [shutter : 1/4000.0] [fnum : 560] [ev : -1.7] [ct : 5502] [color_md : d_log] [latitude : 59.329404] [longtitude : 18.068604] [altitude: 53.017004] </font>
+

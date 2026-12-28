@@ -119,7 +119,7 @@ Some Autel firmware also writes this text into the MP4 as a subtitle track. That
 
 ### Format 3: Comprehensive Format
 
-Used by: DJI Mavic 3, DJI Air 2S
+Used by: DJI Mavic 3
 
 ```
 <font size="36">SrtCnt : 1, DiffTime : 33ms
@@ -134,6 +134,47 @@ Used by: DJI Mavic 3, DJI Air 2S
 - `ct`: Color temperature
 - `color_md`: Color mode
 - `focal_len`: Focal length × 10 (240 = 24mm)
+
+### Format 3a: HTML Bracket with One Altitude
+
+Used by: DJI Mavic 2 Pro, DJI Mavic 2 Zoom, DJI Mavic Air 2, DJI Air 2S
+
+These models log a single `[altitude: N]` instead of `rel_alt` and `abs_alt`.
+
+Mavic 2 also puts a space before the colon and misspells the longitude field:
+
+```
+<font size="36">FrameCnt : 1, DiffTime : 41ms
+2026-06-01 12:00:00,000,000
+[iso : 100] [shutter : 1/4000.0] [fnum : 560] [ev : -1.7] [ct : 5502] [color_md : d_log] [latitude : 59.329400] [longtitude : 18.068600] [altitude: 52.617004] </font>
+```
+
+Mavic Air 2 and Air 2S spell the fields correctly:
+
+```
+<font size="36">SrtCnt : 1, DiffTime : 33ms
+2026-06-01 12:00:00,000,000
+[iso : 100] [shutter : 1/80.0] [fnum : 280] [ev : 0] [ct : 5744] [color_md : default] [focal_len : 240] [latitude: 59.329400] [longitude: 18.068600] [altitude: 27.300000] </font>
+```
+
+**What the altitude means:**
+
+| Model | `altitude` | Read as | How sure |
+|-------|------------|---------|----------|
+| Mavic 2 Pro, Mavic 2 Zoom | Above sea level | `abs_alt` | High confidence. A public Zoom clip starts at 214.0 m where the terrain is 214.3 m |
+| Mavic Air 2 | Height above takeoff | `rel_alt` | High confidence. A public clip logs 27 m where the terrain is 197 m |
+| Air 2S | Height above takeoff | `rel_alt` | Likely. It shares the Mavic Air 2 layout; the public clip fits either reading |
+
+**Notes:**
+- Early Mavic 2 Pro firmware (seen on a 2019 clip) logs no altitude at all.
+  Maps and exports work, with the altitude written as 0.
+- Mavic Air 2 and Air 2S don't log an altitude above sea level. Exports that
+  need one (GPX, KML, GeoJSON, CoT) write 0. The CSV leaves `abs_altitude`
+  empty and fills `rel_altitude`.
+- The Mavic 2 Pro clip we tested logs no `focal_len`. The Zoom's changes as
+  it zooms (`240` to `480`).
+- The same clip's MP4 holds no GPS, so keep the `.SRT` next to the video.
+- Detected as the `html_extended` format family.
 
 ### Format 3b: Modern HTML Bracket (FrameCnt + decimal units)
 
@@ -198,8 +239,8 @@ ground-footprint polygons. Not all formats carry all three:
 
 | Field | Formats that carry it | Role in footprint export |
 |-------|-----------------------|--------------------------|
-| `rel_alt` | Format 1, Format 3, Format 3b | Height above ground (AGL). Preferred over `abs_alt` subtraction. |
-| `focal_len` | Format 3, Format 3b | 35mm-equivalent focal length. Determines field of view. Written as integer × 10 in Format 3 (`240` = 24 mm) or literal decimal in Format 3b (`24.00` = 24 mm). Overrides the `--model` table when present. |
+| `rel_alt` | Format 1, Format 3, Format 3a (Mavic Air 2 and Air 2S only), Format 3b | Height above ground (AGL). Preferred over `abs_alt` subtraction. |
+| `focal_len` | Format 3, Format 3a (not on every Mavic 2), Format 3b | 35mm-equivalent focal length. Determines field of view. Written as integer × 10 in Format 3 (`240` = 24 mm) or literal decimal in Format 3b (`24.00` = 24 mm). Overrides the `--model` table when present. |
 | `gb_yaw`, `gb_pitch` | Format 3b — **Avata 360 variant only** | Gimbal yaw rotates the footprint rectangle to match where the lens points; gimbal pitch gates out strongly oblique frames (>~30° off nadir). Other Format 3b models and all earlier formats do not carry these fields — nadir is assumed and heading falls back to course over ground. |
 
 When none of these fields are present (e.g., Format 2 / Format 2b / Format 2c),
@@ -266,7 +307,9 @@ if new_format_match:
 | DJI Mini 3 Pro | Format 1 | Bracketed key-value pairs |
 | DJI Mini 4 Pro | Format 1 | Bracketed key-value pairs |
 | DJI Mavic 3 | Format 3 | Comprehensive with HTML tags |
-| DJI Air 2S | Format 3 | Comprehensive with HTML tags |
+| DJI Mavic 2 Pro | Format 3a | `longtitude` spelling; altitude above sea level, missing in early firmware |
+| DJI Mavic 2 Zoom | Format 3a | Same as the Mavic 2 Pro, plus `focal_len` |
+| DJI Air 2S | Format 3a | One altitude, read as height above takeoff |
 | DJI Air 3 | Format 3 | Comprehensive with HTML tags |
 | DJI Mini 5 Pro | Format 3b | FrameCnt + decimal fnum/focal_len |
 | DJI Avata 360 | Format 3b | FrameCnt + decimal units; `.OSV`/`.LRF` video, `pp_*` stabilization fields |
@@ -279,7 +322,7 @@ if new_format_match:
 | DJI Avata 2 | Format 2 | GPS function format with BAROMETER data |
 | DJI Matrice 300 RTK | Format 2b | Legacy-with-unit (`0.0M` altitude) |
 | DJI Phantom 4 RTK / P4P | Format 2c | P4 RTK compact single-line |
-| DJI Mavic Air 2 | Format 1 | Bracketed key-value pairs |
+| DJI Mavic Air 2 | Format 3a | One altitude, height above takeoff |
 | DJI FPV | Format 1 | May include additional flight data |
 | Autel EVO / EVO II | `.ass` sidecar | Longitude-first `HOME`/`GPS`; 2019 signed values and later hemisphere letters. Not yet checked against a real file |
 

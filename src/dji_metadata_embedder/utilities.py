@@ -177,6 +177,53 @@ class TelemetrySample:
     real_s: float | None = None
 
 
+# Bracketed position: ``[latitude: N] [longitude: N]`` on most models. Mavic 2
+# puts a space before the colon and misspells the second field ``longtitude``.
+_LATITUDE_RE = re.compile(r"\[latitude\s*:\s*([+-]?\d+\.?\d*)\]")
+_LONGITUDE_RE = re.compile(r"\[(longt?itude)\s*:\s*([+-]?\d+\.?\d*)\]")
+# ``[rel_alt: 1.300 abs_alt: 132.860]``. abs_alt closes the bracket, so a cue
+# that was cut before that does not match, and its rel_alt isn't used either.
+_ABS_ALT_RE = re.compile(r"abs_alt:\s*([+-]?\d+\.?\d*)\]")
+_REL_ALT_RE = re.compile(r"rel_alt:\s*([+-]?\d+\.?\d*)")
+# ``[altitude: 74.725998]``: the only altitude Mavic 2, Mavic Air 2 and Air 2S log.
+_PLAIN_ALT_RE = re.compile(r"\[altitude\s*:\s*([+-]?\d+\.?\d*)\]")
+
+
+@dataclass
+class BracketPosition:
+    """Position from a bracket-format cue; an altitude it lacks is ``None``."""
+
+    lat: float
+    lon: float
+    abs_alt: float | None
+    rel_alt: float | None
+
+
+def parse_bracket_position(text: str) -> BracketPosition | None:
+    """Read the bracketed position in cue *text*, or ``None`` without one.
+
+    A plain ``[altitude: N]`` means different things by model. On the Mavic 2
+    (``longtitude``) it is above sea level. On the Mavic Air 2 and Air 2S
+    (``longitude``) it is the height above takeoff: a public Mavic Air 2 clip
+    logs 27 m where the ground is near 200 m. See docs/SRT_FORMATS.md.
+    """
+    lat = _LATITUDE_RE.search(text)
+    lon = _LONGITUDE_RE.search(text)
+    if not lat or not lon:
+        return None
+    abs_match = _ABS_ALT_RE.search(text)
+    rel_match = _REL_ALT_RE.search(text)
+    abs_alt = float(abs_match.group(1)) if abs_match else None
+    rel_alt = float(rel_match.group(1)) if abs_match and rel_match else None
+    plain = _PLAIN_ALT_RE.search(text)
+    if plain and abs_alt is None:
+        if lon.group(1) == "longtitude":
+            abs_alt = float(plain.group(1))
+        else:
+            rel_alt = float(plain.group(1))
+    return BracketPosition(float(lat.group(1)), float(lon.group(2)), abs_alt, rel_alt)
+
+
 def iso6709(lat: float, lon: float, alt: float = 0.0) -> str:
     """Return an ISO 6709 location string for QuickTime metadata."""
     return f"{lat:+08.4f}{lon:+09.4f}{alt:+07.1f}/"
@@ -226,6 +273,8 @@ def parse_telemetry_samples(srt_path: Path) -> list[TelemetrySample]:
         ts_match = re.search(r"(\d{2}:\d{2}:\d{2},\d{3})", ts_line)
         timestamp = ts_match.group(1) if ts_match else ""
         tele_line = " ".join(lines[2:])
+        # The closing tag is written last, so it proves the cue is whole.
+        complete = "</font>" in tele_line
         if "<font" in tele_line:
             tele_line = re.sub(r"<[^>]+>", "", tele_line)
         dt = _parse_srt_datetime(tele_line)
@@ -237,54 +286,44 @@ def parse_telemetry_samples(srt_path: Path) -> list[TelemetrySample]:
         focal_len = _normalize_focal_len(focal_match.group(1)) if focal_match else None
         gimbal_yaw = float(gb_yaw_match.group(1)) if gb_yaw_match else None
         gimbal_pitch = float(gb_pitch_match.group(1)) if gb_pitch_match else None
-        lat_match = re.search(r"\[latitude:\s*([+-]?\d+\.?\d*)\]", tele_line)
-        lon_match = re.search(r"\[longitude:\s*([+-]?\d+\.?\d*)\]", tele_line)
-        alt_match = re.search(r"abs_alt:\s*([+-]?\d+\.?\d*)\]", tele_line)
-        if lat_match and lon_match and alt_match is None:
-            # Every documented bracket format carries abs_alt right after the
-            # coordinates, so its absence means the block was cut mid-write
-            # (drone powered off while flushing the final block). Drop the
-            # sample rather than fabricate alt=0.0. The GPS(...) compact form
-            # (no abs_alt token at all) takes the branch below instead.
-            continue
-        if not (lat_match and lon_match):
+        position = parse_bracket_position(tele_line)
+        if position is not None:
+            if position.abs_alt is None and position.rel_alt is None and not complete:
+                # Every bracket format but the early Mavic 2 one carries an
+                # altitude after the coordinates, so without it the block was
+                # cut mid-write (drone powered off while flushing the final
+                # block). Drop the sample rather than fabricate alt=0.0.
+                continue
+            lat, lon = position.lat, position.lon
+            # 0.0 stands for "not recorded", as in the video readers.
+            alt = position.abs_alt if position.abs_alt is not None else 0.0
+            rel_alt = position.rel_alt
+        else:
             # Tolerate optional altitude unit suffix (M300 ``0.0M``) and an
             # optional space before ``(`` used by the P4 RTK compact format.
             gps = re.search(
                 r"GPS\s*\(([+-]?\d+\.?\d*),\s*([+-]?\d+\.?\d*),\s*([+-]?\d+\.?\d*)[A-Za-z]*\)",
                 tele_line,
             )
-            if gps:
-                lat_match, lon_match = gps, gps
-                alt_match = gps
-        if lat_match and lon_match:
-            lat = float(lat_match.group(1))
-            lon = float(
-                lon_match.group(2)
-                if len(lon_match.groups()) > 1
-                else lon_match.group(1)
-            )
-            alt = float(
-                alt_match.group(3)
-                if alt_match and len(alt_match.groups()) > 1
-                else (alt_match.group(1) if alt_match else 0.0)
-            )
-            # Skip pre-GPS-lock ``(0, 0)`` no-fix frames so exported tracks do
-            # not include Null Island points.
-            if is_gps_fix(lat, lon):
-                samples.append(
-                    TelemetrySample(
-                        lat,
-                        lon,
-                        alt,
-                        timestamp,
-                        dt,
-                        rel_alt=rel_alt,
-                        focal_len=focal_len,
-                        gimbal_yaw=gimbal_yaw,
-                        gimbal_pitch=gimbal_pitch,
-                    )
+            if not gps:
+                continue
+            lat, lon, alt = (float(g) for g in gps.groups())
+        # Skip pre-GPS-lock ``(0, 0)`` no-fix frames so exported tracks do
+        # not include Null Island points.
+        if is_gps_fix(lat, lon):
+            samples.append(
+                TelemetrySample(
+                    lat,
+                    lon,
+                    alt,
+                    timestamp,
+                    dt,
+                    rel_alt=rel_alt,
+                    focal_len=focal_len,
+                    gimbal_yaw=gimbal_yaw,
+                    gimbal_pitch=gimbal_pitch,
                 )
+            )
     return samples
 
 
