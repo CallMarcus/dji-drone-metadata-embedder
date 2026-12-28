@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -65,13 +66,18 @@ public class AppThemeTests
                    (ThemeVariant.Light, "#0A59F7") })
         {
             window.RequestedThemeVariant = theme;
-            // SukiUI fades its button colours; read them settled.
-            for (var i = 0; i < 80; i++)
+            // SukiUI fades its button colours; read them settled. The fades
+            // run on real time (0.2 s), whatever the number of ticks.
+            var clock = Stopwatch.StartNew();
+            while (clock.ElapsedMilliseconds < 500)
             {
                 AvaloniaHeadlessPlatform.ForceRenderTimerTick();
                 Dispatcher.UIThread.RunJobs();
             }
             Assert.Equal(Color.Parse(accent), ColorOf(button.Foreground));
+            var outline = button.GetVisualDescendants().OfType<Border>()
+                .First(b => b.Name == "RootBorder");
+            Assert.Equal(Color.Parse(accent), ColorOf(outline.BorderBrush));
         }
         button.Flyout?.Hide();
         window.Close();
