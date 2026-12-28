@@ -48,4 +48,32 @@ public sealed class FakeCliScriptTests
             Directory.Delete(dir, recursive: true);
         }
     }
+
+    [Fact]
+    public void Scripts_print_json_and_record_arguments_unchanged()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "dji-embed-fakecli-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(dir);
+        try
+        {
+            const string line = """{"event": "result", "outputs": ["a", "b"]}""";
+            string[] args = ["photomap", "--popup-fields", "timestamp,camera;altitude", "My Trip, day 2"];
+            var argsFile = Path.Combine(dir, "argv.txt");
+            using var run = Process.Start(new ProcessStartInfo(
+                FakeCli.WriteArgvLinesRecorder(dir, argsFile, [line]), args)
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+            })!;
+            var stdout = run.StandardOutput.ReadToEnd();
+            run.WaitForExit();
+
+            Assert.Equal(line, stdout.TrimEnd());
+            Assert.Equal(args, File.ReadAllLines(argsFile));
+        }
+        finally
+        {
+            Directory.Delete(dir, recursive: true);
+        }
+    }
 }
