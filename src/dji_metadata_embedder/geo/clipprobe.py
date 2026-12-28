@@ -1,7 +1,8 @@
 """Clip facts for the editor timeline: exact frame rate, frame count,
 displayed size, audio, creation time, timecode start and telemetry schema.
 
-One ExifTool header read per clip, group-qualified (``-G1``): DJI MP4s carry
+One ExifTool header read per clip (the timecode start comes from
+``geo.timecode``), group-qualified (``-G1``): DJI MP4s carry
 three tracks (video, djmd, dbgi) and ungrouped ``-j`` output lets a later
 track's tags shadow the video track's (a plain ``-HandlerType`` on Air 3S
 returns the metadata handler).
@@ -11,13 +12,14 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta
 from fractions import Fraction
 from pathlib import Path
 from typing import Any
 
 from ..mp4_telemetry import _PARROT_META_TYPE, _run
+from .timecode import TimecodeError, read_start
 
 STANDARD_RATES: tuple[Fraction, ...] = (
     Fraction(24000, 1001),
@@ -46,7 +48,6 @@ _PROBE_TAGS = (
     "-ImageHeight",
     "-Rotation",
     "-CreateDate",
-    "-TimeCode",
     "-MetaFormat",
     "-MetaType",
     "-Category",
@@ -56,8 +57,6 @@ _PROBE_TAGS = (
 _QT_DATE_RE = re.compile(
     r"(\d{4}):(\d{2}):(\d{2}) (\d{2}):(\d{2}):(\d{2})(?:\.\d+)?\s*(Z|[+-]\d{2}:\d{2})?$"
 )
-# "HH:MM:SS:FF" (non-drop) or "HH:MM:SS;FF" (drop-frame separator).
-_TIMECODE_RE = re.compile(r"(\d{2}):(\d{2}):(\d{2})[:;](\d{2})$")
 # Same pattern mp4_telemetry.probe uses for the djmd protobuf schema.
 _PB_FILE_RE = re.compile(r"pb_file:\s*([^\s;]+\.proto[^\n]*)")
 
@@ -132,15 +131,6 @@ def _first(
     return None
 
 
-def _timecode_seconds(value: object, rate: Fraction) -> Fraction | None:
-    m = _TIMECODE_RE.match(str(value or "").strip())
-    if not m:
-        return None
-    h, mi, s, f = (int(g) for g in m.groups())
-    nominal = round(rate)
-    return Fraction((h * 3600 + mi * 60 + s) * nominal + f) / rate
-
-
 def _schema(groups: dict[str, dict[str, Any]]) -> str | None:
     text = "\n".join(
         str(v)
@@ -158,7 +148,8 @@ def _schema(groups: dict[str, dict[str, Any]]) -> str | None:
 
 
 def facts_from_tags(path: Path, tags: dict[str, Any]) -> ClipFacts:
-    """Build ClipFacts from one ``exiftool -j -G1 -n`` object."""
+    """Build ClipFacts from one ``exiftool -j -G1 -n`` object. ExifTool doesn't
+    report the start timecode; :func:`probe_clip` adds it."""
     groups = _groups(tags)
     handlers = {
         g: str(v.get("HandlerType", "")).lower()
@@ -188,15 +179,6 @@ def facts_from_tags(path: Path, tags: dict[str, Any]) -> ClipFacts:
     rotation = _first(groups, "Rotation", "Composite")
     if rotation is not None and int(float(rotation)) % 180 == 90:
         width, height = height, width
-    tc_start: Fraction | None = None
-    tc_note: str | None = None
-    if any(h.startswith("tmcd") for h in handlers.values()):
-        tc_start = _timecode_seconds(_first(groups, "TimeCode"), rate)
-        if tc_start is None:
-            tc_note = (
-                "has a timecode track that could not be read; markers assume "
-                "it starts at 00:00:00:00"
-            )
     return ClipFacts(
         path=path,
         rate=rate,
@@ -205,9 +187,8 @@ def facts_from_tags(path: Path, tags: dict[str, Any]) -> ClipFacts:
         height=height,
         has_audio=any(h.startswith("soun") for h in handlers.values()),
         created_utc=parse_qt_date(_first(groups, "CreateDate", "QuickTime")),
-        tc_start=tc_start,
+        tc_start=None,
         schema=_schema(groups),
-        tc_note=tc_note,
     )
 
 
@@ -225,4 +206,12 @@ def probe_clip(path: Path) -> ClipFacts:
         data = json.loads(proc.stdout)
     except json.JSONDecodeError as exc:
         raise ClipProbeError("ExifTool output was not valid JSON") from exc
-    return facts_from_tags(path, data[0])
+    facts = facts_from_tags(path, data[0])
+    try:
+        return replace(facts, tc_start=read_start(path, facts.rate))
+    except TimecodeError:
+        return replace(
+            facts,
+            tc_note="has a timecode track that could not be read; markers assume "
+            "it starts at 00:00:00:00",
+        )

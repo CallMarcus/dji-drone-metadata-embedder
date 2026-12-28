@@ -79,6 +79,15 @@ def test_hover_clip_gets_a_steady_marker(tmp_path):
     assert r.clips[0].facts.path.is_absolute()
 
 
+def test_macos_metadata_files_are_not_clips(tmp_path):
+    _clip(tmp_path, "DJI_0001.MP4", series(20, with_dt=True))
+    (tmp_path / "._DJI_0001.MP4").write_bytes(b"\x00\x05\x16\x07")
+    warn = Warnings()
+    r = tl.build_timeline(tmp_path, warn=warn, probe=_probe(fail=("._DJI_0001.MP4",)))
+    assert [c.facts.path.name for c in r.clips] == ["DJI_0001.MP4"]
+    assert r.omitted == 0 and "left off" not in warn.text()
+
+
 def test_srt_without_gimbal_reads_it_from_the_video(tmp_path, monkeypatch):
     _clip(tmp_path, "DJI_0001.MP4", series(20, with_dt=True))
     video = series(20, yaw=lambda t: 0.0, pitch=lambda t: _ramp(t, 5, 9, -80, -5))

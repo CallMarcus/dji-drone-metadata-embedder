@@ -111,6 +111,19 @@ def test_output_directory_gets_the_default_name(footage, tmp_path):
     assert (outdir / "Alps.fcpxml").is_file()
 
 
+def test_missing_output_folder_fails_before_any_clip_is_read(
+    footage, tmp_path, monkeypatch
+):
+    def boom(*args, **kwargs):
+        raise AssertionError("no clip may be read")
+
+    monkeypatch.setattr(cli_mod, "build_timeline", boom)
+    out = tmp_path / "missing" / "t.fcpxml"
+    res = CliRunner().invoke(main, ["timeline", str(footage), "-o", str(out)])
+    assert res.exit_code == 2 and "does not exist" in res.output
+    assert not out.parent.exists()
+
+
 def test_a_single_file_is_rejected(footage):
     assert (
         CliRunner().invoke(main, ["timeline", str(footage / "DJI_0001.MP4")]).exit_code

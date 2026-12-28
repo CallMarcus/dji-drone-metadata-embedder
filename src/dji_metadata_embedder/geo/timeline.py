@@ -63,14 +63,22 @@ def _no_warn(message: str, item: str | None = None) -> None:
     return None
 
 
+def _is_appledouble(path: Path) -> bool:
+    """macOS writes ``._DJI_0001.MP4`` beside ``DJI_0001.MP4`` on exFAT cards
+    and network shares: Finder metadata under the clip's name, not a clip."""
+    return path.name.startswith("._")
+
+
 def scan_clips(folder: Path) -> list[Path]:
     """Top-level MP4/MOV files, any suffix case. Photos, .LRF proxies, .OSV
-    files, audio and earlier timelines are not clips."""
+    files, audio, macOS ``._`` files and earlier timelines are not clips."""
     return sorted(
         (
             p
             for p in folder.iterdir()
-            if p.is_file() and p.suffix.lower() in CLIP_SUFFIXES
+            if p.is_file()
+            and p.suffix.lower() in CLIP_SUFFIXES
+            and not _is_appledouble(p)
         ),
         key=lambda p: p.name,
     )

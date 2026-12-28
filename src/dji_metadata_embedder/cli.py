@@ -676,6 +676,10 @@ def _timeline_output(folder: Path, output: str | None) -> Path:
         raise click.BadParameter(
             "the output must be an .fcpxml file", param_hint="-o/--output"
         )
+    if not out.parent.is_dir():  # say so now, not after reading every clip
+        raise click.BadParameter(
+            f"the folder {out.parent} does not exist", param_hint="-o/--output"
+        )
     if out.exists() and not is_our_fcpxml(out):
         raise click.UsageError(
             f"{out} exists and was not written by dji-embed (it may be a timeline "

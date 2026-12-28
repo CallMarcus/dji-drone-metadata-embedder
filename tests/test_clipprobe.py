@@ -100,25 +100,6 @@ def test_no_video_track_is_an_error():
         facts_from_tags(P, tags)
 
 
-def test_timecode_track_read_when_present():
-    tags = dict(
-        AIR3S,
-        **{
-            "Track1:VideoFrameRate": 25.0,
-            "Track4:HandlerType": "tmcd",
-            "Track4:TimeCode": "01:00:00:00",
-        },
-    )
-    f = facts_from_tags(P, tags)
-    assert f.tc_start == Fraction(3600)
-
-
-def test_unreadable_timecode_track_sets_note():
-    tags = dict(AIR3S, **{"Track4:HandlerType": "tmcd"})
-    f = facts_from_tags(P, tags)
-    assert f.tc_start is None and "timecode" in (f.tc_note or "")
-
-
 def test_parrot_schema():
     tags = dict(AIR3S)
     for k in ("Track2:MetaFormat", "Track2:Category", "Track3:MetaFormat"):
