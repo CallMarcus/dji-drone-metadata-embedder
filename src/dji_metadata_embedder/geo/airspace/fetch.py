@@ -14,8 +14,9 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 from urllib.error import URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
+from ...utils.tls import urlopen
 from ..track import Track
 from .aixm51 import (
     AIXM_FEEDS,

@@ -15,7 +15,9 @@ import json
 import math
 from pathlib import Path
 from urllib.error import URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request
+
+from ..utils.tls import urlopen
 
 TILEJSON_URL = "https://tiles.mapterhorn.com/tilejson.json"
 ZOOM = 12
