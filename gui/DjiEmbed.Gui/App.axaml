@@ -69,10 +69,13 @@
         </Style>
         <!-- SukiUI picks its accent text once, for the theme the app started
              in; after the system theme changes a hovered or open button kept
-             the wrong blue (#646). Flat buttons have white text on the
+             the wrong blue, in its text and its outline (#646). Flat buttons have white text on the
              accent and stay as they are. -->
         <Style Selector="Button:not(.Flat):pointerover, Button:not(.Flat):flyout-open">
             <Setter Property="Foreground" Value="{DynamicResource AccentText}" />
+        </Style>
+        <Style Selector="Button:not(.Flat):not(:pressed):pointerover /template/ Border#RootBorder, Button:not(.Flat):not(:pressed):flyout-open /template/ Border#RootBorder">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentText}" />
         </Style>
         <!-- SukiUI draws empty checkboxes, radio buttons, switched-off toggles
              and the rest of a slider's track so faintly that they vanish into
