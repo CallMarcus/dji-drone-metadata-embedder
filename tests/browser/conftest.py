@@ -228,7 +228,9 @@ def serve_map(map_server, page):
     strip the ``hillshade`` source/layer before the map constructs: headless
     SwiftShader hangs rendering it against real DEM data under pitch, and it
     is presentation-only, so these runs never see it (see
-    ``_STRIP_HILLSHADE_JS``). ``extra_files`` writes additional files
+    ``_STRIP_HILLSHADE_JS``). ``terrain_handler`` takes over the Mapterhorn
+    requests altogether: a Playwright route handler, for terrain that is
+    slow, partial or missing (hillshade is stripped here too). ``extra_files`` writes additional files
     (e.g. a recorded video clip) beside the served HTML, keyed by the
     relative href the map references them with.
     """
@@ -240,6 +242,7 @@ def serve_map(map_server, page):
         on=None,
         terrain_stub: float | None = None,
         terrain_steps: tuple[float, float] | None = None,
+        terrain_handler=None,
         extra_files: dict[str, bytes] | None = None,
     ) -> str:
         import uuid
@@ -299,6 +302,13 @@ def serve_map(map_server, page):
             target.route(
                 lambda u: urlsplit(u).hostname == "tiles.mapterhorn.com",
                 terrain_route,
+            )
+
+        if terrain_handler is not None:
+            target.add_init_script(_STRIP_HILLSHADE_JS)
+            target.route(
+                lambda u: urlsplit(u).hostname == "tiles.mapterhorn.com",
+                terrain_handler,
             )
 
         url = f"{base_url}/{name}"

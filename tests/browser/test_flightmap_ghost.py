@@ -78,7 +78,7 @@ def test_ghost_pose_uses_terrain_plus_agl(serve_map, page):
     _boot(serve_map, page, html, terrain_stub=100.0)
     # Poll for the stub's height: qte returns 0 (not null) pre-load.
     page.wait_for_function(
-        "() => map.queryTerrainElevation"
+        "() => terrainReady && map.queryTerrainElevation"
         " && Math.abs(map.queryTerrainElevation([20.0, 10.0]) - 100) < 2",
         timeout=20000,
     )
@@ -119,7 +119,7 @@ def test_ghost_cold_cache_resamples_takeoff_elevation(serve_map, page):
     html = flights_to_3d_html([_flight(gyaw=90.0, gpitch=-60.0, agl_base=50.0)], "trip")
     _boot(serve_map, page, html, terrain_stub=100.0)
     page.wait_for_function(
-        "() => map.queryTerrainElevation"
+        "() => terrainReady && map.queryTerrainElevation"
         " && Math.abs(map.queryTerrainElevation([20.0, 10.0]) - 100) < 2",
         timeout=20000,
     )
@@ -132,8 +132,12 @@ def test_ghost_cold_cache_resamples_takeoff_elevation(serve_map, page):
       map.areTilesLoaded = () => false;
       const real = map.queryTerrainElevation.bind(map);
       let cold = true;
-      map.queryTerrainElevation = ll => (cold ? (cold = false, 0) : real(ll));
+      map.queryTerrainElevation = ll => (cold ? 0 : real(ll));
+      const deep = map.terrain.getElevationForLngLatZoom.bind(map.terrain);
+      map.terrain.getElevationForLngLatZoom =
+        (ll, z) => (cold ? 0 : deep(ll, z));
       ghostEnter(0, 2);
+      cold = false;
       return ghost.applied.altitude;
     }"""
     )

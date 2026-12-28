@@ -111,5 +111,5 @@ def test_terrain_stub_gives_real_elevation(serve_map, page):
         " && Math.abs(map.queryTerrainElevation([20.0, 10.0]) - 100) < 2",
         timeout=20000,
     )
-    # Terrain did not fail, so the flat-view banner must not be up.
-    assert page.locator(".map-note").count() == 0
+    # Terrain did not fail: the loading note goes and no banner replaces it.
+    expect(page.locator(".map-note")).to_have_count(0, timeout=10000)
