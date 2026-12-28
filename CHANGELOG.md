@@ -44,6 +44,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - **`embed --redact` now redacts the video's telemetry track**: up to 2.22.0, `drop` and `fuzz` cleaned the JSON file and the location tag, but the track inside the video kept every exact position. The desktop app's Privacy choice for Embed was affected too. The source file's own location tags, data tracks and subtitle tracks are now left out as well, because they can hold exact positions. **Copies made with an earlier version still contain the exact positions: make them again from the original videos and replace any you have shared.** `convert --redact` was not affected
 
+## [2.22.1] - 2026-12-28
+
+### Fixed
+
+- **bootstrap**: Require Python 3.11, the oldest the package installs on (#664) (0d39e34)
+- **embed**: Redact the telemetry track, not just the tags (#687) (cfc9162)
+- **gui**: Find the bundled tools when the installer starts the app (#685) (2454c1a)
+- **mp4**: Keep slow-motion telemetry on real time (#672) (e13b180)
+- **timeline**: Ignore clock jumps when measuring slow motion (#671) (718c789)
+- **timeline**: Read timecode starts, check the output folder first, skip ._ files (#673) (ec1be4d)
+- **timeline**: Recognise the last track of a MOV file (#679) (50b46d3)
+- Give a hovered button's outline the right blue after a theme change (#676) (bc7998b)
+- Keep Pillow's debug lines out of --verbose output (#668) (bc2147f)
+- Keep Spanish airspace zones that have no GUID (#666) (3b63dc5)
+- Keep hover previews inside the map near its edges (#677) (e319dde)
+- Keep the window's title bar on small, scaled-up screens (#675) (175854a)
+- Reject a guessed UTC offset that no timezone uses (#670) (98f2638)
+- Stop hidden progress bars from redrawing the app window (#674) (be54f92)
+- Verify every download through Windows on Windows (#667) (1149cad)
+
+### Documentation
+
+- Credit Beehtrix for the GUI test fix in the changelog (#663) (b4a4803)
+- Update the roadmap, tool versions, housekeeping, CI baseline and agent guide (#665) (920285e)
+
+### Testing
+
+- **gui**: Make the fake CLI tests pass on Windows and run them in CI (#662) (e8bb65f)
+- **gui**: Write fake CLI scripts from a child process (#653) (#659) (ceba45f)
+- Make two GUI tests pass on macOS (#678) (e3586c0)
+- Run embed with a real FFmpeg on a generated clip (#681) (a69ac09)
+- Wait for the 3D sculpture to update before reading it (#682) (60d0ee9)
+
+### Maintenance
+
+- Remove the outdated validation_tests suite (#680) (55d52ad)
+- Use Path for the FCPXML media URL (#669) (53aac59)
+
+### Other
+
+- Prepare version 2.22.1 (#683) (ffd9ac1)
+
+
 ## [2.22.0] - 2026-12-28
 
 ### Added
