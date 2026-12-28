@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Testing
+
+- **GUI tests on Linux**: the tests no longer fail at random with "Text file busy". Thanks to @Beehtrix (#659)
+
 ## [2.22.0] - 2026-12-28
 
 ### Added
