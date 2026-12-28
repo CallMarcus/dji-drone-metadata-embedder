@@ -1,3 +1,6 @@
+using System.Diagnostics;
+using System.Text;
+
 namespace DjiEmbed.Gui.Tests;
 
 /// <summary>
@@ -180,12 +183,32 @@ internal static class FakeCli
         var path = Path.Combine(dir,
             "fake-cli-" + Guid.NewGuid().ToString("N")[..8]
             + (IsWindows ? ".cmd" : ".sh"));
-        File.WriteAllText(path, body);
-        if (!OperatingSystem.IsWindows())
+        if (IsWindows)
         {
-            File.SetUnixFileMode(path,
-                UnixFileMode.UserRead | UnixFileMode.UserWrite
-                | UnixFileMode.UserExecute);
+            File.WriteAllText(path, body);
+            return path;
+        }
+        // Have a child write and mark the script, so this process never holds a
+        // write handle to it that a script started by a parallel test could
+        // inherit. Linux refuses to execute a file open for writing (ETXTBSY, #653).
+        var startInfo = new ProcessStartInfo("/bin/sh")
+        {
+            RedirectStandardInput = true,
+            StandardInputEncoding = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false),
+            UseShellExecute = false,
+        };
+        startInfo.ArgumentList.Add("-c");
+        startInfo.ArgumentList.Add("cat > \"$1\" && chmod 700 \"$1\"");
+        startInfo.ArgumentList.Add("sh");
+        startInfo.ArgumentList.Add(path);
+        using var writer = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("could not start /bin/sh to write the fake CLI");
+        writer.StandardInput.Write(body);
+        writer.StandardInput.Close();
+        writer.WaitForExit();
+        if (writer.ExitCode != 0)
+        {
+            throw new InvalidOperationException($"writing the fake CLI failed with exit code {writer.ExitCode}");
         }
         return path;
     }
