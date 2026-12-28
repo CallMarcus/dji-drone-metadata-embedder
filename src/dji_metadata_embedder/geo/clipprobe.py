@@ -40,6 +40,7 @@ RATE_TOLERANCE = 0.01  # fps; 29.97 and 30 are 0.03 apart
 
 _PROBE_TAGS = (
     "-HandlerType",
+    "-AudioFormat",
     "-VideoFrameRate",
     "-TrackDuration",
     "-MediaDuration",
@@ -131,6 +132,23 @@ def _first(
     return None
 
 
+def _track_kind(tags: dict[str, Any]) -> str:
+    """Handler type of one track: "vide", "soun", "meta" and so on.
+
+    A MOV names a second handler per track, for where the data sits ("url " or
+    "alis"). For the last track ExifTool's JSON holds that one instead of the
+    media type, so tell video and audio by the tags only they have.
+    """
+    kind = str(tags.get("HandlerType", "")).lower().strip()
+    if kind not in ("url", "alis"):
+        return kind
+    if tags.get("AudioFormat"):
+        return "soun"
+    if tags.get("VideoFrameRate") and tags.get("ImageWidth"):
+        return "vide"
+    return kind
+
+
 def _schema(groups: dict[str, dict[str, Any]]) -> str | None:
     text = "\n".join(
         str(v)
@@ -151,11 +169,7 @@ def facts_from_tags(path: Path, tags: dict[str, Any]) -> ClipFacts:
     """Build ClipFacts from one ``exiftool -j -G1 -n`` object. ExifTool doesn't
     report the start timecode; :func:`probe_clip` adds it."""
     groups = _groups(tags)
-    handlers = {
-        g: str(v.get("HandlerType", "")).lower()
-        for g, v in groups.items()
-        if g.startswith("Track")
-    }
+    handlers = {g: _track_kind(v) for g, v in groups.items() if g.startswith("Track")}
     video = next((g for g in sorted(handlers) if handlers[g].startswith("vide")), None)
     if video is None:
         raise ClipProbeError("no video track")

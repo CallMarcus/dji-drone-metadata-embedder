@@ -94,6 +94,43 @@ def test_audio_track_detected():
     assert facts_from_tags(P, dict(AIR3S, **{"Track4:HandlerType": "soun"})).has_audio
 
 
+# FFmpeg's MOV files, as ExifTool 13.69 reports them: the last track's
+# HandlerType is the data handler ("url "), not the media type.
+MOV_VIDEO = {
+    "Track1:VideoFrameRate": 25,
+    "Track1:ImageWidth": 320,
+    "Track1:ImageHeight": 240,
+    "Track1:TrackDuration": 2,
+}
+
+
+@pytest.mark.parametrize("data_handler", ["url ", "alis"])
+def test_mov_audio_in_the_last_track(data_handler):
+    tags = {
+        **MOV_VIDEO,
+        "Track1:HandlerType": "vide",
+        "Track2:HandlerType": data_handler,
+        "Track2:AudioFormat": "mp4a",
+    }
+    assert facts_from_tags(P, tags).has_audio
+
+
+@pytest.mark.parametrize("data_handler", ["url ", "alis"])
+def test_mov_with_only_a_video_track_is_not_dropped(data_handler):
+    f = facts_from_tags(P, {**MOV_VIDEO, "Track1:HandlerType": data_handler})
+    assert (f.frames, f.width, f.has_audio) == (50, 320, False)
+
+
+def test_mov_timecode_in_the_last_track_is_neither_audio_nor_video():
+    tags = {
+        **MOV_VIDEO,
+        "Track1:HandlerType": "vide",
+        "Track2:HandlerType": "url ",
+        "Track2:TrackDuration": 2,
+    }
+    assert not facts_from_tags(P, tags).has_audio
+
+
 def test_no_video_track_is_an_error():
     tags = {k: v for k, v in AIR3S.items() if not k.startswith("Track1:")}
     with pytest.raises(ClipProbeError, match="no video track"):
