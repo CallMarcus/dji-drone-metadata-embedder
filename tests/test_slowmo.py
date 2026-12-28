@@ -89,3 +89,73 @@ def test_out_of_range_factor_is_flagged():
 
 def test_fewer_than_two_samples():
     assert slowmo_factor([_sample(0.0, dt=BASE)], use_datetimes=True).source == "none"
+
+
+def _jumping(jump_s, at_s=5.0, seconds=20.0, factor=1.0, fps=30.0):
+    """A clip whose clock is set ``jump_s`` ahead ``at_s`` playback seconds in,
+    as on a Neo 2 that corrects its clock after the first GPS fix."""
+    out = []
+    for i in range(int(seconds * fps)):
+        cue = i / fps
+        real = cue / factor + (jump_s if cue >= at_s else 0.0)
+        out.append(_sample(cue, dt=BASE + timedelta(seconds=real)))
+    return out
+
+
+@pytest.mark.parametrize("jump_s", [20.0, -20.0, 3600.0, -3600.0, 1.5, -1.5, 86400.0])
+def test_clock_jump_does_not_change_the_factor(jump_s):
+    r = slowmo_factor(_jumping(jump_s), use_datetimes=True)
+    assert (r.factor, r.source, r.in_range) == (1.0, "datetime", True)
+
+
+@pytest.mark.parametrize("jump_s", [20.0, -20.0, 3600.0])
+def test_clock_jump_in_slow_motion_keeps_the_real_factor(jump_s):
+    samples = _jumping(jump_s, at_s=30.0, seconds=80.0, factor=4.0)
+    r = slowmo_factor(samples, use_datetimes=True)
+    assert (r.factor, r.is_slowmo) == (4.0, True)
+
+
+def test_clock_jump_in_a_staircase_clock():
+    samples = _staircase_srt()
+    for s in samples[1000:]:
+        s.dt += timedelta(seconds=20)
+    assert slowmo_factor(samples, use_datetimes=True).factor == 8.0
+
+
+def test_two_clock_jumps():
+    samples = _jumping(20.0)
+    for s in samples[400:]:
+        s.dt -= timedelta(hours=1)
+    assert slowmo_factor(samples, use_datetimes=True).factor == 1.0
+
+
+def test_gps_dropout_is_not_a_clock_jump():
+    samples = [s for i, s in enumerate(_jumping(0.0)) if not 60 <= i < 540]
+    # 16 of 20 s are missing; both clocks ran on, so the span still counts.
+    r = slowmo_factor(samples, use_datetimes=True)
+    assert (r.factor, r.source) == (1.0, "datetime")
+    slow = [s for i, s in enumerate(_staircase_srt()) if not 60 <= i < 4000]
+    assert slowmo_factor(slow, use_datetimes=True).factor == 8.0
+
+
+def test_whole_second_clock_is_not_all_jumps():
+    samples = [
+        _sample(i / 30, dt=BASE + timedelta(seconds=i // 30)) for i in range(900)
+    ]
+    assert slowmo_factor(samples, use_datetimes=True).factor == 1.0
+
+
+def test_time_lapse_is_still_out_of_range():
+    samples = [_sample(i / 30, dt=BASE + timedelta(seconds=2 * i)) for i in range(300)]
+    r = slowmo_factor(samples, use_datetimes=True)
+    assert r.factor == pytest.approx(1 / 60, rel=1e-2) and not r.in_range
+
+
+def test_frozen_clock_is_unknown():
+    samples = [_sample(i / 30, dt=BASE) for i in range(900)]
+    assert slowmo_factor(samples, use_datetimes=True).source == "none"
+
+
+def test_cues_that_never_advance_are_unknown():
+    samples = [_sample(0.0, dt=BASE + timedelta(seconds=i)) for i in range(10)]
+    assert slowmo_factor(samples, use_datetimes=True).source == "none"

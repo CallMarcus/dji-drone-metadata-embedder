@@ -79,6 +79,18 @@ def test_hover_clip_gets_a_steady_marker(tmp_path):
     assert r.clips[0].facts.path.is_absolute()
 
 
+def test_clock_jump_after_the_first_fix_keeps_the_markers(tmp_path):
+    # Neo 2: the SRT clock is corrected a few seconds into the clip.
+    samples = series(20, with_dt=True)
+    for s in samples[150:]:
+        s.dt += timedelta(hours=1)
+    _clip(tmp_path, "DJI_0001.MP4", samples)
+    warn = Warnings()
+    r = tl.build_timeline(tmp_path, warn=warn, probe=_probe())
+    assert r.marker_counts()["steady"] == 1 and r.slowmo_clips == 0
+    assert "real time" not in warn.text()
+
+
 def test_srt_without_gimbal_reads_it_from_the_video(tmp_path, monkeypatch):
     _clip(tmp_path, "DJI_0001.MP4", series(20, with_dt=True))
     video = series(20, yaw=lambda t: 0.0, pitch=lambda t: _ramp(t, 5, 9, -80, -5))
