@@ -21,6 +21,11 @@ function LogError($Msg){ Write-Host "[!] ERROR: $Msg" -ForegroundColor Red }
 function LogWarn($Msg){ Write-Host "[!] WARNING: $Msg" -ForegroundColor Yellow }
 function LogInfo($Msg){ if(-not $Silent){ Write-Host "[i] $Msg" -ForegroundColor Cyan } }
 
+# Oldest Python the package installs on: the floor in pyproject.toml's
+# requires-python (tests/test_bootstrap_python.py checks that they agree). pip
+# refuses the package on anything older, so an older Python counts as missing.
+$MinPython = '3.11'
+
 # Test if a Python executable actually works (not just a Microsoft Store alias)
 function Test-PythonExecutable($PythonPath) {
     try {
@@ -39,10 +44,10 @@ function Test-PythonExecutable($PythonPath) {
         
         if ($result -and $result -match '^\d+\.\d+$') {
             $version = [version]$result
-            if ($version -ge [version]'3.10') {
+            if ($version -ge [version]$MinPython) {
                 return @{ 'working' = $true; 'version' = $result; 'path' = $PythonPath }
             } else {
-                LogWarn "Python $result found but version too old (need 3.10+)"
+                LogWarn "Python $result found but version too old (need $MinPython+)"
             }
         }
     } catch {
@@ -60,13 +65,10 @@ function Find-WorkingPython {
         # Specific Python versions in common locations
         "$env:LOCALAPPDATA\Programs\Python\Python312\python.exe",
         "$env:LOCALAPPDATA\Programs\Python\Python311\python.exe", 
-        "$env:LOCALAPPDATA\Programs\Python\Python310\python.exe",
         "C:\Program Files\Python312\python.exe",
         "C:\Program Files\Python311\python.exe",
-        "C:\Program Files\Python310\python.exe",
         "C:\Python312\python.exe",
         "C:\Python311\python.exe", 
-        "C:\Python310\python.exe",
         # Generic commands (might be Store aliases)
         "py",
         "python3", 
@@ -179,7 +181,7 @@ function Install-Python {
         LogWarn "Direct download installation failed: $($_.Exception.Message)"
     }
     
-    throw "All Python installation methods failed. Please install Python 3.10+ manually from python.org"
+    throw "All Python installation methods failed. Please install Python $MinPython+ manually from python.org"
 }
 
 # Ensure we have a working Python
