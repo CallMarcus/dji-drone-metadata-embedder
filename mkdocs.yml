@@ -16,7 +16,6 @@ nav:
   - Decision Table: decision-table.md
   - Recipes: recipes.md
   - Troubleshooting: troubleshooting.md
-  - Validation Tests: validation_tests.md
   - Development Roadmap: development_roadmap.md
   - How-to Guides:
       - Embed GPS: how-to/embed-gps.md
