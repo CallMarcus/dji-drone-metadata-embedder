@@ -572,6 +572,7 @@ function ghostKeys(ev) {
 // takeoff, and a note on the map says the heights are not final.
 const TERRAIN_POLL_MS = 250;
 const TERRAIN_SLOW_MS = 15000;
+const REVEAL_MAX_MS = 3000;
 let terrainReady = false;
 let terrainFailed = false;
 let terrainNote = null;
@@ -589,10 +590,11 @@ function watchTerrain() {
     settled = map.isSourceLoaded('terrain') ? settled + 1 : 0;
     if (settled >= 2) {
       terrainReady = true;
+      const reveal = hideHeights();
       map.setTerrain({ source: 'terrain', exaggeration: 1 });
       terrainRebuilds.forEach(rebuild => rebuild());
-      // A ghost view entered before now flies at the logged altitude.
-      if (ghost.active) firmGhostHeight(20);
+      if (ghost.active) ghostOnTerrain();
+      reveal();
       terrainNote.remove();
       return;
     }
@@ -606,6 +608,32 @@ function watchTerrain() {
     setTimeout(poll, TERRAIN_POLL_MS);
   };
   setTimeout(poll, TERRAIN_POLL_MS);
+}
+
+function hideHeights() {
+  // The ground rises on the next frame, but heights rebuilt for it take a
+  // worker round trip: until then the old ones would tear the path apart.
+  // Opacity, not visibility: a hidden layer's tiles are not rebuilt.
+  const prop = 'fill-extrusion-opacity';
+  const hidden = map.getStyle().layers.filter(l => l.type === 'fill-extrusion'
+    && (l.id.startsWith('sculpt-') || l.id.startsWith('airspace-')));
+  hidden.forEach(l => {
+    map.setPaintProperty(l.id, prop + '-transition', { duration: 0 });
+    map.setPaintProperty(l.id, prop, 0);
+  });
+  return () => {
+    const start = performance.now();
+    const poll = () => {
+      // Never for long: moving the map also keeps the sources loading.
+      if (performance.now() - start < REVEAL_MAX_MS
+          && !hidden.every(l => map.isSourceLoaded(l.source))) {
+        setTimeout(poll, 50);
+        return;
+      }
+      hidden.forEach(l => map.setPaintProperty(l.id, prop, l.paint[prop]));
+    };
+    setTimeout(poll, 50);
+  };
 }
 
 function terrainElevAt(lngLat) {
@@ -680,6 +708,16 @@ function groundRef(fl) {
 
 function takeoffElev(fl) {
   return groundRef(fl).elev;
+}
+
+function ghostOnTerrain() {
+  // Entered while the terrain was loading: at the logged altitude, and just
+  // lifted along with the ground the camera looks at. Jump, don't ease:
+  // easeTo ignores the pose's elevation and would keep that lift.
+  const elev = takeoffElev(ghost.flight);
+  if (elev) ghost.takeoffElev = elev;
+  applyPose(samplePose(ghost.flight, ghost.idx), 0);
+  if (!elev) firmGhostHeight(20);
 }
 
 function firmGhostHeight(tries) {

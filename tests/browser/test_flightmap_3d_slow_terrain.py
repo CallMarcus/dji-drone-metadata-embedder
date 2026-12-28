@@ -5,6 +5,7 @@ their heights are plain height above takeoff, and a note says so.
 """
 
 import json
+import math
 
 import pytest
 
@@ -37,8 +38,9 @@ _TILEJSON = json.dumps(
 class _HeldTerrain:
     """Holds terrain requests back until told what to answer."""
 
-    def __init__(self, hold):
+    def __init__(self, hold, dem):
         self._hold = hold
+        self._dem = dem
         self.held: list = []
 
     def __call__(self, route):
@@ -47,12 +49,11 @@ class _HeldTerrain:
         else:
             self._answer(route)
 
-    @staticmethod
-    def _answer(route):
+    def _answer(self, route):
         if route.request.url.endswith("tilejson.json"):
             route.fulfill(body=_TILEJSON, content_type="application/json")
         else:
-            route.fulfill(body=_dem_png(_GROUND_M), content_type="image/png")
+            route.fulfill(body=self._dem, content_type="image/png")
 
     def release(self):
         self._hold = lambda url: False
@@ -66,12 +67,12 @@ class _HeldTerrain:
             route.abort()
 
 
-def _open(serve_map, page, hold, slow_ms=15000) -> _HeldTerrain:
-    html = flights_to_3d_html([_flight("DJI_0001", 10.0, 20.0, [_AGL_M] * 5)], "trip")
+def _open(serve_map, page, hold, slow_ms=15000, lon=20.0, dem=None) -> _HeldTerrain:
+    html = flights_to_3d_html([_flight("DJI_0001", 10.0, lon, [_AGL_M] * 5)], "trip")
     declared = "const TERRAIN_SLOW_MS = 15000;"
     assert declared in html
     html = html.replace(declared, f"const TERRAIN_SLOW_MS = {slow_ms};")
-    terrain = _HeldTerrain(hold)
+    terrain = _HeldTerrain(hold, dem or _dem_png(_GROUND_M))
     serve_map(html, terrain_handler=terrain)
     page.wait_for_function(
         "() => typeof map !== 'undefined' && map && map.getLayer('sculpt-0-curtain')",
@@ -179,3 +180,56 @@ def test_ghost_view_entered_early_moves_onto_the_terrain(serve_map, page):
         polling=100,
         timeout=20000,
     )
+
+
+def test_ghost_camera_itself_ends_up_at_the_right_height(serve_map, page):
+    """The view looks at much higher ground than the takeoff's.
+
+    Raising the terrain lifts the point the camera looks at, and the camera
+    with it, so the pose has to be applied to the camera again.
+    """
+    tile = 360 / 2**12
+    cliff = tile * (math.floor((20.0 + 180) / tile) + 0.5) - 180
+    # Every sample is on the low side; sample 2 looks past the cliff.
+    terrain = _open(
+        serve_map,
+        page,
+        _tilejson_only,
+        lon=cliff - 0.003,
+        dem=_dem_png(200.0, 900.0),
+    )
+    page.evaluate("() => ghostEnter(0, 2)")
+    page.wait_for_function("() => !map.isMoving()", polling=100, timeout=10000)
+    terrain.release()
+    expect(page.locator(".map-note")).to_have_count(0, timeout=20000)
+    page.wait_for_timeout(1000)
+    height = page.evaluate("() => map.transform.getCameraAltitude()")
+    assert abs(height - (200.0 + _AGL_M)) < 3, height
+
+
+def test_path_is_hidden_until_it_fits_the_raised_terrain(serve_map, page):
+    """New heights reach the screen later than the new ground does."""
+    terrain = _open(serve_map, page, _tilejson_only)
+    page.evaluate(
+        """() => {
+      window.frames = [];
+      map.on('render', () => window.frames.push({
+        raised: map.getTerrain().exaggeration === 1,
+        shown: map.getPaintProperty('sculpt-0-ribbon', 'fill-extrusion-opacity') > 0,
+        built: map.isSourceLoaded('sculpt-0'),
+      }));
+    }"""
+    )
+    terrain.release()
+    page.wait_for_function(
+        "() => window.frames.some(f => f.raised)"
+        " && map.getPaintProperty('sculpt-0-ribbon', 'fill-extrusion-opacity') === 1"
+        " && map.getPaintProperty('sculpt-0-curtain', 'fill-extrusion-opacity')"
+        " === 0.35",
+        polling=100,
+        timeout=20000,
+    )
+    page.wait_for_timeout(300)
+    raised = [f for f in page.evaluate("() => window.frames") if f["raised"]]
+    assert not raised[0]["shown"]
+    assert next(f for f in raised if f["shown"])["built"]
