@@ -97,6 +97,36 @@ def test_implausible_offset_logs_warning(caplog):
     assert any("--tz-offset" in r.message for r in caplog.records)
 
 
+@pytest.mark.parametrize("late", [15, 30, 45])
+def test_file_saved_late_is_not_given_an_offset_no_timezone_uses(late, caplog):
+    """UTC-6, saved 15 to 45 minutes after landing: -06:15 to -06:45."""
+    first = datetime(2024, 6, 1, 9, 0, 0)
+    last = datetime(2024, 6, 1, 9, 5, 0)
+    mtime_utc = last + timedelta(hours=6, minutes=late)
+    assert estimate_utc_offset(first, last, mtime_utc) is None
+    assert f"-06:{late}" in caplog.text
+    assert "--tz-offset" in caplog.text
+
+
+def test_impossible_hypothesis_loses_to_a_real_one():
+    """A 15 minute clip saved at its end fits both quarter-hour boundaries;
+    only the end hypothesis gives an offset in use."""
+    first = datetime(2024, 6, 1, 14, 0, 0)
+    last = datetime(2024, 6, 1, 14, 15, 0)
+    mtime_utc = datetime(2024, 6, 1, 12, 15, 0)  # last - 2h; first gives +01:45
+    assert estimate_utc_offset(first, last, mtime_utc) == timedelta(hours=2)
+
+
+@pytest.mark.parametrize(
+    "hours", [-9.5, -3.5, -2.5, 3.5, 4.5, 5.5, 5.75, 6.5, 8.75, 9.5, 10.5, 12.75, 13.75]
+)
+def test_every_half_and_quarter_hour_zone_in_use_is_detected(hours):
+    offset = timedelta(hours=hours)
+    first = datetime(2024, 6, 1, 14, 0, 0)
+    last = datetime(2024, 6, 1, 14, 4, 0)
+    assert estimate_utc_offset(first, last, last - offset) == offset
+
+
 def test_extreme_real_offset_kept():
     """UTC+14 (Line Islands) is the real-world maximum and must survive."""
     first = datetime(2024, 6, 1, 14, 0, 0)

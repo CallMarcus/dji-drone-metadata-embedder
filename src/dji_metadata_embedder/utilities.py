@@ -15,9 +15,29 @@ logger = logging.getLogger(__name__)
 # (whole hours plus the :30 and :45 zones like India and Nepal).
 _QUARTER_HOUR = 15 * 60
 
-# Real-world UTC offsets span UTC-12 to UTC+14; a detected offset outside
-# +/-14h is proof the file mtime is not the recording time (#259).
-_MAX_PLAUSIBLE_OFFSET = timedelta(hours=14)
+# UTC offsets in use today, daylight saving included: every whole hour from
+# UTC-12 to UTC+14 plus the zones on a half or quarter hour. Any other detected
+# offset is proof the file mtime is not the recording time (#259). A fixed list,
+# because Windows has no system timezone database for zoneinfo to read.
+_REAL_OFFSETS = frozenset(
+    timedelta(hours=h)
+    for h in (
+        *range(-12, 15),
+        -9.5,  # Marquesas
+        -3.5,  # Newfoundland
+        -2.5,  # Newfoundland, summer
+        3.5,  # Iran
+        4.5,  # Afghanistan
+        5.5,  # India, Sri Lanka
+        5.75,  # Nepal
+        6.5,  # Myanmar, Cocos Islands
+        8.75,  # Eucla (Australia)
+        9.5,  # Central Australia
+        10.5,  # Central Australia, summer; Lord Howe Island
+        12.75,  # Chatham Islands
+        13.75,  # Chatham Islands, summer
+    )
+)
 
 # DJI SRT blocks carry an absolute wall-clock datetime on their own line, with
 # the milliseconds separated by either a comma (older firmware) or a dot
@@ -62,6 +82,13 @@ def parse_utc_offset(value: str | None) -> timedelta | None:
     return sign * timedelta(hours=hours, minutes=minutes)
 
 
+def _format_offset(offset: timedelta) -> str:
+    """``+05:30`` style, for messages."""
+    minutes = round(offset.total_seconds() / 60)
+    hours, rest = divmod(abs(minutes), 60)
+    return f"{'-' if minutes < 0 else '+'}{hours:02d}:{rest:02d}"
+
+
 def estimate_utc_offset(
     first_local: datetime,
     last_local: datetime,
@@ -74,38 +101,38 @@ def estimate_utc_offset(
     end of the recording, so both hypotheses are tested: for each anchor the
     raw offset ``anchor - file_mtime_utc`` is rounded to the nearest quarter
     hour (covering offsets such as UTC+5:30 and UTC+5:45), and the residual
-    distance from that boundary is kept. The hypothesis with the smaller
-    residual wins, since a genuine offset lands cleanly on a quarter hour.
+    distance from that boundary is kept. Hypotheses that give an offset no place
+    uses (say -06:30) are dropped; of the rest the smaller residual wins, since a
+    genuine offset lands cleanly on a quarter hour.
 
-    Returns ``None`` when the best hypothesis falls outside the plausible
-    UTC-12..UTC+14 range (clamped symmetrically to +/-14h): the mtime then
-    cannot be the recording time — typically reset by a zip or cloud transfer
-    (#259). Callers fall back to raw cue timestamps.
+    Returns ``None`` when neither hypothesis gives an offset in use: the mtime
+    then cannot be the recording time, typically because the file was saved
+    later or reset by a zip or cloud transfer (#259). Callers fall back to raw
+    cue timestamps.
 
     All three datetimes must be naive (``file_mtime_utc`` expressed in UTC).
 
     Re-implemented from the heuristic described in GPStitch
     (https://github.com/Romancha/GPStitch, GPLv3) — idea only, no code copied.
     """
-    best_offset = timedelta(0)
-    best_residual: float | None = None
+    candidates: list[tuple[float, timedelta]] = []
     for anchor in (first_local, last_local):
         raw = (anchor - file_mtime_utc).total_seconds()
         rounded = round(raw / _QUARTER_HOUR) * _QUARTER_HOUR
-        residual = abs(raw - rounded)
-        if best_residual is None or residual < best_residual:
-            best_residual = residual
-            best_offset = timedelta(seconds=rounded)
-    if abs(best_offset) > _MAX_PLAUSIBLE_OFFSET:
-        logger.warning(
-            "Timezone auto-detection failed: the file mtime does not match the "
-            "recording window (implied offset %+.1fh; real timezones are within "
-            "UTC-12..UTC+14). This is common after zip/cloud transfers. Pass "
-            "--tz-offset for absolute UTC times.",
-            best_offset.total_seconds() / 3600,
-        )
-        return None
-    return best_offset
+        candidates.append((abs(raw - rounded), timedelta(seconds=rounded)))
+    real = [c for c in candidates if c[1] in _REAL_OFFSETS]
+    if real:
+        # On a tie min() keeps the first, i.e. "mtime = recording start".
+        return min(real, key=lambda c: c[0])[1]
+    implied = min(candidates, key=lambda c: c[0])[1]
+    logger.warning(
+        "Timezone auto-detection failed: the file mtime does not match the "
+        "recording window (implied offset %s, which no timezone uses). This is "
+        "common after zip/cloud transfers or when the file was saved later. Pass "
+        "--tz-offset for absolute UTC times.",
+        _format_offset(implied),
+    )
+    return None
 
 
 def resolve_utc_offset(
