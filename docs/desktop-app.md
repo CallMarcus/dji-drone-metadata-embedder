@@ -9,6 +9,8 @@ The app follows your system's light or dark theme.
 
 ![The workspace](assets/gui/workspace-home.png)
 
+![The same workspace under a dark system theme](assets/gui/workspace-home-dark.png)
+
 ## Install
 
 **Windows:** download the installer
