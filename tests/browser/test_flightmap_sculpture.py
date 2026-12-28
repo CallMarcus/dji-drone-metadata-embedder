@@ -374,6 +374,19 @@ def test_height_converts_to_true_altitude_over_terrain(serve_map, page):
     assert max(hs) > 500, f"height was not converted to true altitude: {hs}"
 
 
+def _rebuild_until_tall(page) -> None:
+    """Rebuild the sculpture and wait for terrain-converted heights in the map.
+
+    setData() is asynchronous: a query straight after setSculptData() still
+    answers with the previous build, which is flat if the terrain was cold.
+    """
+    page.evaluate("() => setSculptData()")
+    page.wait_for_function(
+        "() => map.querySourceFeatures('sculpt-0').some(f => f.properties.hgt > 500)",
+        timeout=15000,
+    )
+
+
 def test_true_altitude_reaches_the_source(serve_map, page):
     """The converted heights must land in the map source, not just planksFor.
 
@@ -397,12 +410,7 @@ def test_true_altitude_reaches_the_source(serve_map, page):
     page.wait_for_function(
         "() => map.getTerrain() && map.areTilesLoaded()", timeout=20000
     )
-    page.evaluate("() => setSculptData()")
-    hs = page.evaluate(
-        "() => map.querySourceFeatures('sculpt-0').map(f => f.properties.hgt)"
-    )
-    assert hs, "no features in source"
-    assert max(hs) > 500, f"true altitude did not reach the source: {hs}"
+    _rebuild_until_tall(page)
 
 
 def _vis(page, layer="sculpt-0-curtain"):
@@ -516,13 +524,10 @@ def test_sculpt_settle_repopulates_a_wiped_source_within_budget(serve_map, page)
     page.wait_for_function(
         "() => map.getTerrain() && map.areTilesLoaded()", timeout=20000
     )
-    page.evaluate("() => setSculptData()")
-    hs_before = page.evaluate(
-        "() => map.querySourceFeatures('sculpt-0').map(f => f.properties.hgt)"
-    )
-    assert hs_before and max(hs_before) > 500, (
-        f"fixture was not warm before the wipe: {hs_before}"
-    )
+    _rebuild_until_tall(page)
+    # The terrain is warm now, so a load-time settle still pending ends on its
+    # next 250 ms tick. Let it finish, or it would refill the wiped source.
+    page.wait_for_timeout(300)
 
     page.evaluate(
         "() => map.getSource('sculpt-0')"
