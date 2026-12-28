@@ -34,6 +34,9 @@ if "rich" not in sys.modules:
         def update(self, *args, **kwargs):
             pass
 
+        def advance(self, *args, **kwargs):
+            pass
+
     class _StubRichHandler(logging.StreamHandler):
         """Minimal RichHandler stub: plain StreamHandler so setup_logging works."""
 
