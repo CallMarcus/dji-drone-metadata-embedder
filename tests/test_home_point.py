@@ -20,8 +20,11 @@ from dji_metadata_embedder.utilities import (
 
 # Variant 1: HOME(lat,lon) no space, no altitude
 SRT_V1 = "HOME(39.906206,116.391400) D=5.2m H=1.5m"
-# Variant 2: HOME (lat, lon, altm) leading space + altitude with trailing m
-SRT_V2 = "HOME (-58.847509, -34.232707, -57.98m), D 698.70m, H 85.80m,"
+# Variant 2: HOME (lon, lat, altm) leading space + altitude with trailing m
+SRT_V2 = (
+    "F/5.6, SS 400, ISO 100, EV 0, GPS (-58.851745, -34.237922, 15), "
+    "HOME (-58.847509, -34.232707, -57.98m), D 698.70m, H 85.80m,"
+)
 
 
 def test_parse_home_variant1_no_alt():
@@ -31,7 +34,7 @@ def test_parse_home_variant1_no_alt():
 
 def test_parse_home_variant2_with_alt():
     home = parse_home(SRT_V2)
-    assert home == Home(lat=-58.847509, lon=-34.232707, alt=-57.98)
+    assert home == Home(lat=-34.232707, lon=-58.847509, alt=-57.98)
 
 
 def test_parse_home_absent_returns_none():

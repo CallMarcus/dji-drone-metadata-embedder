@@ -31,14 +31,32 @@ HOME(39.906206,116.391400) D=5.2m H=1.5m
 ```
 
 **Fields:**
-- `GPS(lat,lon,alt)`: GPS coordinates and altitude
+- `GPS(lat,lon,alt)`: GPS coordinates and altitude (some models write the
+  longitude first, see below)
 - `BAROMETER(value)`: Barometric pressure reading
-- `HOME(lat,lon)`: Home point coordinates
+- `HOME(lat,lon)`: Home point coordinates, in the same order as `GPS`
 - `D`: Distance from home point
 - `H`: Height above home point
 
 > The HOME point is parsed only when `--extract-home` is passed (it is the
 > operator's launch location). When extracted it is subject to `--redact`.
+
+**Coordinate order.** The Mavic Pro writes the longitude first, in `GPS` and
+in `HOME`:
+
+```
+HOME(149.0251,-20.2532) 2017.08.05 14:11:51
+GPS(149.0251,-20.2533,16) BAROMETER:1.9
+ISO:100 Shutter:60 EV: Fnum:2.2
+```
+
+The parser picks the order for each cue:
+
+1. A number past ±90 can only be the longitude.
+2. Otherwise the longitude is first when `HOME(...)` is followed by a dotted
+   date, as above, or when the cue is in the compact layout (Format 2c).
+3. Anything else is read latitude first, like the Matrice 300. For the Avata 2
+   this has not been checked against a real file.
 
 ### Format 2b: Legacy-with-Unit (Matrice 300 lineage)
 
@@ -56,7 +74,7 @@ extracted as for Format 2.
 
 ### Format 2c: P4 RTK Compact Single-Line
 
-Used by: DJI Phantom 4 RTK, Phantom 4 Pro, and likely the Matrice
+Used by: DJI Phantom 4 RTK, Phantom 4 Pro, Mavic Mini, and likely the Matrice
 350 RTK / Matrice 30 enterprise lineage.
 
 ```
@@ -67,7 +85,7 @@ G.PRY (-24.4°, 0.0°, 110.4°)
 ```
 
 **Fields parsed today:**
-- `GPS (lat, lon, alt)` — note the space before `(` and integer altitude
+- `GPS (lon, lat, alt)` — longitude first; note the space before `(` and integer altitude
 - `F/N` → camera fnum (free-standing, not `[fnum:…]`)
 - `SS N` → camera shutter
 - `ISO N` → camera iso
@@ -102,7 +120,7 @@ G.PRY (-51.1°, 0.0°, -58.9°)
 
 **Fields parsed:**
 
-- `HOME` and `GPS` are **longitude, then latitude**, the opposite of every DJI family. Hemisphere letters set the sign (`W`/`S` negative); a leading minus is kept when there is no letter. `W: -117.-9605` normalises to `-117.9605`.
+- `HOME` and `GPS` are **longitude, then latitude**. Hemisphere letters set the sign (`W`/`S` negative); a leading minus is kept when there is no letter. `W: -117.-9605` normalises to `-117.9605`.
 - `GPS` altitude is metres, with or without an `m` suffix. It can be negative.
 - `ReH` is height above the home point (relative altitude).
 - `G.PRY (pitch, roll, yaw)` feeds the camera footprint (pitch negative = down, yaw = heading). Roll is ignored. `F.PRY` is the aircraft and is not stored.
@@ -113,7 +131,7 @@ G.PRY (-51.1°, 0.0°, -58.9°)
 
 `.ass` is also an ordinary subtitle format. A file with no `GPS(` token in its cues is treated as captions: `flightmap`, `map` and `embed` pass over it, and it does not count as the sidecar of the video beside it.
 
-A signed `HOME(lon, lat)` whose longitude is within ±90 and whose cue has none of the Autel markers (`GPS(W:)`, `ReH`, a broken decimal) is indistinguishable from DJI's latitude-first `HOME(lat, lon)` and is left as DJI. The published 2019 sample is not in that overlap: its longitude is past 90, and the GPS line carries hemisphere letters.
+A signed `HOME(lon, lat)` whose longitude is within ±90 and whose cue has none of the Autel markers (`GPS(W:)`, `ReH`, a broken decimal) goes through the DJI rules under Format 2: it is read longitude first when a dotted date follows it, and latitude first otherwise. The published 2019 sample is not in that overlap: its longitude is past 90, and the GPS line carries hemisphere letters.
 
 Some Autel firmware also writes this text into the MP4 as a subtitle track. That track is **not read**, and a video carrying it is refused with an error that says so: its clock is local time and ExifTool labels its gimbal angles in a different order, so reading it as an ordinary telemetry track would give wrong UTC times and camera directions. Use the `.ass` sidecar.
 
@@ -324,11 +342,11 @@ if new_format_match:
 | DJI Air 3S | Format 3b | FrameCnt + decimal units; `color_md: hlg`; MP4 carries `djmd`/`dbgi` streams |
 | DJI Mavic 3 Enterprise | Format 3 (variant) | `FrameCnt` counter with `rtk_flag` RTK precision data |
 | DJI Mavic 4 Pro | Format 3b | FrameCnt + decimal units; `[ct: N, tint: N]`; MP4 and `.LRF` carry `djmd`/`dbgi` streams (gimbal via bundled ExifTool config) |
-| DJI Mavic Pro | Format 2 | GPS function format |
+| DJI Mavic Pro | Format 2 | GPS function format, longitude first |
 | DJI Phantom 4 | Format 2 | GPS function format |
 | DJI Avata 2 | Format 2 | GPS function format with BAROMETER data |
 | DJI Matrice 300 RTK | Format 2b | Legacy-with-unit (`0.0M` altitude) |
-| DJI Phantom 4 RTK / P4P | Format 2c | P4 RTK compact single-line |
+| DJI Phantom 4 RTK / P4P | Format 2c | P4 RTK compact single-line, longitude first |
 | DJI Mavic Air 2 | Format 3a | One altitude, height above takeoff |
 | DJI FPV | Format 1 | May include additional flight data |
 | Autel EVO / EVO II | `.ass` sidecar | Longitude-first `HOME`/`GPS`; 2019 signed values and later hemisphere letters. Not yet checked against a real file |

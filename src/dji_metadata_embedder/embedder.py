@@ -17,6 +17,7 @@ from .utilities import (
     autel_ass_to_srt,
     is_autel_ass,
     is_gps_fix,
+    order_position,
     parse_autel_ass_text,
     parse_bracket_position,
     parse_home,
@@ -350,7 +351,8 @@ class DJIMetadataEmbedder:
                     lat = position.lat if position else None
                     lon = position.lon if position else None
 
-                    # Format 2: GPS(lat,lon,alt) — also tolerates a unit
+                    # Format 2: GPS(lat,lon,alt), or GPS(lon,lat,alt) on some
+                    # models (see order_position) — also tolerates a unit
                     # suffix on altitude (e.g. M300 emits ``GPS(lat,lon,0.0M)``)
                     # and an optional space between ``GPS`` and ``(`` used by
                     # the P4 RTK compact single-line family.
@@ -360,8 +362,11 @@ class DJIMetadataEmbedder:
                             telemetry_line,
                         )
                         if gps_match:
-                            lat = float(gps_match.group(1))
-                            lon = float(gps_match.group(2))
+                            lat, lon = order_position(
+                                float(gps_match.group(1)),
+                                float(gps_match.group(2)),
+                                telemetry_line,
+                            )
 
                     if lat is not None and lon is not None:
                         telemetry_data["gps_coords"].append((lat, lon))
