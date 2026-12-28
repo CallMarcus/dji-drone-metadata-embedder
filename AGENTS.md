@@ -28,7 +28,6 @@ src/dji_metadata_embedder/   Python package (CLI entry point: dji-embed)
 └── utils/                   ExifTool resolution + pinned provisioning
 gui/                         Avalonia desktop app + headless xunit.v3 tests
 tests/                       unit tests (pytest) — fast, run on every change
-validation_tests/            E2E tests
 samples/                     golden fixtures per DJI model
 docs/                        user + developer docs (MkDocs)
 tools/, scripts/             build/release/maintenance helpers

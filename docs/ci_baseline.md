@@ -48,15 +48,6 @@ reasons are:
 - The browser extra or Chromium isn't installed.
 - The test needs Windows, network access or real footage.
 
-## The validation suite is out of date
-
-`validation_tests/run_all_tests.py` predates the current checks, and it reports
-**0 of 5 categories passing** even with FFmpeg and ExifTool installed. It still
-looks for Python packages the project no longer uses (`piexif` and
-`ffmpeg-python`), and for footage in a fixed Windows folder. Don't read those
-failures as a problem with your change, and don't use the suite as a release
-check until it has been updated.
-
 ## What CI checks
 
 Every pull request runs `.github/workflows/ci.yml`:
