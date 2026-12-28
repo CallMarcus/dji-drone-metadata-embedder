@@ -103,7 +103,7 @@ def test_amsl_ceiling_settles_to_terrain_relative_height(serve_map, page):
     html = flights_to_3d_html([_flight()], "t", airspace_json=_overlay([zone]))
     serve_map(html, terrain_stub=100.0)
     _wait_layers(page)
-    # airspaceSettle re-samples once the 100 m DEM firms up: 250 - 100.
+    # The heights are rebuilt once the 100 m DEM arrives: 250 - 100.
     page.wait_for_function(
         "() => { const s = map.getSource('airspace-vol');"
         " if (!s) return false;"
