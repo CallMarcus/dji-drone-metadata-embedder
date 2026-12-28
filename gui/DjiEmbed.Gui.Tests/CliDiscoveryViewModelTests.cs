@@ -141,7 +141,9 @@ public class CliDiscoveryViewModelTests : IDisposable
         var cli = FakeCli.WriteEventStream(_dir, ["boom"], exitCode: 2);
         var vm = new CliDiscoveryViewModel(cli, () => { });
         await vm.LoadHelpCommand.ExecuteAsync(null);
-        Assert.Contains("dji-embed --help", vm.HelpText);
+        // The command differs per platform; the tests below pin each one.
+        Assert.Equal(CliDiscoveryViewModel.HelpFallbackFor(Platforms.Current, cli),
+            vm.HelpText);
     }
 
     [Fact]
