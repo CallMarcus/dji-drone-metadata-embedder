@@ -19,6 +19,7 @@ from .utilities import (
     is_gps_fix,
     parse_autel_ass_text,
     parse_home,
+    redact_telemetry_text,
     setup_logging,
 )
 from .utils import system_info
@@ -186,6 +187,15 @@ def _paired_subtitle(video_path: Path) -> Path | None:
     return None
 
 
+def _write_temp_srt(text: str) -> Path:
+    """Write *text* to a temporary ``.srt``. The caller deletes the file."""
+    fd, name = tempfile.mkstemp(prefix="djiembed-", suffix=".srt")
+    os.close(fd)
+    path = Path(name)
+    path.write_text(text, encoding="utf-8")
+    return path
+
+
 def _write_ass_as_srt(ass_path: Path) -> Path:
     """Render an Autel ``.ass`` sidecar to a temporary SubRip file.
 
@@ -193,14 +203,7 @@ def _write_ass_as_srt(ass_path: Path) -> Path:
     cue text is the drone's own lines (``\\N`` becomes a newline); the
     coordinates are not rewritten. The caller deletes the file.
     """
-    fd, name = tempfile.mkstemp(prefix="djiembed-", suffix=".srt")
-    os.close(fd)
-    path = Path(name)
-    path.write_text(
-        autel_ass_to_srt(ass_path.read_text(encoding="utf-8-sig")),
-        encoding="utf-8",
-    )
-    return path
+    return _write_temp_srt(autel_ass_to_srt(ass_path.read_text(encoding="utf-8-sig")))
 
 
 def discover_video_files(directory: Path) -> list[Path]:
@@ -602,6 +605,11 @@ class DJIMetadataEmbedder:
                 stream_maps = ["-map", "0", "-map", "-0:d", "-map", "1"]
                 subtitle_codec = "mov_text"
 
+            if self.redact != "none":
+                # The camera's own data and subtitle tracks can hold exact
+                # positions that can't be rewritten here, so leave them out.
+                stream_maps = ["-map", "0", "-map", "-0:d", "-map", "-0:s", "-map", "1"]
+
             # Audio sidecar is the third input (index 2); pull its audio stream
             # with -map 2:a. Keeping it last preserves the SRT's input index 1.
             inputs = ["-i", str(video_path), "-i", str(srt_path)]
@@ -622,6 +630,16 @@ class DJIMetadataEmbedder:
                 "-metadata:s:s:0",
                 "title=Telemetry Data",
             ]
+
+            if self.redact != "none":
+                # FFmpeg copies the source file's own location tags unless told
+                # otherwise. An empty value removes a tag.
+                for tag in (
+                    "location",
+                    "location-eng",
+                    "com.apple.quicktime.location.ISO6709",
+                ):
+                    cmd.extend(["-metadata", f"{tag}="])
 
             # Add GPS metadata if available
             if telemetry["first_gps"]:
@@ -818,11 +836,23 @@ class DJIMetadataEmbedder:
                 # (see embed_metadata_ffmpeg), so the "with metadata" output
                 # would silently lose the manufacturer's own embedded
                 # telemetry. Say so instead of staying quiet (issue #478).
-                if self.container != "mkv":
+                if self.container != "mkv" or self.redact != "none":
                     dji_tags = _dji_data_stream_tags(video_path)
                     if dji_tags:
                         streams = "/".join(dji_tags)
-                        if self.overwrite:
+                        if self.redact != "none":
+                            warning_msg = (
+                                f"{video_path.name} carries embedded DJI "
+                                f"telemetry ({streams}) with exact positions; "
+                                f"--redact {self.redact} leaves it out"
+                                + (
+                                    ". Overwrite mode replaces the original, so "
+                                    "this telemetry will be LOST."
+                                    if self.overwrite
+                                    else " of the copy."
+                                )
+                            )
+                        elif self.overwrite:
                             warning_msg = (
                                 f"{video_path.name} carries embedded DJI "
                                 f"telemetry ({streams}) that MP4 output cannot "
@@ -848,6 +878,16 @@ class DJIMetadataEmbedder:
                 else:
                     telemetry = self.parse_dji_srt(srt_path)
                 apply_redaction(telemetry, self.redact)
+                if self.redact != "none":
+                    # The subtitle track shows every position too, so mux a
+                    # redacted copy of it instead of the drone's own file.
+                    muxed_text = srt_path.read_text(encoding="utf-8", errors="replace")
+                    if pending_srt is not None:
+                        pending_srt.unlink(missing_ok=True)
+                    pending_srt = _write_temp_srt(
+                        redact_telemetry_text(muxed_text, self.redact)
+                    )
+                    srt_path = pending_srt
 
                 # Optionally parse DAT telemetry
                 dat_file = None

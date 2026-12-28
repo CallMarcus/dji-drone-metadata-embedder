@@ -5,6 +5,7 @@ a command line that FFmpeg itself refuses or that changes the footage.
 """
 
 import json
+import os
 import shutil
 import subprocess
 from pathlib import Path
@@ -103,3 +104,34 @@ def test_embed_adds_telemetry_and_leaves_the_footage_alone(
 def test_embed_writes_the_start_position(footage: Path) -> None:
     tags = _probe(_embed(footage))["format"]["tags"]
     assert tags["location"].startswith("+59.0000+018.0000")
+
+
+@pytest.mark.parametrize("container", ["mp4", "mkv"])
+@pytest.mark.parametrize("mode", ["drop", "fuzz"])
+def test_embed_redact_leaves_no_exact_position(
+    footage: Path, mode: str, container: str
+) -> None:
+    """Not in the subtitles, the tags, or tracks the source brought along."""
+    plain = footage / "DJI_0001.MP4"
+    tagged = footage.parent / "tagged.MP4"
+    _run(
+        *("ffmpeg", "-v", "error", "-i", plain, "-i", SAMPLE_SRT),
+        *("-map", "0", "-map", "1", "-c", "copy", "-c:s", "mov_text"),
+        *("-metadata", "location=+59.0001+018.0001/", tagged),
+    )
+    os.replace(tagged, plain)
+
+    video = _embed(footage, redact=mode, container=container)
+
+    probe = _probe(video)
+    kinds = [s["codec_type"] for s in probe["streams"]]
+    assert sorted(kinds) == ["audio", "subtitle", "video"]
+    everything = _subtitles(video) + json.dumps(probe)
+    assert "59.0001" not in everything
+    assert "18.0001" not in everything
+    assert "rel_alt: 2.0" in everything  # the rest of the telemetry survives
+    if mode == "drop":
+        assert "59.0" not in everything
+        assert not any("location" in tag.lower() for tag in probe["format"]["tags"])
+    else:
+        assert "[latitude: 59.000] [longitude: 18.000]" in everything
