@@ -87,16 +87,27 @@ internal static class FakeCli
     {
         if (IsWindows)
         {
+            // cmd splits unquoted arguments at commas and semicolons too, so
+            // swap those for placeholders before %1 is read, and back after.
+            // (It also splits at "=", which this substitution cannot replace.)
             // Redirect-first (`>> "f" echo x`), or an argument ending in a
             // digit would turn `echo x2>> f` into a stream-2 redirect.
             return WriteScript(dir, "@echo off\r\n"
-                + ":argloop\r\n"
                 + "if \"%~1\"==\"\" goto argdone\r\n"
-                + $">> \"{argsFile}\" echo %~1\r\n"
-                + "shift\r\n"
-                + "goto argloop\r\n"
+                + "set raw=%*\r\n"
+                + "set raw=%raw:,=#C#%\r\n"
+                + "set raw=%raw:;=#S#%\r\n"
+                + "call :record %raw%\r\n"
                 + ":argdone\r\n"
-                + EchoLinesCmd(stdoutLines) + "exit /b 0\r\n");
+                + EchoLinesCmd(stdoutLines) + "exit /b 0\r\n"
+                + ":record\r\n"
+                + "if \"%~1\"==\"\" exit /b 0\r\n"
+                + "set \"arg=%~1\"\r\n"
+                + "set \"arg=%arg:#C#=,%\"\r\n"
+                + "set \"arg=%arg:#S#=;%\"\r\n"
+                + $">> \"{argsFile}\" echo %arg%\r\n"
+                + "shift\r\n"
+                + "goto record\r\n");
         }
         return WriteScript(dir, "#!/bin/sh\n"
             + $"for a in \"$@\"; do printf '%s\\n' \"$a\" >> '{argsFile}'; done\n"
@@ -132,9 +143,10 @@ internal static class FakeCli
             + "sleep 30\n");
     }
 
+    // cmd's echo prints quotes as they are: doubling them would double them in
+    // the output and break the JSON.
     private static string EchoLinesCmd(IEnumerable<string> lines) =>
-        string.Concat(lines.Select(l =>
-            "echo " + l.Replace("\"", "\"\"") + "\r\n"));
+        string.Concat(lines.Select(l => "echo " + l + "\r\n"));
 
     private static string EchoLinesSh(IEnumerable<string> lines) =>
         string.Concat(lines.Select(l =>

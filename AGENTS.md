@@ -60,7 +60,7 @@ uv run mypy
 ```
 
 CI enforces all four on Linux and Windows (Python 3.11, 3.12 and 3.14) plus
-the GUI test suite. If you touched `gui/`, also run
+the GUI test suite on Linux and Windows. If you touched `gui/`, also run
 `dotnet test gui/DjiEmbed.Gui.sln`.
 
 ## Conventions
