@@ -373,7 +373,10 @@ if (map) {
     });
     photoHooks.addLayers();
     map.on('zoomend', rebuildSculpture);
-    sculptSettle();
+    map.on('sourcedata', ev => {
+      if (ev.sourceId === 'terrain' && ev.tile) terrainChanged();
+    });
+    terrainChanged();
     buildPanel();
     mountPlayback();
     if (fromDisk) {
@@ -958,33 +961,23 @@ function rebuildSculpture() {
   renderGaze();
 }
 
-function sculptSettle() {
-  // Cold DEM tiles make queryTerrainElevation answer 0, so the first build
-  // is a flat-mode approximation. Re-sample on a bounded timer and rebuild
-  // when the terrain firms up. 'idle' cannot be used: it parks under the
-  // load-time fitBounds ease (#372). areTilesLoaded() alone is not enough
-  // either -- it counts errored tiles as loaded and can flicker true before
-  // the DEM is usable -- so require a non-zero sample. A genuine sea-level
-  // takeoff is indistinguishable from "not loaded yet" and simply settles
-  // on the final pass. A partially warm DEM can also give mixed readings
-  // (inflated heights, or segments briefly dropped); the rebuild fixes it.
-  if (!(map.getTerrain && map.getTerrain())) return;
-  const probe = flights.find(fl => fl.pts && fl.agl);
-  if (!probe) return;
-  let tries = 20;
-  const retry = () => {
-    const e = takeoffElev(probe);
-    if ((typeof e === 'number' && e !== 0) || --tries <= 0) {
-      setSculptData();
-      // The load-time beam was built against cold tiles; it rides this same
-      // bounded retry rather than starting a second timer. During playback
-      // every sample change rebuilds it anyway.
-      renderGaze();
-      return;
-    }
-    setTimeout(retry, 250);
-  };
-  setTimeout(retry, 250);
+// --- Heights that depend on the terrain ---
+// A cold DEM tile makes queryTerrainElevation answer 0, so anything built
+// before its tile arrives is wrong: a segment over missing ground becomes a
+// spike as tall as the ground is high. Tiles arrive in any order and coarser
+// ones are later replaced, so no single reading says "done". Rebuild after
+// every DEM tile instead, at most once per TERRAIN_REBUILD_MS. 'idle' cannot
+// be used: it parks under the load-time fitBounds ease (#372).
+const TERRAIN_REBUILD_MS = 250;
+const terrainRebuilds = [() => { setSculptData(); renderGaze(); }];
+let terrainTimer = null;
+
+function terrainChanged() {
+  if (terrainTimer) return;
+  terrainTimer = setTimeout(() => {
+    terrainTimer = null;
+    terrainRebuilds.forEach(rebuild => rebuild());
+  }, TERRAIN_REBUILD_MS);
 }
 
 __GAZE_JS__

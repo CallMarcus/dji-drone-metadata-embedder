@@ -486,84 +486,58 @@ def test_ghost_mode_hides_sculpture_and_exit_restores_it(serve_map, page):
     assert _vis(page) == "visible"
 
 
-def test_sculpt_settle_repopulates_a_wiped_source_within_budget(serve_map, page):
-    """sculptSettle() must rebuild a wiped source with converted heights
-    inside its own 5 s retry budget.
+# Holds back every DEM tile except the takeoff's own, the way a slow connection
+# can. Coarser tiles wait too: MapLibre reads a parent tile when it has one. In the page, because a sleeping Playwright route
+# handler stalls every other request.
+_SLOW_DEM_JS = """
+(() => {
+  const realFetch = window.fetch;
+  window.fetch = async (input, init) => {
+    const url = typeof input === 'string' ? input : input.url;
+    const m = url.match(/mapterhorn\\.com\\/dem\\/(\\d+)\\/(\\d+)\\//);
+    if (m) {
+      const z = Number(m[1]);
+      const x = Math.floor((TAKEOFF_LON + 180) / 360 * 2 ** z);
+      if (z < 13 || x !== Number(m[2])) {
+        window.heldBack = (window.heldBack || 0) + 1;
+        await new Promise(r => setTimeout(r, 2500));
+      }
+    }
+    return realFetch(input, init);
+  };
+})();
+"""
 
-    This drives the loop deterministically rather than reproducing genuinely
-    cold DEM tiles: a real delayed-tile fixture (``time.sleep`` in the
-    Playwright route handler that serves DEM tiles) was tried first and
-    abandoned, because Playwright's sync route handlers share one dispatcher
-    thread, so sleeping in one stalls every other intercepted request on the
-    page -- reproducibly, across three runs, a single 3 s per-tile delay
-    stalled unrelated Playwright calls (e.g. a plain ``queryTerrainElevation``
-    evaluate) for ~40 s and blew past the loop's real 5 s wall-clock budget
-    before the delayed tile ever arrived, so the source stayed permanently
-    in flat mode and the "recovers from cold tiles" behaviour was never
-    actually observed. This test instead proves the loop runs, terminates,
-    and rebuilds once the terrain is already warm -- it does NOT prove it
-    recovers from genuinely cold tiles.
+
+def test_late_terrain_leaves_no_false_spikes(serve_map, page):
+    """A level flight over level ground is level, however tiles arrive.
+
+    A cold tile reads as 0 m. The takeoff's own tile used to end the settling,
+    so a segment over a tile still loading stayed drawn at takeoff elevation
+    plus AGL: a spike as tall as the ground is high.
     """
-    lat = 10.0
-    tile_lon = TILE_DEG * 1660
-    # Same longitudes and 600 m signal as
-    # test_height_converts_to_true_altitude_over_terrain: start_lon sits on
-    # the 600 m plateau, so a warm probe there reads a non-zero elevation --
-    # the same signal sculptSettle() itself uses to know it can stop
-    # retrying (a genuine 0 m reading is treated as still-cold).
-    start_lon = tile_lon + TILE_DEG * 1.75  # high side (plateau)
-    step = TILE_DEG * 0.12  # ~5 steps into the valley
+    # A z13 tile is four of these wide; start just inside one, fly into the next.
+    start_lon = TILE_DEG * (1660 + 3.5)
+    page.add_init_script(_SLOW_DEM_JS.replace("TAKEOFF_LON", repr(start_lon)))
     html = flights_to_3d_html(
-        [_flight("DJI_0001", lat, start_lon, [50.0] * 6, step=step)], "trip"
+        [_flight("DJI_0001", 10.0, start_lon, [50.0] * 7, step=TILE_DEG * 0.5)],
+        "trip",
     )
-    serve_map(html, terrain_steps=(0.0, 600.0))
+    serve_map(html, terrain_steps=(600.0, 600.0))
     page.wait_for_function(
-        "() => typeof map !== 'undefined' && map && map.getLayer('sculpt-0-curtain')",
+        "() => typeof map !== 'undefined' && map && map.getLayer('sculpt-0-curtain')"
+        " && window.heldBack && terrainElevAt(flights[0].pts[0]) > 500"
+        " && terrainElevAt(flights[0].pts[6]) > 500",
+        polling=100,
         timeout=20000,
     )
-    page.wait_for_function(
-        "() => map.getTerrain() && map.areTilesLoaded()", timeout=20000
+    page.wait_for_timeout(1000)
+    hs = page.evaluate(
+        "() => map.getSource('sculpt-0').serialize().data.features"
+        ".map(f => f.properties.hgt)"
     )
-    _rebuild_until_tall(page)
-    # The terrain is warm now, so a load-time settle still pending ends on its
-    # next 250 ms tick. Let it finish, or it would refill the wiped source.
-    page.wait_for_timeout(300)
-
-    page.evaluate(
-        "() => map.getSource('sculpt-0')"
-        ".setData({type: 'FeatureCollection', features: []})"
-    )
-    page.wait_for_function(
-        "() => map.querySourceFeatures('sculpt-0').length === 0", timeout=5000
-    )
-    # Close the residual race: the load-time settle's own terminal
-    # setSculptData() could in principle land in the narrow window between
-    # the wipe being observed as empty and sculptSettle() being called
-    # below, on a machine fast enough to close that gap. Wait a beat and
-    # re-check zero so a stray tick like that fails loudly here instead of
-    # silently repopulating the source for the wrong reason.
-    page.wait_for_timeout(300)
-    assert page.evaluate("() => map.querySourceFeatures('sculpt-0').length") == 0
-
-    page.evaluate("() => sculptSettle()")
-    # On this warm fixture the real rebuild lands on the settle's first
-    # tick (~250-350 ms observed), so 2500 ms is generous headroom for
-    # that -- but it is well short of the ~5 s the loop would take if it
-    # had to burn all 20 retries. That gap matters: a regression that broke
-    # the `e !== 0` cold-detection branch would still repopulate eventually
-    # via exhaustion, just not inside this bound. So this asserts the
-    # rebuild arrived far too fast for the retry countdown to have been
-    # needed, not merely that it happened within the loop's own ceiling.
-    page.wait_for_function(
-        "() => map.querySourceFeatures('sculpt-0').length > 0", timeout=2500
-    )
-    hs_after = page.evaluate(
-        "() => map.querySourceFeatures('sculpt-0').map(f => f.properties.hgt)"
-    )
-    assert hs_after, "settle did not repopulate the source"
-    assert max(hs_after) > 500, (
-        f"settle rebuilt without converting to true altitude: {hs_after}"
-    )
+    assert len(hs) == 6
+    assert max(hs) < 60, f"false spikes: {hs}"
 
 
 def test_ghost_exit_respects_a_disabled_sculpture(serve_map, page):

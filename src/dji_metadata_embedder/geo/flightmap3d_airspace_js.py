@@ -22,8 +22,8 @@ AGL is the flat view's known approximation. A zone with no stated ceiling
 (or a computed height at/below the surface, where fill-extrusion cannot
 draw) renders as a draped footprint — never an invented volume.
 
-Cold DEM tiles read as elevation 0 (see sculptSettle), so AMSL heights
-re-sample on the same bounded-timer pattern once terrain firms up.
+Cold DEM tiles read as elevation 0 (see terrainChanged), so AMSL heights are
+rebuilt whenever a terrain tile arrives.
 """
 
 from __future__ import annotations
@@ -99,27 +99,6 @@ function applyAirspaceVisibility() {
 function hasAmslVolume() {
   return airspace.zones.some(
     z => z.upper_m != null && z.upper_ref === 'AMSL');
-}
-
-function airspaceSettle() {
-  // Cold DEM tiles answer elevation 0, so the first AMSL height pass can
-  // be sea-level based. Bounded retry, same shape as sculptSettle — and a
-  // genuine sea-level zone simply settles on the final pass.
-  if (!(map.getTerrain && map.getTerrain())) return;
-  const amsl = airspace.zones.find(
-    z => z.upper_m != null && z.upper_ref === 'AMSL');
-  if (!amsl) return;
-  const probe = zoneCentroid(amsl.polygons[0]);
-  let tries = 20;
-  const retry = () => {
-    const e = terrainElevAt(probe);
-    if ((typeof e === 'number' && e !== 0) || --tries <= 0) {
-      setAirspaceData();
-      return;
-    }
-    setTimeout(retry, 250);
-  };
-  setTimeout(retry, 250);
 }
 
 function mountAirspacePanel() {
@@ -206,7 +185,10 @@ if (map) {
         });
       });
     mountAirspacePanel();
-    airspaceSettle();
+    if (hasAmslVolume()) {
+      terrainRebuilds.push(setAirspaceData);
+      terrainChanged();
+    }
   });
 }
 """
