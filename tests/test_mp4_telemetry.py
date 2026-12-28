@@ -377,8 +377,8 @@ def test_extraction_argv_pins_quicktime_dates_to_utc(monkeypatch, tmp_path):
     # Parrot records carry no wall-clock time, so ExifTool synthesises
     # GPSDateTime from CreateDate + SampleTime and, without this option,
     # treats CreateDate as *local* time: a UTC+2 machine read an Anafi clip
-    # two hours early (#323). DJI streams carry their own GPSDateTime and
-    # ignore the option.
+    # two hours early (#323). So do most DJI drones; the few streams with
+    # their own GPSDateTime ignore the option.
     seen: list[list[str]] = []
 
     def fake_run(args):

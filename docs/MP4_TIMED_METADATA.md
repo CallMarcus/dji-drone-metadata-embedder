@@ -52,16 +52,33 @@ supported model. To use a specific binary instead, set
 
 ## What you get
 
-`GPSDateTime` in a DJI stream is true UTC, so GPX/CoT timestamps, CSV
-`datetime_utc`, and `verify-sun` are correct without any timezone guessing.
-The Neo 2 stream is the exception: it carries no clock of its own, so
-ExifTool takes the file's `CreateDate` plus each sample's offset. That is
-still UTC, but `CreateDate` has whole seconds, so the clip can start up to a
-second early. On the clips we checked, the Neo 2's SRT clock was an hour
-off local time while the video's clock was correct UTC.
-Parrot records carry no wall-clock time; their UTC is the file's QuickTime
-`CreateDate` (UTC by specification) plus each sample's offset, so a wrong
-camera clock shifts the whole clip by the same amount.
+GPX/CoT timestamps, CSV `datetime_utc` and `verify-sun` use UTC without any
+timezone guessing. Where that UTC comes from depends on the model:
+
+| Models | Source of the time | Slow-motion clips |
+|--------|--------------------|-------------------|
+| Mavic 3 Pro, Mavic 3 Cine, Matrice 4E, Osmo Action 4/5/6, Osmo 360 | a GPS date and time in every record | uses the recorded time |
+| Air 3, Air 3S, Mavic 4 Pro, Avata 2, Neo, Neo 2, Lito X1 | the file's `CreateDate` plus the time elapsed in the clip | corrected with the stream's own `TimeStamp` |
+| Mini 4 Pro, Mini 5 Pro, Mavic 3, Matrice 30 | the file's `CreateDate` plus the time elapsed in the clip | **times are stretched** |
+| Parrot Anafi | the file's `CreateDate` plus the time elapsed in the clip | not checked |
+
+The table follows the tags ExifTool 13.69 defines for each model; not every
+model has been checked on footage.
+
+`CreateDate` is UTC by the QuickTime specification, but it has whole seconds,
+so a clip timed from it can start up to a second early. A wrong camera clock
+shifts the whole clip by the same amount. On the clips we checked, the Neo 2's
+SRT clock was an hour off local time while the video's `CreateDate` was
+correct UTC.
+
+ExifTool counts the elapsed time in playback seconds. A 10-second shot saved
+as 8x slow motion plays for 80 seconds, so its last point would be 70 seconds
+late and speeds worked out from the times 8x too low. `dji-embed` corrects
+this where the stream has a clock that runs on real time. The models marked
+"stretched" have none that ExifTool can read: the start time is right and the
+rest of the clip runs slow. If there is an `.SRT` for such a clip, use that
+instead.
+
 Field coverage varies by model (e.g. Air 3S includes gimbal angles; Mini 5 Pro
 and Neo 2 are GPS + altitude only). CSV from an MP4 fills geo/altitude/`datetime_utc`/solar
 columns; SRT-only camera columns (iso, shutter, …) stay blank.
