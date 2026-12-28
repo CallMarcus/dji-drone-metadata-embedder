@@ -131,6 +131,15 @@ def test_djmd_only_clip_treats_missing_gimbal_as_level(tmp_path, monkeypatch):
     assert r.gimbal["video"] == 1 and "no gimbal data" not in warn.text()
 
 
+def test_macos_metadata_files_are_not_clips(tmp_path):
+    _clip(tmp_path, "DJI_0001.MP4", series(20, with_dt=True))
+    (tmp_path / "._DJI_0001.MP4").write_bytes(b"\x00\x05\x16\x07")
+    warn = Warnings()
+    r = tl.build_timeline(tmp_path, warn=warn, probe=_probe(fail=("._DJI_0001.MP4",)))
+    assert [c.facts.path.name for c in r.clips] == ["DJI_0001.MP4"]
+    assert r.omitted == 0 and "left off" not in warn.text()
+
+
 def test_undecodable_model_is_named_not_blamed_on_the_version(tmp_path, monkeypatch):
     _clip(tmp_path, "DJI_0080_D.MP4")
 
