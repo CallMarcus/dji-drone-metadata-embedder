@@ -137,14 +137,15 @@ def test_html_hover_previews_are_off_by_default():
     # popup's details and link. Markers now bind only the click popup at
     # creation; the tooltip binding lives solely in the opt-in toggle path.
     html = photos_to_html(POINTS, title="t")
-    # Exactly two binding sites, both behind the opt-in: the toggle path,
-    # and the popupclose rebind of the one marker popupopen unbound (#532)
-    # — which is guarded by the toggle's own state flag. The dot keeps
-    # `unbindTooltip(` from matching as a substring.
-    assert html.count(".bindTooltip(") == 2
+    # One helper binds, called from exactly two places, both behind the
+    # opt-in: the toggle path, and the popupclose rebind of the one marker
+    # popupopen unbound (#532), which is guarded by the toggle's own state
+    # flag. The dot keeps `unbindTooltip(` from matching as a substring.
+    assert html.count(".bindTooltip(") == 1
+    assert html.count("bindHover(") == 2
     match = re.search(r"function setHoverPreviews\(on\) \{(.*?)\n\}", html, re.DOTALL)
     assert match, "setHoverPreviews function not found"
-    assert ".bindTooltip(" in match.group(1)
+    assert "bindHover(" in match.group(1)
     assert "if (!hoverPreviewsOn" in html  # the rebind's guard
 
 
@@ -155,10 +156,10 @@ def test_html_hover_toggle_binds_and_unbinds():
     match = re.search(r"function setHoverPreviews\(on\) \{(.*?)\n\}", html, re.DOTALL)
     assert match
     body = match.group(1)
-    assert "bindTooltip(" in body
-    # The options moved into a shared const (#532) so the popupclose
-    # rebind can never drift from the toggle's binding.
-    assert "TOOLTIP_OPTS" in body
+    # Binding lives in one shared helper (#532) so the popupclose rebind
+    # can never drift from the toggle's binding.
+    assert "bindHover(" in body
+    assert "marker.bindTooltip(" in html
     assert "sticky: true" in html
     assert "unbindTooltip(" in body
 
