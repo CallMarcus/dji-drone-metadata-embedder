@@ -99,6 +99,18 @@ def _ground_drawn(page) -> float:
     )
 
 
+_VIEW_JS = """() => {
+  const box = map.getCanvas().getBoundingClientRect();
+  return {
+    zoom: map.getZoom(), pitch: map.getPitch(),
+    onScreen: flights[0].pts.every(p => {
+      const at = map.project([p[0], p[1]]);
+      return at.x >= 0 && at.y >= 0 && at.x <= box.width && at.y <= box.height;
+    }),
+  };
+}"""
+
+
 def _assert_level(page) -> None:
     heights = page.evaluate(_DRAWN_JS)
     assert len(heights) == 4
@@ -182,7 +194,7 @@ def test_ghost_view_entered_early_moves_onto_the_terrain(serve_map, page):
     )
 
 
-def test_ghost_camera_itself_ends_up_at_the_right_height(serve_map, page):
+def test_ghost_view_entered_early_ends_up_like_one_entered_late(serve_map, page):
     """The view looks at much higher ground than the takeoff's.
 
     Raising the terrain lifts the point the camera looks at, and the camera
@@ -198,6 +210,7 @@ def test_ghost_camera_itself_ends_up_at_the_right_height(serve_map, page):
         lon=cliff - 0.003,
         dem=_dem_png(200.0, 900.0),
     )
+    before = page.evaluate(_VIEW_JS)
     page.evaluate("() => ghostEnter(0, 2)")
     page.wait_for_function("() => !map.isMoving()", polling=100, timeout=10000)
     terrain.release()
@@ -205,6 +218,16 @@ def test_ghost_camera_itself_ends_up_at_the_right_height(serve_map, page):
     page.wait_for_timeout(1000)
     height = page.evaluate("() => map.transform.getCameraAltitude()")
     assert abs(height - (200.0 + _AGL_M)) < 3, height
+    # What the camera looks at counts too: MapLibre picks its tiles by it,
+    # and a point far below ground leaves holes in the view.
+    assert abs(page.evaluate("() => map.transform.elevation") - 200.0) < 3
+
+    page.evaluate("() => ghostExit()")
+    page.wait_for_function("() => ghost.saved === null", polling=100, timeout=10000)
+    after = page.evaluate(_VIEW_JS)
+    assert after["onScreen"], after
+    assert abs(after["zoom"] - before["zoom"]) < 0.1, (before, after)
+    assert abs(after["pitch"] - before["pitch"]) < 1, (before, after)
 
 
 def test_path_is_hidden_until_it_fits_the_raised_terrain(serve_map, page):
@@ -232,4 +255,7 @@ def test_path_is_hidden_until_it_fits_the_raised_terrain(serve_map, page):
     page.wait_for_timeout(300)
     raised = [f for f in page.evaluate("() => window.frames") if f["raised"]]
     assert not raised[0]["shown"]
-    assert next(f for f in raised if f["shown"])["built"]
+    first_shown = next(i for i, f in enumerate(raised) if f["shown"])
+    # Not just that frame: a late terrain tile may already have started the
+    # next rebuild by then.
+    assert any(f["built"] for f in raised[: first_shown + 1]), raised

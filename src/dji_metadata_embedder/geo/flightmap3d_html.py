@@ -593,7 +593,7 @@ function watchTerrain() {
       const reveal = hideHeights();
       map.setTerrain({ source: 'terrain', exaggeration: 1 });
       terrainRebuilds.forEach(rebuild => rebuild());
-      if (ghost.active) ghostOnTerrain();
+      if (ghost.active) ghostOnTerrain(20);
       reveal();
       terrainNote.remove();
       return;
@@ -710,14 +710,22 @@ function takeoffElev(fl) {
   return groundRef(fl).elev;
 }
 
-function ghostOnTerrain() {
+function ghostOnTerrain(tries) {
   // Entered while the terrain was loading: at the logged altitude, and just
-  // lifted along with the ground the camera looks at. Jump, don't ease:
-  // easeTo ignores the pose's elevation and would keep that lift.
-  const elev = takeoffElev(ghost.flight);
+  // lifted along with the ground the camera looks at. That ground can now be
+  // above the drone, and a pose worked out from there looks at a point far
+  // below the surface, so start from the takeoff's ground. Jump, don't ease:
+  // easeTo ignores the pose's elevation and would keep the lift.
+  const fl = ghost.flight;
+  const elev = takeoffElev(fl);
   if (elev) ghost.takeoffElev = elev;
-  applyPose(samplePose(ghost.flight, ghost.idx), 0);
-  if (!elev) firmGhostHeight(20);
+  map.jumpTo({ elevation: elev || 0 });
+  applyPose(samplePose(fl, ghost.idx), 0);
+  if (elev || tries <= 1) return;
+  // The takeoff's own tile is not in yet (or it is at sea level).
+  setTimeout(() => {
+    if (ghost.active && ghost.flight === fl) ghostOnTerrain(tries - 1);
+  }, 250);
 }
 
 function firmGhostHeight(tries) {
