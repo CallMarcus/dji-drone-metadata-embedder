@@ -41,6 +41,8 @@ PHOTO_CSS = """  .photo-popup img { max-width: 260px; height: auto; display: blo
   .photo-popup .photo-credit { opacity: .75; font-size: 90%; }
   .photo-popup .photo-nopreview { opacity: .75; font-size: 90%; }
   .photo-tooltip img { max-width: 160px; height: auto; display: block; margin-bottom: 2px; }
+  /* The arrow stays on the pin when the preview is moved sideways. */
+  .photo-hover::before { margin-left: calc(-6px - var(--hover-shift, 0px)); }
   /* The hover-previews toggle (issue #345) borrows the layer-control card. */
   .hover-control { padding: 5px 8px; font: 12px/1.4 sans-serif; }
   .hover-control label { cursor: pointer; user-select: none; }
@@ -342,12 +344,39 @@ const writeHoverPref = on => {
 };
 const allMarkers = [];
 let hoverPreviewsOn = false;
-const TOOLTIP_OPTS = { sticky: true, direction: 'top' };
+// Leaflet puts a tooltip on the side it is told to, also where that runs
+// past the edge of the map and cuts the preview off. This one goes below the
+// pin when there is no room above, and moves sideways to stay on the map.
+// _setPosition is where Leaflet places it, on opening and on every mouse move.
+const EDGE_GAP = 4;
+const HoverTooltip = L.Tooltip.extend({
+  _setPosition(pos) {
+    const box = this._container;
+    const at = this._map.layerPointToContainerPoint(pos);
+    const size = this._map.getSize();
+    // 6 px is the arrow; if neither side fits, the roomier one wins.
+    const fitsAbove = at.y >= box.offsetHeight + 6 + EDGE_GAP;
+    const above = fitsAbove || at.y >= size.y - at.y;
+    this.options.direction = above ? 'top' : 'bottom';
+    L.Tooltip.prototype._setPosition.call(this, pos);
+    const left = at.x - box.offsetWidth / 2;
+    const over = left + box.offsetWidth + EDGE_GAP - size.x;
+    const shift = Math.round(
+      left < EDGE_GAP ? EDGE_GAP - left : Math.min(0, -over));
+    if (shift) {
+      L.DomUtil.setPosition(box, L.DomUtil.getPosition(box).add([shift, 0]));
+    }
+    box.style.setProperty('--hover-shift', shift + 'px');
+  }
+});
+const bindHover = (marker, f) => marker.bindTooltip(
+  new HoverTooltip({ sticky: true, className: 'photo-hover' })
+    .setContent(() => buildTooltip(f)));
 function setHoverPreviews(on) {
   hoverPreviewsOn = on;
   for (const [marker, f] of allMarkers) {
     if (on) {
-      marker.bindTooltip(() => buildTooltip(f), TOOLTIP_OPTS);
+      bindHover(marker, f);
     } else {
       marker.unbindTooltip();
     }
@@ -392,7 +421,7 @@ map.on('popupclose', e => {
   // other marker still has its tooltip.
   if (!hoverPreviewsOn || !src || !src.getTooltip || src.getTooltip()) return;
   const entry = allMarkers.find(pair => pair[0] === src);
-  if (entry) src.bindTooltip(() => buildTooltip(entry[1]), TOOLTIP_OPTS);
+  if (entry) bindHover(src, entry[1]);
 });"""
 )
 
