@@ -34,8 +34,9 @@ public class FlowProgressAndWarningsTests : IDisposable
             previewAvailable: static () => false);
 
     /// <summary>A sliding progress bar redraws the window on every frame,
-    /// also while it is hidden: after a map run the app kept a quarter of a
-    /// processor core busy on macOS. So only a visible one may slide.</summary>
+    /// also while it is hidden: once a folder had been read, the bar for that
+    /// kept the app busy at 14 % of a processor core on a Mac, against 1.4 %
+    /// without it. So only a visible one may slide.</summary>
     [AvaloniaFact]
     public async Task Hidden_progress_bars_do_not_keep_sliding()
     {
@@ -71,7 +72,7 @@ public class FlowProgressAndWarningsTests : IDisposable
         AssertOnlyVisibleBarsSlide(0);
         vm.Total = null;
         AssertOnlyVisibleBarsSlide(1);
-        // A map run reports no total, so it is still unknown at the end.
+        // A run that never reported a total still has none at the end.
         vm.Step = FlowStep.Done;
         AssertOnlyVisibleBarsSlide(0);
         vm.Step = FlowStep.Failed;
