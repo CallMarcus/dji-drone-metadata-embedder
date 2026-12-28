@@ -13,8 +13,8 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from itertools import pairwise
 from pathlib import Path
-from urllib.request import urlopen
 
+from ..utils.tls import urlopen
 from .airspace import AirspaceReport, evaluate, fetch_zones
 from .airspace.jurisdiction import resolve_jurisdiction
 from .geometry import haversine_m

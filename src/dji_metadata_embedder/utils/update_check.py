@@ -20,9 +20,10 @@ import platform
 import re
 import sys
 from pathlib import Path
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from .provision import EXIFTOOL_VERSION, tools_dir
+from .tls import urlopen
 
 logger = logging.getLogger(__name__)
 

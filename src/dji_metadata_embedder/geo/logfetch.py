@@ -13,8 +13,9 @@ import logging
 import secrets
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
+from ..utils.tls import urlopen
 from .flightlog import _COLUMN_SPEC, FlightLogError, _tokens, parse_flight_log
 
 logger = logging.getLogger(__name__)
