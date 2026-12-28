@@ -13,7 +13,8 @@ reuses a few identifiers for different ultralight fields. Pieces sharing
 an identifier AND the same published attributes merge into one multi-
 polygon zone; different zones under one identifier are kept apart with
 the publisher's GUID appended, so none is dropped by the overlay's
-(feed, identifier) dedupe.
+(feed, identifier) dedupe. Where the publisher gives no GUID either, the
+suffix is a hash of the published attributes and says so.
 
 Layer 3 (ZGUAS_Urbano) is deliberately not fetched: it is four territory-
 wide polygons carrying one reminder ("check whether the flight area is an
@@ -30,6 +31,7 @@ the AIP is normative.
 
 from __future__ import annotations
 
+import hashlib
 import html
 import json
 import re
@@ -214,6 +216,16 @@ class _Piece:
         )
 
 
+def _no_guid_suffix(piece: _Piece) -> str:
+    """Stand-in for a missing GUID, stable across parses and feed order.
+
+    Zones under one identifier differ in ``key`` by construction, so its hash
+    tells them apart. Labelled, so nobody looks it up as ENAIRE's own id.
+    """
+    digest = hashlib.sha256(repr(piece.key).encode("utf-8")).hexdigest()
+    return f"no GUID, {digest[:8]}"
+
+
 def _piece(feat: object, where: str) -> _Piece:
     if not isinstance(feat, dict):
         raise AirspaceError(f"{where}: not an object")
@@ -325,13 +337,11 @@ def parse_enaire(raw: bytes, source: SourceInfo) -> list[Zone]:
                 zone_id = ident
             else:
                 # min() keeps the suffix independent of publisher order.
-                guid = min(piece.guid for piece in group)
-                if not guid:
-                    raise AirspaceError(
-                        f"{source.feed}: identifier {ident!r} is published for "
-                        "different zones without a GFID/OBJECTID to tell them apart"
-                    )
-                zone_id = f"{ident} [{guid}]"
+                guids = [piece.guid for piece in group if piece.guid]
+                # Parsing is all-or-nothing, so raising over a missing GUID
+                # would blank every flight whose box reaches the zone.
+                suffix = min(guids) if guids else _no_guid_suffix(first)
+                zone_id = f"{ident} [{suffix}]"
             zones.append(
                 Zone(
                     identifier=zone_id,

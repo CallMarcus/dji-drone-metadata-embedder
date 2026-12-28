@@ -186,10 +186,41 @@ def _many(*props_list: dict) -> bytes:
     ).encode()
 
 
-def test_split_zones_without_a_guid_cannot_be_told_apart():
+def test_split_zones_without_a_guid_are_all_kept():
+    """One nameless part must not blank the feed for the whole flight."""
     base = {"identifier": "X1", "type": "CONDITIONAL"}
-    with pytest.raises(AirspaceError, match="tell them apart"):
-        parse_enaire(_many({**base, "name": "A"}, {**base, "name": "B"}), SRC)
+    a = {**base, "name": "A"}
+    b = {**base, "name": "B"}
+    c = {**base, "name": "C", "GFID": "{CCCC0003}"}
+    other = {"identifier": "Y1", "type": "PROHIBITED", "GFID": "{DDDD0004}"}
+    seen = []
+    for order in ((a, b, c, other), (other, c, b, a)):
+        zones = parse_enaire(_many(*order), SRC)
+        seen.append({z.name: z.identifier for z in zones})
+    ids = seen[0]
+    assert set(ids) == {"A", "B", "C", "Y1"}
+    assert ids["A"].startswith("X1 [no GUID, ")
+    assert ids["B"].startswith("X1 [no GUID, ")
+    assert ids["A"] != ids["B"]
+    assert ids["C"] == "X1 [CCCC0003]"
+    assert ids["Y1"] == "Y1"
+    assert seen[0] == seen[1]
+
+
+def test_a_merged_zone_uses_the_guid_of_the_part_that_has_one():
+    base = {"identifier": "X1", "type": "CONDITIONAL"}
+    zones = parse_enaire(
+        _many(
+            {**base, "name": "A"},
+            {**base, "name": "A", "GFID": "{AAAA0001}"},
+            {**base, "name": "B", "GFID": "{BBBB0002}"},
+        ),
+        SRC,
+    )
+    assert {z.name: z.identifier for z in zones} == {
+        "A": "X1 [AAAA0001]",
+        "B": "X1 [BBBB0002]",
+    }
 
 
 def test_pieces_with_different_windows_stay_separate_zones():
