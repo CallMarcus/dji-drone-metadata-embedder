@@ -6,6 +6,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from ..utilities import parse_bracket_position
+
 logger = logging.getLogger(__name__)
 
 
@@ -314,7 +316,7 @@ def validate_srt_format(srt_path: Path, lenient: bool = True) -> dict[str, Any]:
             tele_line = " ".join(lines[2:])
 
             # Detect format
-            if "[latitude:" in tele_line and "[longitude:" in tele_line:
+            if parse_bracket_position(tele_line) is not None:
                 if "<font" in tele_line:
                     format_votes["html_extended"] += 1
                 else:

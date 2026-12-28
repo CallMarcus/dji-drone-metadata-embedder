@@ -173,8 +173,9 @@ Every command accepts `--help` for its options.
 - Photos without GPS are skipped and counted; `-v` lists which ones.
   Phones/drones only geotag when location was enabled at capture time.
 - Supported drones include Mini 3/4/5 Pro, Air 3/3S, Avata 2/360, Neo 2,
-  Mavic 3 Enterprise, Matrice 300, Phantom 4 RTK. Action-camera GPS also
-  maps: GoPro Hero 5–11, 13 and Max (Hero 12 has no GPS). Insta360 and
+  Mavic 2 Pro/Zoom, Mavic Air 2, Air 2S, Mavic 3 Enterprise, Matrice 300,
+  Phantom 4 RTK. Action-camera GPS also maps: GoPro Hero 5–11,
+  13 and Max (Hero 12 has no GPS). Insta360 and
   DJI Osmo Action are wired up the same way but untested on real files,
   and they record GPS only with a GPS remote or the phone app, so do not
   promise a user they will work. Photo mapping works for **any** GPS-tagged

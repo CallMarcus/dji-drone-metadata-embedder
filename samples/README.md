@@ -41,6 +41,14 @@ Each directory contains a complete set of test files:
 - **Features**: GPS, altitude, camera settings; the MP4 and `.LRF` carry embedded `djmd`/`dbgi` streams incl. gimbal angles
 - **GPS**: Stockholm, Sweden area (redacted coordinates); footage courtesy of DJI Stockholm
 
+### `mavic2pro/` - DJI Mavic 2 Pro Format
+- **Format**: HTML-style SRT with the `longtitude` spelling and one `[altitude: N]`, above sea level
+- **GPS**: Stockholm, Sweden area; synthetic positions and altitudes in the layout of a real file
+
+### `air2s/` - DJI Air 2S / Mavic Air 2 Format
+- **Format**: HTML-style SRT (`SrtCnt`) with one `[altitude: N]`, height above takeoff
+- **GPS**: Stockholm, Sweden area; synthetic positions and altitudes in the layout of a real file
+
 ### `Avata360/` - DJI Avata 360 Format
 - **Format**: HTML-style SRT (`FrameCnt`/`FrameId`) with stabilization (`pp_*`) fields
 - **Features**: Footage ships as `.OSV` (360 video) + `.LRF` proxy alongside the SRT

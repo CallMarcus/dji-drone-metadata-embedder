@@ -18,6 +18,7 @@ from .utilities import (
     is_autel_ass,
     is_gps_fix,
     parse_autel_ass_text,
+    parse_bracket_position,
     parse_home,
     redact_telemetry_text,
     setup_logging,
@@ -345,47 +346,32 @@ class DJIMetadataEmbedder:
 
                     # Extract GPS coordinates - Multiple format support
                     # Format 1: [latitude: xx.xxx] [longitude: xx.xxx]
-                    lat_match = re.search(
-                        r"\[latitude:\s*([+-]?\d+\.?\d*)\]", telemetry_line
-                    )
-                    lon_match = re.search(
-                        r"\[longitude:\s*([+-]?\d+\.?\d*)\]", telemetry_line
-                    )
+                    position = parse_bracket_position(telemetry_line)
+                    lat = position.lat if position else None
+                    lon = position.lon if position else None
 
                     # Format 2: GPS(lat,lon,alt) — also tolerates a unit
                     # suffix on altitude (e.g. M300 emits ``GPS(lat,lon,0.0M)``)
                     # and an optional space between ``GPS`` and ``(`` used by
                     # the P4 RTK compact single-line family.
-                    if not lat_match or not lon_match:
+                    if position is None:
                         gps_match = re.search(
                             r"GPS\s*\(([+-]?\d+\.?\d*),\s*([+-]?\d+\.?\d*),\s*([+-]?\d+\.?\d*)[A-Za-z]*\)",
                             telemetry_line,
                         )
                         if gps_match:
-                            lat_match = gps_match
-                            lon_match = gps_match
                             lat = float(gps_match.group(1))
                             lon = float(gps_match.group(2))
-                        else:
-                            lat = None
-                            lon = None
-                    else:
-                        lat = float(lat_match.group(1))
-                        lon = float(lon_match.group(1))
 
                     if lat is not None and lon is not None:
                         telemetry_data["gps_coords"].append((lat, lon))
 
-                    # Extract altitudes - [rel_alt: x.xxx abs_alt: xxx.xxx]
-                    alt_match = re.search(
-                        r"\[rel_alt:\s*([+-]?\d+\.?\d*)\s*abs_alt:\s*([+-]?\d+\.?\d*)\]",
-                        telemetry_line,
-                    )
-                    if alt_match:
-                        rel_alt = float(alt_match.group(1))
-                        abs_alt = float(alt_match.group(2))
-                        telemetry_data["rel_altitudes"].append(rel_alt)
-                        telemetry_data["altitudes"].append(abs_alt)
+                    # Altitudes: [rel_alt: x abs_alt: x], or one of the two
+                    # on models that log a plain [altitude: x].
+                    if position and position.rel_alt is not None:
+                        telemetry_data["rel_altitudes"].append(position.rel_alt)
+                    if position and position.abs_alt is not None:
+                        telemetry_data["altitudes"].append(position.abs_alt)
 
                     # Extract barometric altitude. Two delimiter variants exist:
                     # Avata 2 parenthesised ``BAROMETER(91.2)`` and Matrice 300

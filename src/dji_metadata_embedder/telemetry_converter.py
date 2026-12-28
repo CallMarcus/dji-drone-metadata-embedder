@@ -25,6 +25,7 @@ from .utilities import (  # noqa: F401
     _parse_srt_datetime,
     estimate_utc_offset,
     is_gps_fix,
+    parse_bracket_position,
     parse_home,
     parse_utc_offset,
     redact_home,
@@ -53,11 +54,9 @@ def _parse_gps_points(content: str) -> list[dict[str, Any]]:
         telemetry_line = " ".join(lines[2:])
         if "<font" in telemetry_line:
             telemetry_line = re.sub(r"<[^>]+>", "", telemetry_line)
-        lat_match = re.search(r"\[latitude:\s*([+-]?\d+\.?\d*)\]", telemetry_line)
-        lon_match = re.search(r"\[longitude:\s*([+-]?\d+\.?\d*)\]", telemetry_line)
-        alt_match = re.search(r"abs_alt:\s*([+-]?\d+\.?\d*)\]", telemetry_line)
-        if lat_match and lon_match:
-            lat, lon = float(lat_match.group(1)), float(lon_match.group(1))
+        position = parse_bracket_position(telemetry_line)
+        if position is not None:
+            lat, lon = position.lat, position.lon
             # Frames recorded before GPS lock carry the (0, 0) sentinel and
             # must not become Null Island trackpoints (#256). The video path
             # already filters these in load_samples.
@@ -67,7 +66,7 @@ def _parse_gps_points(content: str) -> list[dict[str, Any]]:
                 {
                     "lat": lat,
                     "lon": lon,
-                    "ele": float(alt_match.group(1)) if alt_match else 0,
+                    "ele": position.abs_alt if position.abs_alt is not None else 0,
                     "time": timestamp_match.group(1) if timestamp_match else None,
                     "datetime": _parse_srt_datetime(telemetry_line),
                 }
@@ -501,13 +500,11 @@ def extract_telemetry_to_csv(
             row["timestamp"] = timestamp_match.group(1) if timestamp_match else ""
 
             # GPS coordinates
-            lat_match = re.search(r"\[latitude:\s*([+-]?\d+\.?\d*)\]", telemetry_line)
-            lon_match = re.search(r"\[longitude:\s*([+-]?\d+\.?\d*)\]", telemetry_line)
+            position = parse_bracket_position(telemetry_line)
             lat_val: float | None = None
             lon_val: float | None = None
-            if lat_match and lon_match:
-                lat_val = float(lat_match.group(1))
-                lon_val = float(lon_match.group(1))
+            if position is not None:
+                lat_val, lon_val = position.lat, position.lon
                 # Track redaction (#248): fuzz -> 3 decimals (~100 m, same
                 # policy as redact_coords); drop -> blank GPS cells. Fuzzing
                 # lat_val/lon_val here also feeds the fuzzed position into
@@ -529,6 +526,12 @@ def extract_telemetry_to_csv(
             if alt_match:
                 row["rel_altitude"] = alt_match.group(1)
                 row["abs_altitude"] = alt_match.group(2)
+            elif position is not None:
+                # Models that log one plain [altitude: N].
+                if position.rel_alt is not None:
+                    row["rel_altitude"] = f"{position.rel_alt}"
+                if position.abs_alt is not None:
+                    row["abs_altitude"] = f"{position.abs_alt}"
 
             # Camera settings
             iso_match = re.search(r"\[iso\s*:\s*(\d+)\]", telemetry_line)
