@@ -114,9 +114,7 @@ def test_marker_sits_at_true_altitude_over_the_terrain(serve_map, page):
     )
     serve_map(html, terrain_steps=(0.0, 600.0))
     _ready(page)
-    page.wait_for_function(
-        "() => map.getTerrain() && map.areTilesLoaded()", timeout=20000
-    )
+    page.wait_for_function("() => terrainReady && map.areTilesLoaded()", timeout=20000)
     page.wait_for_function(
         "() => terrainElevAt(flights[0].pts[0]) > 599"
         " && Math.abs(groundRef(flights[0]).elev) < 1",

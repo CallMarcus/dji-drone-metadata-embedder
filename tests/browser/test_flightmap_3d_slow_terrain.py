@@ -1,0 +1,165 @@
+"""A slow terrain server must not hide the flights or pass off their heights.
+
+The flights are drawn at once. Until every terrain tile in view has settled
+their heights are plain height above takeoff, and a note says so.
+"""
+
+import json
+
+import pytest
+
+pytest.importorskip("playwright")
+
+from playwright.sync_api import expect
+
+from dji_metadata_embedder.geo.flightmap3d_html import flights_to_3d_html
+
+from .conftest import _dem_png
+from .test_flightmap_sculpture import _DRAWN_JS, _flight
+
+pytestmark = pytest.mark.browser
+
+_LOADING = "Loading terrain"
+_SLOW = "Terrain has not finished loading"
+_FAILED = "Terrain tiles unavailable"
+_GROUND_M = 600.0
+_AGL_M = 50.0
+_TILEJSON = json.dumps(
+    {
+        "tilejson": "2.2.0",
+        "tiles": ["https://tiles.mapterhorn.com/dem/{z}/{x}/{y}.png"],
+        "minzoom": 0,
+        "maxzoom": 12,
+    }
+)
+
+
+class _HeldTerrain:
+    """Holds terrain requests back until told what to answer."""
+
+    def __init__(self, hold):
+        self._hold = hold
+        self.held: list = []
+
+    def __call__(self, route):
+        if self._hold(route.request.url):
+            self.held.append(route)
+        else:
+            self._answer(route)
+
+    @staticmethod
+    def _answer(route):
+        if route.request.url.endswith("tilejson.json"):
+            route.fulfill(body=_TILEJSON, content_type="application/json")
+        else:
+            route.fulfill(body=_dem_png(_GROUND_M), content_type="image/png")
+
+    def release(self):
+        self._hold = lambda url: False
+        held, self.held = self.held, []
+        for route in held:
+            self._answer(route)
+
+    def fail(self):
+        held, self.held = self.held, []
+        for route in held:
+            route.abort()
+
+
+def _open(serve_map, page, hold, slow_ms=15000) -> _HeldTerrain:
+    html = flights_to_3d_html([_flight("DJI_0001", 10.0, 20.0, [_AGL_M] * 5)], "trip")
+    declared = "const TERRAIN_SLOW_MS = 15000;"
+    assert declared in html
+    html = html.replace(declared, f"const TERRAIN_SLOW_MS = {slow_ms};")
+    terrain = _HeldTerrain(hold)
+    serve_map(html, terrain_handler=terrain)
+    page.wait_for_function(
+        "() => typeof map !== 'undefined' && map && map.getLayer('sculpt-0-curtain')",
+        polling=100,
+        timeout=20000,
+    )
+    return terrain
+
+
+def _tilejson_only(url: str) -> bool:
+    return url.endswith("tilejson.json")
+
+
+def _tiles_only(url: str) -> bool:
+    return not url.endswith("tilejson.json")
+
+
+def _assert_level(page) -> None:
+    heights = page.evaluate(_DRAWN_JS)
+    assert len(heights) == 4
+    assert all(abs(h - _AGL_M) < 2 for h in heights), heights
+
+
+def test_flights_and_a_notice_show_before_the_terrain_answers(serve_map, page):
+    terrain = _open(serve_map, page, _tilejson_only)
+    assert terrain.held
+    assert page.evaluate("() => !!map.getLayer('flight-0')")
+    expect(page.locator("#flights-panel")).to_be_visible()
+    expect(page.locator(".map-note")).to_contain_text(_LOADING)
+    assert page.evaluate("() => terrainElevAt([20.0, 10.0])") is None
+    _assert_level(page)
+
+    terrain.release()
+    expect(page.locator(".map-note")).to_have_count(0, timeout=20000)
+    assert abs(page.evaluate("() => terrainElevAt([20.0, 10.0])") - _GROUND_M) < 2
+    _assert_level(page)
+
+
+def test_heights_stay_provisional_until_every_tile_has_settled(serve_map, page):
+    first: list[str] = []
+
+    def all_but_one(url: str) -> bool:
+        if not _tiles_only(url):
+            return False
+        first.append(url)
+        return url != first[0]
+
+    terrain = _open(serve_map, page, all_but_one)
+    page.wait_for_function(
+        "() => map.isSourceLoaded('terrain') === false", polling=100, timeout=20000
+    )
+    page.wait_for_timeout(1500)
+    assert terrain.held
+    expect(page.locator(".map-note")).to_contain_text(_LOADING)
+    assert page.evaluate("() => terrainElevAt([20.0, 10.0])") is None
+    _assert_level(page)
+
+
+def test_terrain_that_never_arrives_says_so_and_still_recovers(serve_map, page):
+    terrain = _open(serve_map, page, _tiles_only, slow_ms=1000)
+    note = page.locator(".map-note")
+    expect(note).to_contain_text(_SLOW, timeout=20000)
+    expect(note).to_have_count(1)
+    _assert_level(page)
+
+    terrain.release()
+    expect(note).to_have_count(0, timeout=20000)
+    assert page.evaluate("() => terrainReady")
+
+
+def test_failing_terrain_replaces_the_loading_notice(serve_map, page):
+    terrain = _open(serve_map, page, _tilejson_only)
+    note = page.locator(".map-note")
+    expect(note).to_contain_text(_LOADING)
+    terrain.fail()
+    expect(note).to_contain_text(_FAILED, timeout=20000)
+    expect(note).to_have_count(1)
+    _assert_level(page)
+
+
+def test_ghost_view_entered_early_moves_onto_the_terrain(serve_map, page):
+    terrain = _open(serve_map, page, _tilejson_only)
+    page.evaluate("() => ghostEnter(0, 2)")
+    # Logged absolute altitude: 100 m base plus 50 m.
+    assert page.evaluate("() => ghost.applied.altitude") == 100 + _AGL_M
+    terrain.release()
+    page.wait_for_function(
+        f"() => Math.abs(ghost.applied.altitude - {_GROUND_M + _AGL_M}) < 2",
+        polling=100,
+        timeout=20000,
+    )

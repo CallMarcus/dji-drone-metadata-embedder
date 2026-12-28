@@ -315,20 +315,24 @@ try {
 if (map) {
   map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }));
 
-  let terrainFailed = false;
   map.on('error', ev => {
     // Mapterhorn unreachable -> drop to a flat (still tilted) view once.
     const src = ev.sourceId || (ev.source && ev.source.id);
     if ((src === 'terrain' || src === 'hillshade') && !terrainFailed) {
       terrainFailed = true;
+      if (terrainNote) terrainNote.remove();
       map.setTerrain(null);
       if (map.getLayer('hillshade')) map.removeLayer('hillshade');
+      terrainRebuilds.forEach(rebuild => rebuild());
       showNote('Terrain tiles unavailable \\u2014 showing flat view.', true);
     }
   });
 
-  map.on('load', () => {
+  // Not 'load': that waits until every source has answered, so one slow
+  // tile server would keep the whole page blank.
+  map.on('style.load', () => {
     map.setTerrain({ source: 'terrain', exaggeration: 1 });
+    watchTerrain();
     flights.forEach((f, fi) => {
       map.addSource(f.id, { type: 'geojson', data: {
         type: 'Feature', geometry: f.geometry, properties: {} } });
@@ -376,12 +380,10 @@ if (map) {
     map.on('sourcedata', ev => {
       if (ev.sourceId === 'terrain' && ev.tile) terrainChanged();
     });
-    terrainChanged();
     buildPanel();
     mountPlayback();
     if (fromDisk) {
-      // Last, because 'load' waits for every source on the map: adding it
-      // earlier would let a slow basemap hold back the flights.
+      // Last: the basemap goes in under everything already on the map.
       setTimeout(basemapFailed, __BASEMAP_TIMEOUT_MS__);
       addOpenFreeMap().catch(basemapFailed);
     }
@@ -562,12 +564,59 @@ function ghostKeys(ev) {
   }
 }
 
+// While the first DEM tiles are on their way every height is provisional:
+// some tiles answer and others still read 0. Until they have all settled,
+// terrainElevAt() answers null, so every consumer uses plain height above
+// takeoff, and a note on the map says the heights are not final.
+const TERRAIN_POLL_MS = 250;
+const TERRAIN_SLOW_MS = 15000;
+let terrainReady = false;
+let terrainFailed = false;
+let terrainNote = null;
+
+function watchTerrain() {
+  terrainNote = showNote(
+    'Loading terrain\\u2026 Heights are not final until it has loaded.');
+  const start = performance.now();
+  let settled = 0, slow = false;
+  // A timer, not 'idle', which also waits for the basemap.
+  const poll = () => {
+    if (terrainFailed) return;
+    // Twice in a row: the source counts as loaded for a moment between one
+    // set of tiles arriving and the next being asked for.
+    settled = map.isSourceLoaded('terrain') ? settled + 1 : 0;
+    if (settled >= 2) {
+      terrainReady = true;
+      terrainRebuilds.forEach(rebuild => rebuild());
+      // A ghost view entered before now flies at the logged altitude.
+      if (ghost.active) firmGhostHeight(20);
+      terrainNote.remove();
+      return;
+    }
+    if (!slow && performance.now() - start > TERRAIN_SLOW_MS) {
+      slow = true;
+      terrainNote.remove();
+      // Dismissible: the terrain may never come. Keep polling in case it does.
+      terrainNote = showNote('Terrain has not finished loading. Heights are ' +
+        'measured from takeoff, as if the ground were level.', true);
+    }
+    setTimeout(poll, TERRAIN_POLL_MS);
+  };
+  setTimeout(poll, TERRAIN_POLL_MS);
+}
+
 function terrainElevAt(lngLat) {
   // Gate on getTerrain(): queryTerrainElevation returns null when terrain is
   // off, but 0 (not null) when terrain is on and its tiles are still cold
   // (#372 spike round 3).
-  if (!(map.getTerrain && map.getTerrain())) return null;
-  const e = map.queryTerrainElevation(lngLat);
+  if (!terrainReady || !(map.getTerrain && map.getTerrain())) return null;
+  let e = map.queryTerrainElevation(lngLat);
+  // It looks no deeper than the tiles the camera sees, and a ghost camera
+  // below the surface sees none: ask for the deepest loaded tile instead.
+  if (e === 0) {
+    e = map.terrain.getElevationForLngLatZoom(
+      maplibregl.LngLat.convert(lngLat), map.getMaxZoom());
+  }
   return typeof e === 'number' ? e : null;
 }
 
@@ -630,6 +679,27 @@ function takeoffElev(fl) {
   return groundRef(fl).elev;
 }
 
+function firmGhostHeight(tries) {
+  // 'idle' can park under eased transitions before late DEM tiles land
+  // (the render loop stops at moveend), so poll on a timer instead:
+  // firm up the takeoff height once tiles deliver it, then ease to the
+  // corrected pose. A genuine sea-level 0 just keeps the initial pose.
+  const fl = ghost.flight;
+  const retry = () => {
+    if (!ghost.active || ghost.flight !== fl) return;
+    const elev = takeoffElev(fl);
+    if (typeof elev === 'number' && elev !== 0) {
+      if (elev !== ghost.takeoffElev) {
+        ghost.takeoffElev = elev;
+        applyPose(samplePose(fl, ghost.idx), GHOST_STEP_MS);
+      }
+    } else if (--tries > 0) {
+      setTimeout(retry, 250);
+    }
+  };
+  setTimeout(retry, 250);
+}
+
 function ghostEnter(flightIdx, sampleIdx) {
   const fl = flights[flightIdx];
   if (ghost.active || !fl || !fl.pts) return;
@@ -655,24 +725,7 @@ function ghostEnter(flightIdx, sampleIdx) {
   ghost.takeoffElev = takeoffElev(fl);
   if (ghost.takeoffElev != null && map.areTilesLoaded
       && !map.areTilesLoaded()) {
-    // 'idle' can park under eased transitions before late DEM tiles land
-    // (the render loop stops at moveend), so poll on a timer instead:
-    // firm up the takeoff height once tiles deliver it, then ease to the
-    // corrected pose. A genuine sea-level 0 just keeps the initial pose.
-    let tries = 20;
-    const retry = () => {
-      if (!ghost.active || ghost.flight !== fl) return;
-      const elev = takeoffElev(fl);
-      if (typeof elev === 'number' && elev !== 0) {
-        if (elev !== ghost.takeoffElev) {
-          ghost.takeoffElev = elev;
-          applyPose(samplePose(fl, ghost.idx), GHOST_STEP_MS);
-        }
-      } else if (--tries > 0) {
-        setTimeout(retry, 250);
-      }
-    };
-    setTimeout(retry, 250);
+    firmGhostHeight(20);
   }
   if (fl.vfov && typeof map.setVerticalFieldOfView === 'function') {
     ghost.savedFov = map.getVerticalFieldOfView();
@@ -973,7 +1026,7 @@ const terrainRebuilds = [() => { setSculptData(); renderGaze(); }];
 let terrainTimer = null;
 
 function terrainChanged() {
-  if (terrainTimer) return;
+  if (terrainTimer || !terrainReady) return;   // watchTerrain() does the first
   terrainTimer = setTimeout(() => {
     terrainTimer = null;
     terrainRebuilds.forEach(rebuild => rebuild());

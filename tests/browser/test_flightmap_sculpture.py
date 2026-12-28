@@ -363,9 +363,7 @@ def test_height_converts_to_true_altitude_over_terrain(serve_map, page):
         "() => typeof map !== 'undefined' && map && map.getLayer('sculpt-0-curtain')",
         timeout=20000,
     )
-    page.wait_for_function(
-        "() => map.getTerrain() && map.areTilesLoaded()", timeout=20000
-    )
+    page.wait_for_function("() => terrainReady && map.areTilesLoaded()", timeout=20000)
     page.evaluate("() => setSculptData()")
     hs = page.evaluate("() => planksFor(flights[0], 10).map(f => f.properties.hgt)")
     assert hs, "no planks built"
@@ -407,9 +405,7 @@ def test_true_altitude_reaches_the_source(serve_map, page):
         "() => typeof map !== 'undefined' && map && map.getLayer('sculpt-0-curtain')",
         timeout=20000,
     )
-    page.wait_for_function(
-        "() => map.getTerrain() && map.areTilesLoaded()", timeout=20000
-    )
+    page.wait_for_function("() => terrainReady && map.areTilesLoaded()", timeout=20000)
     _rebuild_until_tall(page)
 
 
@@ -509,6 +505,12 @@ _SLOW_DEM_JS = """
 """
 
 
+_DRAWN_JS = (
+    "() => map.getSource('sculpt-0').serialize().data.features"
+    ".map(f => f.properties.hgt)"
+)
+
+
 def test_late_terrain_leaves_no_false_spikes(serve_map, page):
     """A level flight over level ground is level, however tiles arrive.
 
@@ -532,10 +534,7 @@ def test_late_terrain_leaves_no_false_spikes(serve_map, page):
         timeout=20000,
     )
     page.wait_for_timeout(1000)
-    hs = page.evaluate(
-        "() => map.getSource('sculpt-0').serialize().data.features"
-        ".map(f => f.properties.hgt)"
-    )
+    hs = page.evaluate(_DRAWN_JS)
     assert len(hs) == 6
     assert max(hs) < 60, f"false spikes: {hs}"
 
@@ -572,9 +571,9 @@ def test_empty_build_still_gets_a_source_and_toggle(serve_map, page):
     assertion here.
 
     None of the above actually pins the gate fix, though: addSculpture()
-    runs inside map.on('load'), right after setTerrain, while this
-    fixture's DEM tiles are still cold. Cold queryTerrainElevation answers
-    0 (not null), so tElev == lElev == 0 there and the conversion collapses
+    runs inside map.on('style.load'), right after setTerrain, while this
+    fixture's DEM tiles are still cold. terrainElevAt() answers null until
+    they have settled, so the conversion collapses
     to hgt = agl -- positive for this fixture's AGL. That load-time build
     is therefore never actually empty, so the source/layer/toggle
     assertions above pass identically whether or not the old
@@ -608,9 +607,7 @@ def test_empty_build_still_gets_a_source_and_toggle(serve_map, page):
         "() => typeof map !== 'undefined' && map && map.getLayer('sculpt-0-curtain')",
         timeout=20000,
     )
-    page.wait_for_function(
-        "() => map.getTerrain() && map.areTilesLoaded()", timeout=20000
-    )
+    page.wait_for_function("() => terrainReady && map.areTilesLoaded()", timeout=20000)
     assert page.evaluate("() => !!map.getSource('sculpt-0')")
     assert page.evaluate("() => !!map.getLayer('sculpt-0-curtain')")
     assert page.evaluate("() => !!map.getLayer('sculpt-0-ribbon')")
@@ -640,7 +637,7 @@ def test_empty_load_time_build_still_gets_a_source_and_the_toggle(serve_map, pag
     With no terrain fixture at all, queryTerrainElevation is never even
     consulted here -- agl alone decides hgt's sign -- so all-negative AGL
     means every segment's mean AGL is negative from the very first build,
-    inside map.on('load'), before buildPanel() runs. The source, both
+    inside map.on('style.load'), before buildPanel() runs. The source, both
     layers and the panel's Sculpture toggle must all survive that.
     """
     html = flights_to_3d_html([_flight("DJI_0001", 10.0, 20.0, [-50.0] * 5)], "trip")
@@ -743,9 +740,7 @@ def _serve_steps(serve_map, page, agls):
         "() => typeof map !== 'undefined' && map && map.getLayer('sculpt-0-curtain')",
         timeout=20000,
     )
-    page.wait_for_function(
-        "() => map.getTerrain() && map.areTilesLoaded()", timeout=20000
-    )
+    page.wait_for_function("() => terrainReady && map.areTilesLoaded()", timeout=20000)
     page.evaluate("() => setSculptData()")
 
 
@@ -819,9 +814,7 @@ def _serve_pair(serve_map, page, sibling_base: float, redact: str = "none"):
         "() => typeof map !== 'undefined' && map && map.getLayer('sculpt-1-curtain')",
         timeout=20000,
     )
-    page.wait_for_function(
-        "() => map.getTerrain() && map.areTilesLoaded()", timeout=20000
-    )
+    page.wait_for_function("() => terrainReady && map.areTilesLoaded()", timeout=20000)
     page.evaluate("() => setSculptData()")
 
 

@@ -3,7 +3,7 @@
 Same contract as :mod:`.flightmap3d_gaze_js`: plain browser JS embedded by
 string substitution, appended at the END of the 3D app so ``map``,
 ``terrainElevAt`` and the flights panel exist. It registers its own
-``load`` listener; the app's own listener is registered first, so by the
+``style.load`` listener; the app's own listener is registered first, so by the
 time this one runs the panel is built and the airspace toggle can append
 to it.
 
@@ -141,7 +141,7 @@ function mountAirspacePanel() {
 }
 
 if (map) {
-  map.on('load', () => {
+  map.on('style.load', () => {
     const f = airspaceFeatures();
     map.addSource('airspace-vol', { type: 'geojson',
       data: { type: 'FeatureCollection', features: f.vol } });
@@ -187,7 +187,6 @@ if (map) {
     mountAirspacePanel();
     if (hasAmslVolume()) {
       terrainRebuilds.push(setAirspaceData);
-      terrainChanged();
     }
   });
 }
