@@ -2,6 +2,7 @@ import pytest
 
 from dji_metadata_embedder.geo.tiles import (
     DEFAULT_TILE_STYLE,
+    OPENFREEMAP_STYLE,
     TILE_STYLES,
     tile_layer_js,
 )
@@ -45,10 +46,10 @@ def test_osm_from_disk_uses_openfreemap_and_served_keeps_osm():
     js = tile_layer_js("osm")
     from_disk, _, served = js.partition("} else {")
     assert "location.protocol === 'file:'" in from_disk
-    assert "tiles.openfreemap.org" in from_disk
+    assert OPENFREEMAP_STYLE in from_disk
     assert "OpenStreetMap contributors" in from_disk
-    assert "tile.openstreetmap.org" not in from_disk
-    assert "tile.openstreetmap.org" in served
+    assert TILE_STYLES["osm"].url not in from_disk
+    assert TILE_STYLES["osm"].url in served
     assert "openfreemap" not in served.lower()
 
 

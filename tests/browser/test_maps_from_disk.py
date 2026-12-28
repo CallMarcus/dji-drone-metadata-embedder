@@ -7,6 +7,7 @@ instead; served over HTTP they keep OpenStreetMap.
 
 import re
 from datetime import datetime, timedelta
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -23,6 +24,7 @@ from .conftest import _STUB_PNG, _fetch_asset
 
 pytestmark = pytest.mark.browser
 
+_OSM_HOST = "tile.openstreetmap.org"
 _STYLE = {
     "version": 8,
     "glyphs": "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pbf",
@@ -125,8 +127,14 @@ def open_from_disk(page, tmp_path):
     return _open
 
 
+def _is_osm_tile(url: str) -> bool:
+    # The 2D maps ask a., b. and c., the 3D map the bare host.
+    host = urlsplit(url).hostname or ""
+    return host in {_OSM_HOST, *(f"{s}.{_OSM_HOST}" for s in "abc")}
+
+
 def _asks_osm(urls: list[str]) -> bool:
-    return any("tile.openstreetmap.org" in u for u in urls)
+    return any(_is_osm_tile(u) for u in urls)
 
 
 @pytest.mark.parametrize("make", _FLAT_MAPS.values(), ids=_FLAT_MAPS.keys())
@@ -183,6 +191,6 @@ def test_3d_map_from_disk_says_when_the_basemap_fails(open_from_disk, page):
 def test_served_map_keeps_openstreetmap(serve_map, page, make):
     requested: list[str] = []
     page.on("request", lambda r: requested.append(r.url))
-    with page.expect_request(lambda r: "tile.openstreetmap.org" in r.url):
+    with page.expect_request(lambda r: _is_osm_tile(r.url)):
         serve_map(make())
-    assert not any("openfreemap" in u for u in requested)
+    assert not any(urlsplit(u).hostname == "tiles.openfreemap.org" for u in requested)
