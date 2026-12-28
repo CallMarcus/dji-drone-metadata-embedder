@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using Avalonia;
 using Avalonia.Controls;
@@ -56,13 +57,7 @@ public class TextContrastTests
             {
                 expander.IsExpanded = true;
             }
-            // The panels fade in; measure them settled, not half-transparent.
-            for (var i = 0; i < 80; i++)
-            {
-                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-                Dispatcher.UIThread.RunJobs();
-                window.UpdateLayout();
-            }
+            Settle(window);
             measured += Measure(window, dark, offenders);
 
             foreach (var chip in window.GetVisualDescendants().OfType<Button>()
@@ -154,12 +149,7 @@ public class TextContrastTests
             {
                 expander.IsExpanded = true;
             }
-            for (var i = 0; i < 80; i++)
-            {
-                AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-                Dispatcher.UIThread.RunJobs();
-                window.UpdateLayout();
-            }
+            Settle(window);
             foreach (var control in window.GetVisualDescendants().OfType<Control>()
                          .Where(c => c.IsEffectivelyVisible && c.IsEffectivelyEnabled
                              && c is CheckBox { IsChecked: false }
@@ -189,6 +179,21 @@ public class TextContrastTests
         Assert.Equal(4, measured.Count);
         Assert.True(faint.Count == 0, "Too faint:\n"
             + string.Join('\n', faint.Distinct().OrderBy(f => f)));
+    }
+
+    /// <summary>The panels fade in; measure them settled, not
+    /// half-transparent. Fades run on real time, so counting ticks isn't
+    /// enough: a fast Mac got through 80 of them before a 0.2 s fade ended.
+    /// The longest fade is 0.35 s.</summary>
+    private static void Settle(Window window)
+    {
+        var clock = Stopwatch.StartNew();
+        for (var i = 0; i < 80 || clock.ElapsedMilliseconds < 500; i++)
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
     }
 
     private static async Task<List<Control>> ScreensAsync()
