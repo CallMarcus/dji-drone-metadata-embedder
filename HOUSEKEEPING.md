@@ -1,7 +1,7 @@
 # Repository Housekeeping
 
 **Last refreshed:** 2026-12-28
-**Current state:** v2.22.0, production-ready
+**Current state:** v2.22.1, production-ready
 
 What lives where in this repository, and how to keep it tidy. The rules for
 making changes are in [`AGENTS.md`](AGENTS.md).

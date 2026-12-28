@@ -13,6 +13,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **A guessed timezone that doesn't exist is refused**: without `--tz-offset`, the timezone of an SRT is guessed from the time the file was saved. A file saved late could get an offset no country uses, such as -06:30, and wrong UTC times without a warning. The guess is now dropped with the existing "Timezone auto-detection failed" warning. GPX points then carry the time within the clip, so give `--tz-offset` for real times (#670) (98f2638)
+- **Desktop app uses less processor time**: hidden progress bars kept redrawing the window after a run. With a finished map on screen, that took about 14 % of one core on an M2 Mac and now takes about 1.4 % (#674) (be54f92)
+
+### Fixed
+
+- **Slow-motion MP4s keep real time**: maps, GPX, CSV and `verify-sun` stretched the flight to the playback length, so a 10-second shot saved as 8x slow motion took 80 seconds. This is fixed for models whose video holds its own clock: Air 3, Air 3S, Mavic 4 Pro, Avata 2, Neo, Neo 2 and Lito X1. Mini 4 Pro, Mini 5 Pro, Mavic 3 and Matrice 30 have none that ExifTool reads, so their slow-motion times stay stretched (#672) (e13b180)
+- **`timeline` places clips more reliably**: a clock correction during a flight no longer counts as slow motion (#671) (718c789). Timecode tracks are read, so clips with one start in the right place (#673) (ec1be4d). MOV files made with FFmpeg keep the sound in their last track, and video-only ones are no longer left out (#679) (50b46d3)
+- **`timeline` fails early and skips macOS leftovers**: a missing output folder is reported before any clip is read, and `._` files on exFAT cards are ignored (#673) (ec1be4d)
+- **Spanish airspace**: one ENAIRE zone without a GUID no longer discards the whole feed. The zone is kept and labelled (#666) (3b63dc5)
+- **Downloads on a new Windows install**: airspace, terrain, flight-log and update-check downloads are now verified by Windows itself, as the ExifTool download already was. A missing root certificate no longer has to stop them (#667) (1149cad)
+- **One-line Windows install**: the script now needs Python 3.11, like the package. It used to accept 3.10, and the install then stopped (#664) (0d39e34)
+- **Desktop app: no more "Tools missing" right after installing**: an app started from the installer's last page did not find the FFmpeg and ExifTool that came with it until it was reopened (#685)
+- **Desktop app: title bar stays on screen**: on a small screen with high scaling, such as 1920 × 1080 at 150 %, the window could open with its title bar above the top edge. It now shrinks to fit (#675) (175854a)
+- **Hover previews stay inside the map**: near the edge of a photo map they were cut off (#677) (e319dde)
+- **Desktop app: button outlines follow the theme**: a hovered or open button no longer keeps its old blue after the system switches between light and dark (#676) (bc7998b)
+- **Quieter `--verbose`**: Pillow's own debug lines no longer mix with ours (#668) (bc2147f)
+
+### Removed
+
+- The outdated `validation_tests` suite and its docs page. Run `dji-embed doctor` to check an installation (#680) (55d52ad)
+
 ### Testing
 
 - **GUI tests on Linux**: the tests no longer fail at random with "Text file busy". Thanks to @Beehtrix (#659)
