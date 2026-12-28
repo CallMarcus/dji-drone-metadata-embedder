@@ -642,6 +642,24 @@ then builds a preview from the photo itself, which needs Pillow: it is in
 the desktop app and the packaged builds, and a pip install gets it with
 `pip install "dji-drone-metadata-embedder[terrain]"`.
 
+### Map Shows "403 Access blocked" Tiles
+
+**Problem:** A saved map shows OpenStreetMap's "Access blocked" picture instead
+of a background map
+
+**Cause:** OpenStreetMap refuses tile requests that don't say which site they
+come from. Browsers leave that out for a file opened from disk, and some
+privacy extensions and website settings remove it too.
+
+**Solutions:**
+- If the map was made by an older version, make it again. Maps now use
+  another background when opened from disk
+  ([details](geospatial.md#maps-opened-from-disk)).
+- Or open the existing file through the local server:
+  `dji-embed serve /path/to/folder --page flightmap.html`.
+- On your own website, send the header
+  `Referrer-Policy: strict-origin-when-cross-origin`.
+
 ### 360° Panoramas Open as Flat Images
 
 **Problem:** Clicking a panorama on a `photomap` map shows a stretched flat

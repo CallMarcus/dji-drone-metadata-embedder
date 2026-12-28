@@ -167,7 +167,8 @@ Every command accepts `--help` for its options.
   untouched. Photos are never modified by mapping — the map is a separate
   HTML file.
 - HTML maps embed the photo thumbnails but load the map imagery
-  (OpenStreetMap) from the internet — the map file needs a connection to
+  (OpenStreetMap, or OpenFreeMap when the file is opened from disk) from the
+  internet — the map file needs a connection to
   *render*, but your photos never leave the machine.
 - Photos without GPS are skipped and counted; `-v` lists which ones.
   Phones/drones only geotag when location was enabled at capture time.
