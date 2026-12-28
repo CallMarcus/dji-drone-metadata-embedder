@@ -468,9 +468,13 @@ SRT file's modification time, which only works when the mtime still marks the
 recording time.
 
 **Causes:**
-- Extracting a zip usually resets the mtime to the extraction time. The
-  detected offset then lands outside the real UTC−12..UTC+14 range, detection
-  refuses (falling back to raw cue timestamps), and a warning is printed.
+- Extracting a zip usually resets the mtime to the extraction time. When the
+  detected offset is one no timezone uses (outside UTC−12..UTC+14, or something
+  like −06:30), detection refuses, falls back to raw cue timestamps and prints
+  a warning.
+- A file saved some time after the flight shifts the detected offset by that
+  much. 30 minutes late is usually caught by the same check. A whole hour is not,
+  because the result looks like a neighbouring timezone.
 - Cloud transfers (Drive, Dropbox, messaging apps) often rewrite mtimes too.
 
 **Solution:** pass the offset explicitly:
