@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using DjiEmbed.Gui.Services;
@@ -31,6 +32,53 @@ public class FlowProgressAndWarningsTests : IDisposable
     private static WorkspaceViewModel Vm(string? cli) =>
         new(cli, new DjiEmbedRunner(), new FakeMapServer(null), () => { },
             previewAvailable: static () => false);
+
+    /// <summary>A sliding progress bar redraws the window on every frame,
+    /// also while it is hidden: after a map run the app kept a quarter of a
+    /// processor core busy on macOS. So only a visible one may slide.</summary>
+    [AvaloniaFact]
+    public async Task Hidden_progress_bars_do_not_keep_sliding()
+    {
+        var vm = ScreenshotCaptureTests.DemoTripWorkspace();
+        var view = new WorkspaceView { WebViewGate = static () => false };
+        view.DataContext = vm;
+        var window = new Window { Width = 1140, Height = 720, Content = view };
+        window.Show();
+        var tools = window.GetVisualDescendants().OfType<Button>()
+            .First(b => b.Name == "ToolsChip");
+        tools.Flyout!.ShowAt(tools);
+        Dispatcher.UIThread.RunJobs();
+        var flyout = (Control)((Flyout)tools.Flyout).Content!;
+
+        void AssertOnlyVisibleBarsSlide(int sliding)
+        {
+            Dispatcher.UIThread.RunJobs();
+            var bars = view.GetLogicalDescendants()
+                .Concat(flyout.GetLogicalDescendants()).OfType<ProgressBar>()
+                .Distinct().ToList();
+            Assert.Equal(3, bars.Count);
+            Assert.All(bars, b => Assert.True(
+                b.IsEffectivelyVisible || !b.IsIndeterminate));
+            Assert.Equal(sliding, bars.Count(b => b.IsIndeterminate));
+        }
+
+        AssertOnlyVisibleBarsSlide(0);
+        await vm.SetFolderAsync(ScreenshotCaptureTests.DemoTrip);
+        AssertOnlyVisibleBarsSlide(0);
+        vm.Step = FlowStep.Running;
+        AssertOnlyVisibleBarsSlide(1);
+        vm.Total = 12;
+        AssertOnlyVisibleBarsSlide(0);
+        vm.Total = null;
+        AssertOnlyVisibleBarsSlide(1);
+        // A map run reports no total, so it is still unknown at the end.
+        vm.Step = FlowStep.Done;
+        AssertOnlyVisibleBarsSlide(0);
+        vm.Step = FlowStep.Failed;
+        AssertOnlyVisibleBarsSlide(0);
+        tools.Flyout.Hide();
+        window.Close();
+    }
 
     [Fact]
     public void Progress_detail_names_the_file_and_the_count()
