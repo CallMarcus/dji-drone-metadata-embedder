@@ -57,3 +57,21 @@ def test_warning_logs_go_to_stderr_without_progress(tmp_path):
     assert proc.returncode == 0, proc.stderr
     assert "Timezone auto-detection" not in proc.stdout
     assert "Timezone auto-detection" in proc.stderr
+
+
+def test_verbose_keeps_pillow_debug_lines_out():
+    code = (
+        "import logging\n"
+        "from dji_metadata_embedder.utilities import setup_logging\n"
+        "setup_logging(verbose=True)\n"
+        "logging.getLogger('dji_metadata_embedder.x').debug('our detail')\n"
+        "logging.getLogger('PIL.PngImagePlugin').debug('STREAM IHDR')\n"
+        "logging.getLogger('PIL.Image').warning('pillow warning')\n"
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", code], capture_output=True, text=True, timeout=120
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "our detail" in proc.stderr
+    assert "STREAM IHDR" not in proc.stderr
+    assert "pillow warning" in proc.stderr
