@@ -91,7 +91,9 @@ _FLAT_MAPS = {
 def open_from_disk(page, tmp_path):
     """Open an HTML string as a file:// page; return the URLs it requests."""
 
-    def _open(html: str, *, style_status: int = 200) -> list[str]:
+    def _open(
+        html: str, *, style_status: int = 200, tile_status: int = 200
+    ) -> list[str]:
         path = tmp_path / "map.html"
         path.write_text(html, encoding="utf-8")
         assets = {u: _fetch_asset(u, sri) for u, sri in _ASSET_RE.findall(html)}
@@ -115,7 +117,7 @@ def open_from_disk(page, tmp_path):
             if url.endswith("/sprites/ofm.json"):
                 return r.fulfill(json={}, headers=cors)
             if url.endswith(".pbf"):  # an empty vector tile is a valid one
-                return r.fulfill(body=b"", headers=cors)
+                return r.fulfill(status=tile_status, body=b"", headers=cors)
             if url.endswith(".png"):
                 return r.fulfill(body=_STUB_PNG, content_type="image/png", headers=cors)
             return r.abort()
@@ -148,15 +150,26 @@ def test_flat_map_from_disk_draws_openfreemap(open_from_disk, page, make):
     assert page.evaluate("map.getMaxZoom()") == 19
     assert page.locator(".leaflet-overlay-pane path").count() >= 1
     assert not _asks_osm(requested)
+    expect(page.locator(".basemap-note")).to_have_count(0)
 
 
 def test_flat_map_from_disk_survives_a_missing_library(open_from_disk, page):
     # The flight must show even when the basemap's libraries can't load.
     html = flights_to_html([_track()], "trip").replace("maplibre-gl@", "missing@")
     html = re.sub(r"https://unpkg\.com/missing@[^\"]+", "https://unpkg.invalid/x", html)
-    with page.expect_console_message(lambda m: "No basemap" in m.text):
-        open_from_disk(html)
+    open_from_disk(html)
+    expect(page.locator(".basemap-note")).to_contain_text("dji-embed serve")
     assert page.locator(".leaflet-overlay-pane path").count() >= 1
+
+
+@pytest.mark.parametrize("fault", [{"style_status": 503}, {"tile_status": 403}])
+def test_flat_map_from_disk_says_when_openfreemap_refuses(open_from_disk, page, fault):
+    open_from_disk(flights_to_html([_track()], "trip"), **fault)
+    note = page.locator(".basemap-note")
+    expect(note).to_contain_text("dji-embed serve", timeout=15000)
+    assert page.locator(".leaflet-overlay-pane path").count() >= 1
+    note.get_by_role("button", name="Dismiss").click()
+    expect(note).to_have_count(0)
 
 
 def test_3d_map_from_disk_draws_openfreemap_under_the_flight(open_from_disk, page):
@@ -168,15 +181,18 @@ def test_3d_map_from_disk_draws_openfreemap_under_the_flight(open_from_disk, pag
     ids = page.evaluate("map.getStyle().layers.map(l => l.id)")
     assert ids[:2] == ["background", "water"]
     assert "building-3d" not in ids  # would hide the draped track
-    expect(page.locator(".maplibregl-ctrl-attrib")).to_contain_text("OpenFreeMap")
+    credit = page.locator(".maplibregl-ctrl-attrib")
+    expect(credit).to_contain_text("OpenFreeMap")
+    expect(page.locator(".map-note", has_text="dji-embed serve")).to_have_count(0)
     assert not _asks_osm(requested)
 
 
-def test_3d_map_from_disk_says_when_the_basemap_fails(open_from_disk, page):
-    open_from_disk(flights_to_3d_html([_track()], "trip"), style_status=503)
-    expect(
-        page.locator(".map-note", has_text="Background map unavailable")
-    ).to_be_visible(timeout=15000)
+@pytest.mark.parametrize("fault", [{"style_status": 503}, {"tile_status": 403}])
+def test_3d_map_from_disk_says_when_openfreemap_refuses(open_from_disk, page, fault):
+    open_from_disk(flights_to_3d_html([_track()], "trip"), **fault)
+    expect(page.locator(".map-note", has_text="dji-embed serve")).to_be_visible(
+        timeout=15000
+    )
     expect(page.locator("#flights-panel")).to_be_visible(timeout=15000)
 
 
@@ -194,3 +210,36 @@ def test_served_map_keeps_openstreetmap(serve_map, page, make):
     with page.expect_request(lambda r: _is_osm_tile(r.url)):
         serve_map(make())
     assert not any(urlsplit(u).hostname == "tiles.openfreemap.org" for u in requested)
+
+
+_LONG_CREDIT = (
+    "OpenFreeMap \u00a9 OpenMapTiles, data \u00a9 OpenStreetMap contributors | "
+    "dji-embed | Terrain \u00a9 Mapterhorn (Copernicus DEM)"
+)
+
+
+@pytest.mark.parametrize("width", [700, 1260])
+@pytest.mark.parametrize(
+    ("make", "inner"),
+    [
+        (flights_to_html, ".leaflet-control-attribution"),
+        (flights_to_3d_html, ".maplibregl-ctrl-attrib-inner"),
+    ],
+    ids=["flat", "3d"],
+)
+def test_playback_bar_never_covers_the_credit(open_from_disk, page, make, inner, width):
+    # Attribution is a condition of using the maps. The harness has no terrain
+    # credit, so write the full line the real 3D page shows.
+    page.set_viewport_size({"width": width, "height": 700})
+    open_from_disk(make([_track()], "trip"))
+    expect(page.locator(inner)).to_contain_text("OpenFreeMap", timeout=15000)
+    page.locator(inner).evaluate(
+        "(el, text) => { el.textContent = text; }", _LONG_CREDIT
+    )
+    credit = page.locator(inner).bounding_box()
+    bar = page.locator(".playback").bounding_box()
+    apart = (
+        bar["x"] + bar["width"] <= credit["x"]
+        or bar["y"] + bar["height"] <= credit["y"]
+    )
+    assert apart, (bar, credit)

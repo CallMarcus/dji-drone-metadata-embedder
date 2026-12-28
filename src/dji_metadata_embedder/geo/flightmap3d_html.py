@@ -31,6 +31,7 @@ from .flightmap3d_gaze_js import GAZE_JS
 from .flightmap_js import FLIGHT_POPUP_JS
 from .provenance import attribution_credit, stamp
 from .tiles import (
+    BASEMAP_FAILED_NOTE,
     MAPLIBRE_CSS_SRI,
     MAPLIBRE_JS_SRI,
     MAPLIBRE_VERSION,
@@ -82,14 +83,18 @@ _TEMPLATE = """<!DOCTYPE html>
   .flights-panel hr {{ border: none; border-top: 1px solid #ddd;
                       margin: 6px 0; }}
   .panel-note {{ opacity: .7; font-size: 11px; }}
-  .map-note {{ position: absolute; top: 10px; left: 50%;
-              transform: translateX(-50%); z-index: 6; background: #fffbe6;
+  .map-notes {{ position: absolute; top: 10px; left: 50%;
+               transform: translateX(-50%); z-index: 6; display: flex;
+               flex-direction: column; gap: 6px; width: max-content;
+               max-width: min(420px, 50vw); }}
+  .map-note {{ position: relative; background: #fffbe6;
               border: 1px solid #e0d8a8; border-radius: 4px;
               padding: 6px 28px 6px 12px; font: 13px/1.4 sans-serif; }}
   .map-note button {{ position: absolute; right: 6px; top: 4px; border: none;
                      background: none; cursor: pointer; font-size: 14px; }}
   .ghost-open {{ display: block; margin-top: 6px; cursor: pointer; }}
-  .ghost-hud {{ position: absolute; bottom: 14px; left: 50%;
+  /* Both bars sit above the credit line, which has to stay readable. */
+  .ghost-hud {{ position: absolute; bottom: 34px; left: 50%;
                transform: translateX(-50%); z-index: 6;
                background: rgba(20,20,24,.85); color: #fff;
                border-radius: 6px; padding: 8px 14px;
@@ -105,7 +110,7 @@ _TEMPLATE = """<!DOCTYPE html>
                  pointer-events: none; z-index: 1;
                  transition: opacity .18s linear; }}
   #ghost-hud #ghost-blend {{ width: 110px; }}
-  .playback {{ position: absolute; bottom: 14px; left: 10px; z-index: 6;
+  .playback {{ position: absolute; bottom: 34px; left: 10px; z-index: 6;
               background: #fff; border-radius: 4px; padding: 6px 10px;
               box-shadow: 0 1px 5px rgba(0,0,0,.4); display: flex;
               gap: 6px; align-items: center; flex-wrap: wrap;
@@ -115,6 +120,10 @@ _TEMPLATE = """<!DOCTYPE html>
   .playback input[type=range] {{ width: 140px; }}
   .playback span {{ font-variant-numeric: tabular-nums; }}
   .playback select {{ font: inherit; max-width: 160px; }}
+  /* Below this the credit wraps to two lines (MapLibre folds it at 640). */
+  @media (max-width: 800px) {{
+    .ghost-hud, .playback {{ bottom: 54px; }}
+  }}
   .gaze-pass {{ font: inherit; margin: 3px 4px 0 0; cursor: pointer;
                border: 1px solid #bbb; border-radius: 3px;
                background: #f6f6f6; padding: 1px 6px; }}
@@ -208,12 +217,27 @@ function showNote(text, dismissible) {
     x.addEventListener('click', () => note.remove());
     note.appendChild(x);
   }
-  document.body.appendChild(note);
+  let notes = document.querySelector('.map-notes');
+  if (!notes) {
+    notes = document.createElement('div');
+    notes.className = 'map-notes';
+    document.body.appendChild(notes);
+  }
+  notes.appendChild(note);
+  return note;
 }
 
 // From disk the page sends no Referer and OpenStreetMap blocks its tiles
 // (see tiles.py), so the basemap comes from OpenFreeMap there.
 const fromDisk = location.protocol === 'file:';
+let basemapNote = null;
+let basemapDrawn = false;
+
+function basemapFailed() {
+  if (!basemapNote && !basemapDrawn) {
+    basemapNote = showNote(__BASEMAP_FAILED_NOTE__, true);
+  }
+}
 
 async function addOpenFreeMap() {
   const res = await fetch('__OFM_STYLE__');
@@ -221,6 +245,13 @@ async function addOpenFreeMap() {
   const style = await res.json();
   // Everything already on the map belongs on top of the basemap.
   const first = map.getStyle().layers[0];
+  const vector = id => (style.sources[id] || {}).type === 'vector';
+  map.on('error', ev => { if (vector(ev.sourceId)) basemapFailed(); });
+  map.on('sourcedata', ev => {
+    if (!ev.tile || !vector(ev.sourceId)) return;
+    basemapDrawn = true;
+    if (basemapNote) basemapNote.remove();
+  });
   map.setGlyphs(style.glyphs);
   map.setSprite(style.sprite);
   for (const [id, source] of Object.entries(style.sources)) {
@@ -296,8 +327,7 @@ if (map) {
   });
 
   if (fromDisk) {
-    map.once('style.load', () => addOpenFreeMap().catch(
-      () => showNote('Background map unavailable.', true)));
+    map.once('style.load', () => addOpenFreeMap().catch(basemapFailed));
   }
 
   map.on('load', () => {
@@ -1229,6 +1259,7 @@ def render_3d_html(
         .replace("__PHOTO_3D_JS__", photo_js)
         .replace("__AIRSPACE_3D_JS__", airspace_js)
         .replace("__OSM_TILES__", _OSM_TILES)
+        .replace("__BASEMAP_FAILED_NOTE__", json.dumps(BASEMAP_FAILED_NOTE))
         .replace("__OFM_STYLE__", OPENFREEMAP_STYLE)
         .replace("__OFM_ATTRIBUTION__", OPENFREEMAP_ATTRIBUTION)
         .replace("__MAPTERHORN__", _MAPTERHORN_TILEJSON)

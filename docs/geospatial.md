@@ -266,8 +266,9 @@ OpenStreetMap's tile server refuses requests that don't say which site they
 come from, and a browser never says so for a file opened from disk. When you
 double-click a saved map, its `osm` background therefore comes from
 [OpenFreeMap](https://openfreemap.org): the same OpenStreetMap data, free and
-without a key, drawn slightly differently. That needs WebGL; without it the
-flight shows on a plain background. Maps opened from the desktop app, with
+without a key, drawn slightly differently. If it can't load (no connection,
+no WebGL, or the service is down), the map keeps its flights and photos on a
+plain background and shows a note on how to open it another way. Maps opened from the desktop app, with
 `dji-embed serve` or on a website keep OpenStreetMap's own tiles. The other
 styles are the same everywhere. This applies to every HTML map, including
 `--3d` and `convert html`.

@@ -112,6 +112,10 @@ _TEMPLATE = """<!DOCTYPE html>
   .playback span {{ font-variant-numeric: tabular-nums; }}
   .playback label {{ opacity: .7; }}
   .playback select {{ font: inherit; max-width: 160px; }}
+  /* Narrow windows: keep the playback bar off the credit line. */
+  @media (max-width: 900px) {{
+    .leaflet-bottom.leaflet-left {{ bottom: 36px; }}
+  }}
 </style>
 </head>
 <body>

@@ -36,6 +36,13 @@ OPENFREEMAP_ATTRIBUTION = (
     '&copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a>, '
     "data &copy; OpenStreetMap contributors"
 )
+# OpenFreeMap promises no uptime, so a map opened from disk says what to do
+# when it can't draw a background.
+BASEMAP_FAILED_NOTE = (
+    "The background map could not load. Check your internet connection, or "
+    "open this map from the DJI Metadata Embedder app or with "
+    "\u201cdji-embed serve\u201d to use another background."
+)
 
 
 @dataclass(frozen=True)
@@ -118,7 +125,8 @@ def _openfreemap_js(max_zoom: int) -> str:
     """JS that loads MapLibre and adds OpenFreeMap as a Leaflet layer.
 
     The libraries load only here, so a served map doesn't fetch them. If
-    anything fails, the flights still show on a plain background. The map
+    anything fails, the page keeps its content on a plain background and shows
+    :data:`BASEMAP_FAILED_NOTE` until a tile does arrive. The map
     needs its own maximum zoom: no tile layer is there to supply it when the
     page fits its view.
     """
@@ -141,12 +149,50 @@ def _openfreemap_js(max_zoom: int) -> str:
       el[urlProp] = url;
       document.head.appendChild(el);
     }});
+  let note = null;
+  let drawn = false;
+  const failed = err => {{
+    console.warn('No basemap:', err);
+    if (note || drawn) return;
+    note = document.createElement('div');
+    note.className = 'basemap-note';
+    note.setAttribute('role', 'status');
+    note.style.cssText = 'position:absolute;top:10px;left:50%;' +
+      'transform:translateX(-50%);z-index:1000;background:#fffbe6;' +
+      'color:#222;border:1px solid #e0d8a8;border-radius:4px;' +
+      'padding:6px 28px 6px 12px;font:13px/1.4 sans-serif;' +
+      'width:max-content;max-width:min(420px,50vw);box-sizing:border-box';
+    note.textContent = {json.dumps(BASEMAP_FAILED_NOTE)};
+    const close = document.createElement('button');
+    close.textContent = '\u00d7';
+    close.setAttribute('aria-label', 'Dismiss');
+    close.style.cssText = 'position:absolute;right:6px;top:4px;border:none;' +
+      'background:none;cursor:pointer;font-size:14px';
+    close.addEventListener('click', () => note.remove());
+    note.appendChild(close);
+    document.body.appendChild(note);
+  }};
   loadAsset('link', 'href', "{base}.css", "{MAPLIBRE_CSS_SRI}")
     .then(() => loadAsset('script', 'src', "{base}.js", "{MAPLIBRE_JS_SRI}"))
     .then(() => loadAsset('script', 'src', "{plugin}", "{_MAPLIBRE_LEAFLET_SRI}"))
-    .then(() => L.maplibreGL({{
-      style: "{OPENFREEMAP_STYLE}",
-      attributionControl: {{ customAttribution: {json.dumps(attribution)} }}
-    }}).addTo(map))
-    .catch(err => console.warn('No basemap:', err));
+    .then(() => fetch("{OPENFREEMAP_STYLE}"))
+    .then(res => {{
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }})
+    .then(style => {{
+      const layer = L.maplibreGL({{
+        style,
+        attributionControl: {{ customAttribution: {json.dumps(attribution)} }}
+      }}).addTo(map);
+      const vector = id => (style.sources[id] || {{}}).type === 'vector';
+      const gl = layer.getMaplibreMap();
+      gl.on('error', ev => {{ if (vector(ev.sourceId)) failed(ev.error); }});
+      gl.on('sourcedata', ev => {{
+        if (!ev.tile || !vector(ev.sourceId)) return;
+        drawn = true;
+        if (note) note.remove();
+      }});
+    }})
+    .catch(failed);
 """
