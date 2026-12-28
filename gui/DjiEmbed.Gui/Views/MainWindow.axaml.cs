@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Threading;
 using DjiEmbed.Gui.Services;
 
 namespace DjiEmbed.Gui.Views;
@@ -61,6 +63,54 @@ public partial class MainWindow : Window
             }
         };
         Closing += (_, _) => SaveBounds();
+        Opened += (_, _) => FitToScreen();
+    }
+
+    private bool _fitted;
+
+    /// <summary>Runs once, when the window first has a normal shape on a
+    /// screen: only then are the title bar's height and the scale known.</summary>
+    private void FitToScreen()
+    {
+        if (_fitted || !IsVisible || WindowState != WindowState.Normal
+            || (Screens.ScreenFromWindow(this) ?? Screens.Primary) is not { } screen)
+        {
+            return;
+        }
+        _fitted = true;
+        var borders = (FrameSize ?? ClientSize) - ClientSize;
+        var frame = new PixelRect(Position,
+            PixelSize.FromSize(ClientSize + borders, DesktopScaling));
+        var fitted = WindowFit.On(screen.WorkingArea, frame,
+            Screens.All.Select(static s => s.WorkingArea).ToList());
+        if (fitted == frame)
+        {
+            return;
+        }
+        // An axis that already fitted keeps its size to the last decimal.
+        if (fitted.Width != frame.Width)
+        {
+            var width = fitted.Width / DesktopScaling - borders.Width;
+            MinWidth = Math.Min(MinWidth, width);
+            Width = width;
+        }
+        if (fitted.Height != frame.Height)
+        {
+            var height = fitted.Height / DesktopScaling - borders.Height;
+            MinHeight = Math.Min(MinHeight, height);
+            Height = height;
+        }
+        Position = fitted.Position;
+    }
+
+    protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
+    {
+        base.OnPropertyChanged(change);
+        // Opened maximized: fit the normal shape when it first shows.
+        if (change.Property == WindowStateProperty && IsVisible)
+        {
+            Dispatcher.UIThread.Post(FitToScreen);
+        }
     }
 
     // Position is physical pixels while Width/Height are DIPs, so under a
