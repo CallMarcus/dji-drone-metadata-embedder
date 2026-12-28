@@ -57,6 +57,11 @@ public abstract partial class FlowViewModel(
         : Total is { } total ? $"{CurrentItem} ({Current} of {total})"
         : CurrentItem;
 
+    /// <summary>A run is going and its length isn't known yet: the bar slides
+    /// instead of filling. False outside a run, because a sliding bar redraws
+    /// the window all the time, even while it is hidden.</summary>
+    public bool IsProgressUnknown => Step == FlowStep.Running && Total is null;
+
     private const int DetailTailLines = 15;
 
     /// <summary>
@@ -88,10 +93,17 @@ public abstract partial class FlowViewModel(
     partial void OnCurrentChanged(int value) =>
         OnPropertyChanged(nameof(ProgressDetail));
 
-    partial void OnTotalChanged(int? value) =>
+    partial void OnTotalChanged(int? value)
+    {
         OnPropertyChanged(nameof(ProgressDetail));
+        OnPropertyChanged(nameof(IsProgressUnknown));
+    }
 
-    partial void OnStepChanged(FlowStep value) => OnStepChangedCore(value);
+    partial void OnStepChanged(FlowStep value)
+    {
+        OnPropertyChanged(nameof(IsProgressUnknown));
+        OnStepChangedCore(value);
+    }
 
     /// <summary>Hook for subclasses whose derived state depends on
     /// <see cref="Step"/> — source-generated partials can only live here.</summary>

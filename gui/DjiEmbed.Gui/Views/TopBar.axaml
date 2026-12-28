@@ -275,7 +275,7 @@
                         </StackPanel>
                         <StackPanel Spacing="4" IsVisible="{Binding IsInstalling}">
                             <TextBlock FontSize="12" Text="Installing ExifTool…" />
-                            <ProgressBar IsIndeterminate="True" />
+                            <ProgressBar IsIndeterminate="{Binding IsInstalling}" />
                         </StackPanel>
                         <StackPanel Spacing="4"
                                     IsVisible="{Binding InstallError,
