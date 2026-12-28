@@ -640,6 +640,10 @@ def setup_logging(
     elif quiet:
         level = logging.WARNING
 
+    # Pillow logs every chunk and tag it reads at DEBUG, which buries our own
+    # lines under --verbose. Its warnings still come through.
+    logging.getLogger("PIL").setLevel(max(level, logging.INFO))
+
     if json_logs:
         # Use standard logging for JSON output
         logging.basicConfig(
