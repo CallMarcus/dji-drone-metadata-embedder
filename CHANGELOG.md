@@ -40,6 +40,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **False spikes on 3D maps**: when terrain loaded late, parts of the flight path could be drawn hundreds of metres too high (#688) (19c9704)
 - **`embed --container mkv` writes a file for newer drones**: it wrote nothing for clips with DJI's own data tracks, such as Neo 2 footage. FFmpeg can't store those tracks in an MKV, so they are left out with a warning, as in an MP4. The help, docs and desktop app no longer say that MKV keeps them: keep the original file if you want that data (#690) (1876a86)
 - **Airspace data for Denmark**: the Danish authority moved its download page, so maps and flight records said that no airspace data was available. The program now uses the new address (#709)
+- **Silent Windows install no longer waits**: `bootstrap.ps1 -Silent` stopped at the question about online update checks, so an install without anyone at the keyboard never finished. It now leaves out that last system check
 
 ### Documentation
 
