@@ -16,11 +16,13 @@ framework, and Droneguide is an official publication channel. The BCAA
 asked for four notices to stay visible and permanently accessible; they
 ride in the feed note, so every record and popup carries them.
 
-Two traps the live layer has: 420 world time-zone polygons leak into the
+Three traps the live layer has: 420 world time-zone polygons leak into the
 zone feature type (96 % of the bytes; filtered server-side and rejected
-here if one ever gets through), and 38 NOTAM rows publish a flight level
+here if one ever gets through); 38 NOTAM rows publish a flight level
 against a GND or MSL reference — a flight level is a pressure datum by
-definition, so the unit wins and the row's own words stay in ``native``.
+definition, so the unit wins and the row's own words stay in ``native``;
+and six zones mix their area with stray lines (#710), which are left out
+with a note on the zone.
 """
 
 from __future__ import annotations
@@ -64,6 +66,9 @@ NO_TIMESTAMPS_NOTE = (
     "track has no complete timestamps)."
 )
 NOT_ACTIVE_REASON = "not active during the flight window (publisher's evaluation)"
+LINES_LEFT_OUT = (
+    "The published shape also contains a line, which is not shown or evaluated."
+)
 
 DRONEGUIDE_FEEDS: dict[str, DroneguideFeed] = {
     "BE": DroneguideFeed(
@@ -220,26 +225,39 @@ def _ring(raw: object, where: str) -> Ring:
         raise AirspaceError(f"{where}: malformed ring coordinates") from exc
 
 
-def _geometry(geometry: object, where: str) -> tuple[list[Ring], list[Ring]]:
-    gtype = geometry.get("type") if isinstance(geometry, dict) else None
-    coords = geometry.get("coordinates") if isinstance(geometry, dict) else None
-    if gtype == "Polygon":
-        polygons_raw = [coords or []]
-    elif gtype == "MultiPolygon":
-        polygons_raw = list(coords or [])
-    else:
-        raise AirspaceError(
-            f"{where}: geometry type {gtype!r} is not Polygon/MultiPolygon"
-        )
+def _geometry(geometry: object, where: str) -> tuple[list[Ring], list[Ring], bool]:
+    """``(exteriors, holes, whether a line was left out)``.
+
+    A few live zones publish their area together with stray lines, as a
+    GeometryCollection (#710). A line has no inside to compare a flight
+    with, so the areas are read and the caller notes the omission."""
+    members = [geometry]
+    if isinstance(geometry, dict) and geometry.get("type") == "GeometryCollection":
+        members = list(geometry.get("geometries") or [])
     polygons: list[Ring] = []
     holes: list[Ring] = []
-    for rings in polygons_raw:
-        for index, ring in enumerate(rings or []):
-            # GeoJSON: ring 0 is the exterior, the rest are holes (#422).
-            (polygons if index == 0 else holes).append(_ring(ring, where))
+    lines_left_out = False
+    for member in members:
+        gtype = member.get("type") if isinstance(member, dict) else None
+        coords = member.get("coordinates") if isinstance(member, dict) else None
+        if gtype == "Polygon":
+            polygons_raw = [coords or []]
+        elif gtype == "MultiPolygon":
+            polygons_raw = list(coords or [])
+        elif member is not geometry and gtype in ("LineString", "MultiLineString"):
+            lines_left_out = True
+            continue
+        else:
+            raise AirspaceError(
+                f"{where}: geometry type {gtype!r} is not Polygon/MultiPolygon"
+            )
+        for rings in polygons_raw:
+            for index, ring in enumerate(rings or []):
+                # GeoJSON: ring 0 is the exterior, the rest are holes (#422).
+                (polygons if index == 0 else holes).append(_ring(ring, where))
     if not polygons:
         raise AirspaceError(f"{where}: no polygon geometry")
-    return polygons, holes
+    return polygons, holes, lines_left_out
 
 
 def _features(collection: object, what: str, feed: str) -> list:
@@ -316,7 +334,7 @@ def parse_droneguide(raw: bytes, source: SourceInfo) -> list[Zone]:
         if upper is not None and upper.unit == "FL" and upper.value == _UNLIMITED_FL:
             # FL 999 = unlimited (25 live rows): "not stated", as for the UK.
             upper = None
-        polygons, holes = _geometry(feature.get("geometry"), where)
+        polygons, holes, lines_left_out = _geometry(feature.get("geometry"), where)
 
         native = dict(props)
         applicability: list[Applicability] = []
@@ -325,6 +343,8 @@ def parse_droneguide(raw: bytes, source: SourceInfo) -> list[Zone]:
         description = _text(props.get("description"))
         if description:
             notes.append(description)
+        if lines_left_out:
+            notes.append(LINES_LEFT_OUT)
         if type_code == "NOTAM":
             row = notams.get(name)
             if row is None:

@@ -67,7 +67,7 @@ drifting from reality unnoticed).
   says "FL 75 GND", a four-language name, an expired and a current NOTAM
   with their layer rows, a NOTAM with none), rings reduced to five real
   vertices; the helistrip's geometry is rewritten as a MultiPolygon (the
-  live layer publishes Polygons only). The activity flags are set by hand
+  live layer published Polygons only then). The activity flags are set by hand
   for the fixture window. Reuse per the BCAA's letter ref G26-187
   (public-sector information, no individual authorisation).
 - `enaire-es.json` — Spain: ENAIRE's ZGUAS ArcGIS service (servais.enaire.es,
