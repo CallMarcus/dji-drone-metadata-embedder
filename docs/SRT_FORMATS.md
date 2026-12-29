@@ -41,6 +41,11 @@ HOME(39.906206,116.391400) D=5.2m H=1.5m
 > The HOME point is parsed only when `--extract-home` is passed (it is the
 > operator's launch location). When extracted it is subject to `--redact`.
 
+**Date.** The Mavic Pro and Matrice 300 write the drone's local time with dots
+and without milliseconds: `2017.08.05 14:11:51`, or `2017.8.5 14:11:51` on older
+Mavic Pro firmware. The public Phantom 4 and Mavic Mini samples have no date, so
+`verify-sun` can't compute the sun for them.
+
 **Coordinate order.** The Mavic Pro writes the longitude first, in `GPS` and
 in `HOME`:
 
