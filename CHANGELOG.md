@@ -13,6 +13,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**If you fly a Mavic Pro, Phantom 4 Pro, Phantom 4 RTK, Mavic Mini, Mini SE or Matrice 300, make your maps and exports again from the original files.** Earlier versions could put these flights in the wrong place, show the wrong height or leave the positions out. The entries under Fixed say what was wrong for which drone.
+
+### Added
+
+- **Mavic 2 Pro and Mavic 2 Zoom**: their SRT files spell "longitude" as "longtitude", so no position was read. `embed`, `flightmap`, `convert` and `validate` now read them. The Mavic 2 logs its height above sea level, but the figure can be tens of metres off, so don't read it as an exact height above ground. Thanks to @Lord-Memester for the report and the sample (#693) (#694) (f1f3c6d)
+- **Flight maps for Mavic Air 2 and Air 2S**: `flightmap` skipped these flights because they log only one height. It now draws them and reads that height as metres above takeoff. For the Air 2S that reading is likely, not confirmed (#694) (f1f3c6d)
+
+### Changed
+
+- **3D maps show the flight at once**: with a slow terrain server the page stayed blank until everything had loaded. The flights now appear straight away on a flat map, with a "Loading terrain…" notice, and the heights are corrected once the terrain is in. After 15 seconds the notice says that the terrain has not finished loading (#692) (6bb66bb)
+- **`embed --overwrite --container mkv` is refused**: it failed on every clip and still ended with "Processing complete". The command now stops before it touches a clip and says to leave out `--overwrite` (#691) (e69270b)
+- **A warning when there are no positions**: `convert gpx` and `convert csv` still write the file, but now say when it holds no GPS positions (#700) (3170df1)
+
+### Fixed
+
+- **Swapped positions**: Mavic Pro, Phantom 4 Pro, Phantom 4 RTK, Mavic Mini and Mini SE write the longitude first, but it was read as the latitude. Maps, GeoJSON, KML, CoT, the takeoff point from `--extract-home`, and the location tag and JSON file from `embed` were wrong. Thanks to @zlixas, who fixed it (#696) (#697) (1b8307a)
+- **Empty GPX and CSV files**: `convert gpx`, `convert csv` and `verify-sun` found no positions in files that write them as `GPS(...)`: the drones above, the Matrice 300 and the Avata 2 layout (#699) (#700) (3170df1)
+- **Satellite count shown as height**: maps, GeoJSON, KML and CoT used the number of satellites as the altitude for the five drones above. Flight maps and CSV now show the logged height above takeoff, also for the Matrice 300, which was shown at 0 m. These drones log no height above sea level, so GPX, KML, GeoJSON and CoT write 0 (#701) (#703) (49ce20e)
+- **Dates from Mavic Pro and Matrice 300**: the date in their SRT files is now read, so `verify-sun` can work out the sun's position, and GPX, CoT and maps use the time of the flight (#702) (#704) (be03782)
+- **"403 Access blocked" on saved maps**: OpenStreetMap refuses its map images to a page opened from disk. Such maps now get their background from OpenFreeMap, which uses the same map data. If no background loads, the flights stay visible on a plain one, with a note. Maps opened from the desktop app, through `dji-embed serve` or on a website still use OpenStreetMap. Make old maps again, or open them with `dji-embed serve` (#686) (4b5ce99)
+- **False spikes on 3D maps**: when terrain loaded late, parts of the flight path could be drawn hundreds of metres too high (#688) (19c9704)
+- **`embed --container mkv` writes a file for newer drones**: it wrote nothing for clips with DJI's own data tracks, such as Neo 2 footage. FFmpeg can't store those tracks in an MKV, so they are left out with a warning, as in an MP4. The help, docs and desktop app no longer say that MKV keeps them: keep the original file if you want that data (#690) (1876a86)
+
+### Documentation
+
+- **Sharing a sample without your position**: two pages said to clean an `.SRT` with `--redact drop` before posting it, but that never changes the `.SRT` itself. They now show how to copy one or two blocks with the decimals of the coordinates set to 0. The guide to adding a drone model matches the current code (#705) (41e0189)
+
+### Removed
+
+- The unused pre-commit configuration. If you ran `pre-commit install` in your clone, run `pre-commit uninstall` (#706) (fec5125)
+
 ## [2.22.1] - 2026-12-28
 
 ### Security
