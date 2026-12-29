@@ -33,6 +33,11 @@ on:
         description: 'Version to build (e.g., 1.2.0)'
         required: true
         type: string
+      preview:
+        description: 'Preview: publish as a GitHub pre-release (version X.Y.90 to X.Y.99)'
+        required: false
+        type: boolean
+        default: false
   pull_request:
     # Deliberately narrow: pyproject.toml/uv.lock bumps could in principle
     # break this build too, but a 40-minute macOS job plus real Apple
@@ -78,13 +83,24 @@ jobs:
     outputs:
       version: ${{ steps.meta.outputs.version }}
       tag: ${{ steps.meta.outputs.tag }}
+      title: ${{ steps.meta.outputs.title }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+      notes: ${{ steps.meta.outputs.notes }}
     steps:
       - uses: actions/checkout@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: 'uv.lock'
+      - name: Set up Python
+        run: uv python install 3.12
       - name: Determine release version
         id: meta
         env:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PREVIEW: ${{ inputs.preview }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
           set -euo pipefail
@@ -95,20 +111,10 @@ jobs:
             pull_request) ver="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' \
               src/dji_metadata_embedder/__init__.py)" ;;
           esac
-          # The version feeds later step interpolations: accept strict X.Y.Z only.
-          if ! printf '%s' "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "::error::unexpected version: $ver"
-            exit 1
-          fi
-          echo "version=$ver" >> "$GITHUB_OUTPUT"
-          echo "tag=v$ver" >> "$GITHUB_OUTPUT"
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          cache-dependency-glob: 'uv.lock'
-      - name: Set up Python
-        run: uv python install 3.12
+          # Checks the version too: it feeds later step interpolations, so
+          # only strict X.Y.Z passes.
+          uv run --no-project python tools/release_channel.py "$ver" \
+            --preview "$INPUT_PREVIEW" >> "$GITHUB_OUTPUT"
       - name: Sync and verify project version
         run: |
           uv run python tools/sync_version.py ${{ steps.meta.outputs.version }}
@@ -460,11 +466,29 @@ jobs:
           subject-path: |
             dist/dji-embed-macos-arm64.zip
             dist/*.dmg
+      - name: Check that both preview builds use the same commit
+        # The Windows and macOS builds are started separately, and share one
+        # release. Refuse to add files from another commit to it.
+        if: ${{ inputs.preview }}
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          tagged="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}" \
+            "refs/tags/$TAG" | cut -f1)"
+          if [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "::error::$TAG was built from $tagged, this run from" \
+              "$GITHUB_SHA. Use the next preview number for both builds."
+            exit 1
+          fi
       - name: Create or update GitHub release
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.build.outputs.tag }}
-          name: ${{ needs.build.outputs.tag }}
+          name: ${{ needs.build.outputs.title }}
+          body: ${{ needs.build.outputs.notes }}
+          prerelease: ${{ needs.build.outputs.prerelease }}
+          target_commitish: ${{ inputs.preview && github.sha || '' }}
           files: dist/*
           generate_release_notes: true
           fail_on_unmatched_files: true

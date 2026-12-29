@@ -26,7 +26,12 @@ on:
         required: true
         type: string
       upload:
-        description: 'Attach to the GitHub release (needs an existing tag)'
+        description: 'Attach to the GitHub release (needs an existing tag, unless it is a preview)'
+        required: false
+        type: boolean
+        default: false
+      preview:
+        description: 'Preview: publish as a GitHub pre-release (version X.Y.90 to X.Y.99)'
         required: false
         type: boolean
         default: false
@@ -56,14 +61,25 @@ jobs:
     outputs:
       version: ${{ steps.meta.outputs.version }}
       tag: ${{ steps.meta.outputs.tag }}
+      title: ${{ steps.meta.outputs.title }}
+      prerelease: ${{ steps.meta.outputs.prerelease }}
+      notes: ${{ steps.meta.outputs.notes }}
       upload: ${{ steps.meta.outputs.upload }}
     steps:
       - uses: actions/checkout@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+          cache-dependency-glob: 'uv.lock'
+      - name: Set up Python
+        run: uv python install 3.12
       - name: Determine release version
         id: meta
         env:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PREVIEW: ${{ inputs.preview }}
           INPUT_UPLOAD: ${{ inputs.upload }}
           HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
         run: |
@@ -74,23 +90,12 @@ jobs:
             ver="${HEAD_BRANCH#v}"
             upload='true'
           fi
-          # The version feeds shell commands and the ISCC command line:
-          # accept strict X.Y.Z only.
-          if ! printf '%s' "$ver" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
-            echo "unexpected version: $ver" >&2
-            exit 1
-          fi
-          echo "version=$ver" >> "$GITHUB_OUTPUT"
-          echo "tag=v$ver" >> "$GITHUB_OUTPUT"
+          # Checks the version too: it feeds shell commands and the ISCC
+          # command line, so only strict X.Y.Z passes.
+          uv run --no-project python tools/release_channel.py "$ver" \
+            --preview "$INPUT_PREVIEW" >> "$GITHUB_OUTPUT"
           echo "upload=$upload" >> "$GITHUB_OUTPUT"
 
-      - name: Install uv
-        uses: astral-sh/setup-uv@v7
-        with:
-          enable-cache: true
-          cache-dependency-glob: 'uv.lock'
-      - name: Set up Python
-        run: uv python install 3.12
       - name: Sync and verify project version
         run: |
           uv run python tools/sync_version.py ${{ steps.meta.outputs.version }}
@@ -287,12 +292,30 @@ jobs:
           name: installer-${{ needs.build.outputs.version }}
           path: dist-installer/*
 
+      - name: Check that both preview builds use the same commit
+        # The Windows and macOS builds are started separately, and share one
+        # release. Refuse to add files from another commit to it.
+        if: ${{ inputs.preview && inputs.upload }}
+        env:
+          TAG: ${{ needs.build.outputs.tag }}
+        run: |
+          set -euo pipefail
+          tagged="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}" \
+            "refs/tags/$TAG" | cut -f1)"
+          if [ -n "$tagged" ] && [ "$tagged" != "$GITHUB_SHA" ]; then
+            echo "::error::$TAG was built from $tagged, this run from" \
+              "$GITHUB_SHA. Use the next preview number for both builds."
+            exit 1
+          fi
       - name: Attach to GitHub release
         if: ${{ needs.build.outputs.upload == 'true' }}
         uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.build.outputs.tag }}
-          name: ${{ needs.build.outputs.tag }}
+          name: ${{ needs.build.outputs.title }}
+          body: ${{ needs.build.outputs.notes }}
+          prerelease: ${{ needs.build.outputs.prerelease }}
+          target_commitish: ${{ inputs.preview && github.sha || '' }}
           files: dist-installer/*
           generate_release_notes: true
           fail_on_unmatched_files: true
