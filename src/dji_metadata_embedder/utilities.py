@@ -46,18 +46,36 @@ _ABS_DATETIME_RE = re.compile(
     r"(\d{4})-(\d{2})-(\d{2})\s+(\d{2}):(\d{2}):(\d{2})[.,](\d{3})"
 )
 
+# Mavic Pro and Matrice 300 write dots and no milliseconds:
+# "2017.08.05 14:11:51", or "2017.8.5 14:11:51" on older Mavic Pro firmware.
+_DOTTED_DATETIME_RE = re.compile(
+    r"\b(\d{4})\.(\d{1,2})\.(\d{1,2})\s+(\d{1,2}):(\d{2}):(\d{2})"
+)
+
 
 def _parse_srt_datetime(text: str) -> datetime | None:
     """Return the absolute wall-clock datetime in *text*, or None if absent."""
     m = _ABS_DATETIME_RE.search(text)
     if not m:
-        return None
+        return _parse_dotted_datetime(text)
     year, month, day, hour, minute, second, millis = (int(g) for g in m.groups())
     # Naive on purpose: SRT timestamps are the camera's wall-clock; the UTC
     # offset is applied downstream where the flight's zone is known.
     return datetime(  # noqa: DTZ001
         year, month, day, hour, minute, second, millis * 1000
     )
+
+
+def _parse_dotted_datetime(text: str) -> datetime | None:
+    m = _DOTTED_DATETIME_RE.search(text)
+    if not m:
+        return None
+    year, month, day, hour, minute, second = (int(g) for g in m.groups())
+    try:
+        # Naive on purpose, see _parse_srt_datetime.
+        return datetime(year, month, day, hour, minute, second)  # noqa: DTZ001
+    except ValueError:  # digits that are no date, like month 13
+        return None
 
 
 def parse_utc_offset(value: str | None) -> timedelta | None:
