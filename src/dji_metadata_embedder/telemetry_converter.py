@@ -8,6 +8,7 @@ provided for convenience.
 
 import logging
 import re
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -25,8 +26,8 @@ from .utilities import (  # noqa: F401
     _parse_srt_datetime,
     estimate_utc_offset,
     is_gps_fix,
-    parse_bracket_position,
     parse_home,
+    parse_position,
     parse_utc_offset,
     redact_home,
     resolve_utc_offset,
@@ -37,6 +38,17 @@ logger = logging.getLogger(__name__)
 
 # Peak solar elevation (degrees) below which a clip is flagged "very low sun".
 _VERY_LOW_SUN_DEG = 5
+
+
+def _warn_no_positions(
+    path: Path, result: str, warn: Callable[[str], None] | None
+) -> None:
+    """Say that *path* gave no positions, through *warn* or else the log."""
+    message = f"No GPS positions found, so {result}"
+    if warn is not None:
+        warn(message)
+    else:
+        logger.warning("%s: %s", path.name, message)
 
 
 def _parse_gps_points(content: str) -> list[dict[str, Any]]:
@@ -54,7 +66,7 @@ def _parse_gps_points(content: str) -> list[dict[str, Any]]:
         telemetry_line = " ".join(lines[2:])
         if "<font" in telemetry_line:
             telemetry_line = re.sub(r"<[^>]+>", "", telemetry_line)
-        position = parse_bracket_position(telemetry_line)
+        position = parse_position(telemetry_line)
         if position is not None:
             lat, lon = position.lat, position.lon
             # Frames recorded before GPS lock carry the (0, 0) sentinel and
@@ -107,6 +119,7 @@ def extract_telemetry_to_gpx(
     tz_offset: timedelta | None = None,
     extract_home: bool = False,
     redact: str = "none",
+    warn: Callable[[str], None] | None = None,
 ) -> Path:
     """Extract GPS telemetry from a DJI SRT file and create a GPX file.
 
@@ -116,11 +129,16 @@ def extract_telemetry_to_gpx(
     otherwise auto-detected from the SRT file's mtime (see
     :func:`estimate_utc_offset`). Formats without an absolute datetime fall back
     to the raw subtitle cue timestamp, as before.
+
+    A source without positions still gives a file, with an empty track. *warn*
+    is then called with a message; without *warn* the message is logged.
     """
     srt_path = Path(srt_file)
     output_path = Path(output_file) if output_file else srt_path.with_suffix(".gpx")
 
     gps_points, is_utc = load_gps_points(srt_path)
+    if not gps_points:
+        _warn_no_positions(srt_path, "the GPX track is empty", warn)
 
     # Needed by the metadata <time> block below regardless of source.
     abs_times = [p["datetime"] for p in gps_points if p["datetime"] is not None]
@@ -431,6 +449,7 @@ def extract_telemetry_to_csv(
     tz_offset: timedelta | None = None,
     extract_home: bool = False,
     redact: str = "none",
+    warn: Callable[[str], None] | None = None,
 ) -> Path:
     """Extract all telemetry data from a DJI SRT file to CSV.
 
@@ -439,7 +458,11 @@ def extract_telemetry_to_csv(
     auto-detect) and the solar ``sun_azimuth`` / ``sun_elevation`` for that
     instant and position. Formats without an absolute datetime leave those three
     columns blank.
+
+    A source without positions still gives a file. *warn* is then called with a
+    message; without *warn* the message is logged.
     """
+    no_positions = "the CSV has no usable coordinates"
     srt_path = Path(srt_file)
     output_path = Path(output_file) if output_file else srt_path.with_suffix(".csv")
 
@@ -448,6 +471,8 @@ def extract_telemetry_to_csv(
 
     if is_video(srt_path) or srt_path.suffix.lower() == ".ass":
         samples = load_samples(srt_path)
+        if not samples:
+            _warn_no_positions(srt_path, no_positions, warn)
         times_are_utc = is_video(srt_path)
         offset = None if times_are_utc else _csv_offset(srt_path, samples, tz_offset)
         # HOME is sidecar text; a video has none to read here.
@@ -474,6 +499,7 @@ def extract_telemetry_to_csv(
     columns = list(_CSV_COLUMNS) + home_cols
 
     rows = []
+    has_fix = False
     # Per-row solar inputs, index-aligned with ``rows``: (abs_dt, lat, lon).
     solar_inputs: list[tuple[datetime | None, float | None, float | None]] = []
 
@@ -500,11 +526,12 @@ def extract_telemetry_to_csv(
             row["timestamp"] = timestamp_match.group(1) if timestamp_match else ""
 
             # GPS coordinates
-            position = parse_bracket_position(telemetry_line)
+            position = parse_position(telemetry_line)
             lat_val: float | None = None
             lon_val: float | None = None
             if position is not None:
                 lat_val, lon_val = position.lat, position.lon
+                has_fix = has_fix or is_gps_fix(lat_val, lon_val)
                 # Track redaction (#248): fuzz -> 3 decimals (~100 m, same
                 # policy as redact_coords); drop -> blank GPS cells. Fuzzing
                 # lat_val/lon_val here also feeds the fuzzed position into
@@ -527,7 +554,7 @@ def extract_telemetry_to_csv(
                 row["rel_altitude"] = alt_match.group(1)
                 row["abs_altitude"] = alt_match.group(2)
             elif position is not None:
-                # Models that log one plain [altitude: N].
+                # Models that log one plain [altitude: N], or GPS(lat,lon,alt).
                 if position.rel_alt is not None:
                     row["rel_altitude"] = f"{position.rel_alt}"
                 if position.abs_alt is not None:
@@ -563,6 +590,9 @@ def extract_telemetry_to_csv(
 
             rows.append(row)
             solar_inputs.append((_parse_srt_datetime(telemetry_line), lat_val, lon_val))
+
+    if not has_fix:
+        _warn_no_positions(srt_path, no_positions, warn)
 
     # Resolve the single local->UTC offset, then fill UTC + solar columns.
     abs_times = [dt for dt, _, _ in solar_inputs if dt is not None]

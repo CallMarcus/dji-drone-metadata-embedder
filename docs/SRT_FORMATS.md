@@ -58,6 +58,11 @@ The parser picks the order for each cue:
 3. Anything else is read latitude first, like the Matrice 300. For the Avata 2
    this has not been checked against a real file.
 
+**Third number.** With decimals or a unit (`69.800`, `0.0M`) it is an altitude.
+The Mavic Pro, Phantom 4 and Mavic Mini write a bare whole number instead, which
+is the number of satellites. GPX and CSV exports leave it out of the altitude:
+the CSV cell stays blank, and GPX writes 0 as for any unknown altitude.
+
 ### Format 2b: Legacy-with-Unit (Matrice 300 lineage)
 
 Used by: DJI Matrice 300 RTK and adjacent enterprise models.
@@ -85,7 +90,7 @@ G.PRY (-24.4°, 0.0°, 110.4°)
 ```
 
 **Fields parsed today:**
-- `GPS (lon, lat, alt)` — longitude first; note the space before `(` and integer altitude
+- `GPS (lon, lat, satellites)` — longitude first; note the space before `(`. The whole number is the satellite count (see Format 2)
 - `F/N` → camera fnum (free-standing, not `[fnum:…]`)
 - `SS N` → camera shutter
 - `ISO N` → camera iso

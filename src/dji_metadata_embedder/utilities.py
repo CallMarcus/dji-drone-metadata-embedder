@@ -268,6 +268,55 @@ def order_position(first: float, second: float, cue: str) -> tuple[float, float]
     return first, second
 
 
+# ``GPS(39.90,116.39,69.800)``, ``GPS(36.61,-6.11,0.0M)`` (Matrice 300, unit
+# suffix) and ``GPS (-58.85, -34.23, 15)`` (compact layout, space before the
+# parenthesis). The third group is the number, the fourth its unit.
+_PAREN_GPS_RE = re.compile(
+    r"GPS\s*\(([+-]?\d+\.?\d*),\s*([+-]?\d+\.?\d*),\s*([+-]?\d+\.?\d*)([A-Za-z]*)\)"
+)
+
+
+@dataclass
+class ParenPosition:
+    """Position from a ``GPS(a,b,c)`` cue.
+
+    ``third`` is the last number as written. ``abs_alt`` is that number only
+    when it is an altitude, else ``None``.
+    """
+
+    lat: float
+    lon: float
+    third: float
+    abs_alt: float | None
+
+
+def parse_paren_position(text: str) -> ParenPosition | None:
+    """Read the ``GPS(...)`` position in cue *text*, or ``None`` without one.
+
+    An altitude has decimals or a unit. The Mavic Pro, Phantom 4 and Mavic Mini
+    write a bare whole number instead, which is the satellite count: in the
+    public samples it stays between 4 and 19 while the drone climbs 120 m.
+    """
+    m = _PAREN_GPS_RE.search(text)
+    if not m:
+        return None
+    lat, lon = order_position(float(m.group(1)), float(m.group(2)), text)
+    third = float(m.group(3))
+    is_altitude = "." in m.group(3) or bool(m.group(4))
+    return ParenPosition(lat, lon, third, third if is_altitude else None)
+
+
+def parse_position(text: str) -> BracketPosition | None:
+    """Read the position in cue *text* in either DJI format, or ``None``."""
+    position = parse_bracket_position(text)
+    if position is not None:
+        return position
+    paren = parse_paren_position(text)
+    if paren is None:
+        return None
+    return BracketPosition(paren.lat, paren.lon, paren.abs_alt, None)
+
+
 def _normalize_focal_len(raw: str) -> float | None:
     """Normalize a DJI ``focal_len`` token to a 35mm-equivalent in mm.
 
@@ -327,16 +376,11 @@ def parse_telemetry_samples(srt_path: Path) -> list[TelemetrySample]:
             alt = position.abs_alt if position.abs_alt is not None else 0.0
             rel_alt = position.rel_alt
         else:
-            # Tolerate optional altitude unit suffix (M300 ``0.0M``) and an
-            # optional space before ``(`` used by the P4 RTK compact format.
-            gps = re.search(
-                r"GPS\s*\(([+-]?\d+\.?\d*),\s*([+-]?\d+\.?\d*),\s*([+-]?\d+\.?\d*)[A-Za-z]*\)",
-                tele_line,
-            )
-            if not gps:
+            paren = parse_paren_position(tele_line)
+            if paren is None:
                 continue
-            first, second, alt = (float(g) for g in gps.groups())
-            lat, lon = order_position(first, second, tele_line)
+            # The raw third number, which on some models is no altitude.
+            lat, lon, alt = paren.lat, paren.lon, paren.third
         # Skip pre-GPS-lock ``(0, 0)`` no-fix frames so exported tracks do
         # not include Null Island points.
         if is_gps_fix(lat, lon):

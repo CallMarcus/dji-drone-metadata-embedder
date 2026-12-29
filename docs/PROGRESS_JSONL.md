@@ -154,6 +154,9 @@ field, never by arrival order.
 - Batch files whose telemetry cannot be read (`Mp4TelemetryError`) are
   skipped with one `warning` each (`item` = file name); in single-file mode
   the same failure is fatal (`error` event, non-zero exit).
+- `gpx` and `csv`: one `warning` per file without GPS positions (`message`
+  starts with `"No GPS positions found"`, the file name is in `item`). The
+  file is still written and counted in `converted`.
 - `outputs` = absolute paths of every file written. `summary`:
   `{"converted": N, "skipped": N, "format": "gpx"}`.
 
