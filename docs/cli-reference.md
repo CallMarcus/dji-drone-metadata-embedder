@@ -378,8 +378,9 @@ Notes:
   `dji-embed convert` on a single flight when you need every sample.
 - Popup start times are converted to UTC using each file's mtime. On archives
   whose mtimes were rewritten (zip/cloud transfers) the tool warns once and
-  falls back to the mtime; pass `--tz-offset` with your recording timezone to
-  get correct absolute times. Joining itself is unaffected either way.
+  shows the time logged in the SRT instead, marked `local time`; pass
+  `--tz-offset` with your recording timezone to get UTC. An SRT that logs no
+  date shows the file's mtime. Joining itself is unaffected either way.
 - Leaflet and the OpenStreetMap basemap tiles load from the internet; the
   flight data itself is embedded, so the HTML file is portable but needs a
   connection to render. A flight map publishes where you fly — share it

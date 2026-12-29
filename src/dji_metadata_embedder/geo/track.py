@@ -53,8 +53,13 @@ class Track:
     ``None`` means no video was linked or none was found.
 
     ``utc_source`` records whether point UTCs came from telemetry datetimes
-    or were synthesized from the file mtime — the flight record labels the
-    latter.
+    or were synthesized from the file mtime, because the SRT logs no datetime
+    or its timezone is unknown — the flight record and the airspace popups
+    label the latter.
+
+    ``local_start`` is the first wall-clock time the SRT logged, set only when
+    its timezone is unknown: the point UTCs then hold the file's saved time,
+    so summaries show this instead (#695).
 
     ``local_offset`` is the resolved local→UTC offset (local = utc +
     offset): the explicit ``--tz-offset`` or the auto-detected one for SRT,
@@ -69,6 +74,7 @@ class Track:
     media: list[str | None] | None = None
     utc_source: str = "telemetry"
     local_offset: timedelta | None = None
+    local_start: datetime | None = None
 
 
 def _cue_seconds(cue: str) -> float | None:
@@ -137,8 +143,11 @@ def build_track_from_samples(
         assert mtime_utc is not None, "mtime_utc is required when assume_utc is False"
         offset = resolve_utc_offset(abs_times, tz_offset, mtime_utc)
     utc_source = "telemetry"
-    if not assume_utc and not abs_times:
+    local_start: datetime | None = None
+    if offset is None:
+        # No datetime at all, or one whose timezone could not be detected.
         utc_source = "mtime"
+        local_start = abs_times[0] if abs_times else None
     base_cue = (_cue_seconds(samples[0].cue) or 0.0) if samples else 0.0
 
     coords = redact_coords([(s.lat, s.lon) for s in samples], redact)
@@ -178,4 +187,5 @@ def build_track_from_samples(
         points=points,
         utc_source=utc_source,
         local_offset=tz_offset if assume_utc else offset,
+        local_start=local_start,
     )

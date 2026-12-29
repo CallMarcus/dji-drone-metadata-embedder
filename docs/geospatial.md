@@ -211,9 +211,11 @@ and neither ever overwrites a value the SRT itself recorded:
 Popup start times are converted to UTC by auto-detecting the recording
 timezone from each file's mtime. On archives whose mtimes were rewritten by
 zip/cloud transfers the auto-detection fails; `flightmap` then warns once
-(with a file count) and falls back to mtime-based times. Pass
-`--tz-offset '+02:00'` (your recording timezone) for correct absolute times —
-track shapes, durations, and joining are unaffected either way.
+(with a file count) and shows the time logged in the SRT instead, marked
+`local time`. Pass `--tz-offset '+02:00'` (your recording timezone) to get UTC —
+track shapes, durations, and joining are unaffected either way. An SRT that logs
+no date shows the file's mtime. The printable flight record and the airspace
+times still fall back to the mtime, and say so.
 
 ### Size-split recordings are joined
 
