@@ -623,8 +623,9 @@ if (-not $ffmpegSuccess -or -not $exifSuccess) {
     }
 }
 
-# Launch wizard if requested  
-if(-not $NoLaunch -and $djiEmbedWorking) { 
+# Launch the system check. Not with -Silent: its first run asks a question, so an
+# unattended install would wait forever. The checks above have already run.
+if(-not $NoLaunch -and -not $Silent -and $djiEmbedWorking) {
     try {
         LogInfo "Launching system check..."
         # Set environment variables for the tools location
