@@ -191,7 +191,7 @@ _PLAIN_ALT_RE = re.compile(r"\[altitude\s*:\s*([+-]?\d+\.?\d*)\]")
 
 @dataclass
 class BracketPosition:
-    """Position from a bracket-format cue; an altitude it lacks is ``None``."""
+    """Position from a cue in either DJI format; an altitude it lacks is ``None``."""
 
     lat: float
     lon: float
@@ -276,45 +276,40 @@ _PAREN_GPS_RE = re.compile(
 )
 
 
-@dataclass
-class ParenPosition:
-    """Position from a ``GPS(a,b,c)`` cue.
-
-    ``third`` is the last number as written. ``abs_alt`` is that number only
-    when it is an altitude, else ``None``.
-    """
-
-    lat: float
-    lon: float
-    third: float
-    abs_alt: float | None
+# Height above takeoff next to ``GPS(...)``: ``BAROMETER:1.9`` (Mavic Pro),
+# ``BAROMETER:0.3M`` (Matrice 300), ``Hb:1.9`` (Mavic Pro, older firmware) and
+# ``H 45.60m`` (compact layout). It is back at 0 when a flight ends with a landing.
+# ``H.S 0.00m/s`` is a speed and does not match.
+_PAREN_HEIGHT_RE = re.compile(
+    r"\b(?:(?:BAROMETER|Hb):\s*([+-]?\d+\.?\d*)|H\s+([+-]?\d+\.?\d*)m)"
+)
 
 
-def parse_paren_position(text: str) -> ParenPosition | None:
+def parse_paren_position(text: str) -> BracketPosition | None:
     """Read the ``GPS(...)`` position in cue *text*, or ``None`` without one.
 
-    An altitude has decimals or a unit. The Mavic Pro, Phantom 4 and Mavic Mini
-    write a bare whole number instead, which is the satellite count: in the
-    public samples it stays between 4 and 19 while the drone climbs 120 m.
+    The third number is an altitude only with decimals or a unit. The Mavic
+    Pro, Phantom 4 and Mavic Mini write a bare whole number instead, which is
+    the satellite count: in the public samples it stays between 3 and 19 while
+    the drone climbs 120 m.
     """
     m = _PAREN_GPS_RE.search(text)
     if not m:
         return None
     lat, lon = order_position(float(m.group(1)), float(m.group(2)), text)
-    third = float(m.group(3))
     is_altitude = "." in m.group(3) or bool(m.group(4))
-    return ParenPosition(lat, lon, third, third if is_altitude else None)
+    height = _PAREN_HEIGHT_RE.search(text)
+    return BracketPosition(
+        lat,
+        lon,
+        abs_alt=float(m.group(3)) if is_altitude else None,
+        rel_alt=float(height.group(1) or height.group(2)) if height else None,
+    )
 
 
 def parse_position(text: str) -> BracketPosition | None:
     """Read the position in cue *text* in either DJI format, or ``None``."""
-    position = parse_bracket_position(text)
-    if position is not None:
-        return position
-    paren = parse_paren_position(text)
-    if paren is None:
-        return None
-    return BracketPosition(paren.lat, paren.lon, paren.abs_alt, None)
+    return parse_bracket_position(text) or parse_paren_position(text)
 
 
 def _normalize_focal_len(raw: str) -> float | None:
@@ -355,11 +350,9 @@ def parse_telemetry_samples(srt_path: Path) -> list[TelemetrySample]:
         if "<font" in tele_line:
             tele_line = re.sub(r"<[^>]+>", "", tele_line)
         dt = _parse_srt_datetime(tele_line)
-        rel_match = re.search(r"rel_alt:\s*([+-]?\d+\.?\d*)", tele_line)
         focal_match = re.search(r"\[focal_len\s*:\s*([+-]?\d+\.?\d*)", tele_line)
         gb_yaw_match = re.search(r"gb_yaw:\s*([+-]?\d+\.?\d*)", tele_line)
         gb_pitch_match = re.search(r"gb_pitch:\s*([+-]?\d+\.?\d*)", tele_line)
-        rel_alt = float(rel_match.group(1)) if rel_match else None
         focal_len = _normalize_focal_len(focal_match.group(1)) if focal_match else None
         gimbal_yaw = float(gb_yaw_match.group(1)) if gb_yaw_match else None
         gimbal_pitch = float(gb_pitch_match.group(1)) if gb_pitch_match else None
@@ -371,16 +364,14 @@ def parse_telemetry_samples(srt_path: Path) -> list[TelemetrySample]:
                 # cut mid-write (drone powered off while flushing the final
                 # block). Drop the sample rather than fabricate alt=0.0.
                 continue
-            lat, lon = position.lat, position.lon
-            # 0.0 stands for "not recorded", as in the video readers.
-            alt = position.abs_alt if position.abs_alt is not None else 0.0
-            rel_alt = position.rel_alt
         else:
-            paren = parse_paren_position(tele_line)
-            if paren is None:
+            position = parse_paren_position(tele_line)
+            if position is None:
                 continue
-            # The raw third number, which on some models is no altitude.
-            lat, lon, alt = paren.lat, paren.lon, paren.third
+        lat, lon = position.lat, position.lon
+        # 0.0 stands for "not recorded", as in the video readers.
+        alt = position.abs_alt if position.abs_alt is not None else 0.0
+        rel_alt = position.rel_alt
         # Skip pre-GPS-lock ``(0, 0)`` no-fix frames so exported tracks do
         # not include Null Island points.
         if is_gps_fix(lat, lon):

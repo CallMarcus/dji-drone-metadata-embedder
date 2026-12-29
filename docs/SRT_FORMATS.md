@@ -60,8 +60,23 @@ The parser picks the order for each cue:
 
 **Third number.** With decimals or a unit (`69.800`, `0.0M`) it is an altitude.
 The Mavic Pro, Phantom 4 and Mavic Mini write a bare whole number instead, which
-is the number of satellites. GPX and CSV exports leave it out of the altitude:
-the CSV cell stays blank, and GPX writes 0 as for any unknown altitude.
+is the number of satellites. It is never exported as an altitude.
+
+**Height.** These models log the height above takeoff in a field of its own,
+which the parser reads as `rel_alt`:
+
+| Model | Field |
+|-------|-------|
+| Mavic Pro | `BAROMETER:1.9`, or `Hb:1.9` on older firmware |
+| Matrice 300 | `BAROMETER:0.3M` |
+| Phantom 4, Mavic Mini | `H 45.60m` |
+
+High confidence: in the public samples the value is back at 0 when a flight ends
+with a landing. `BAROMETER(91.2)` with parentheses is not used as a height,
+because no real file has shown what it is measured from.
+
+Without an altitude above sea level, exports that need one (GPX, KML, GeoJSON,
+CoT) write 0. The CSV leaves `abs_altitude` empty and fills `rel_altitude`.
 
 ### Format 2b: Legacy-with-Unit (Matrice 300 lineage)
 
@@ -95,11 +110,13 @@ G.PRY (-24.4°, 0.0°, 110.4°)
 - `SS N` → camera shutter
 - `ISO N` → camera iso
 - `EV N` → camera ev
+- `H Nm` → height above takeoff
+- `HOME (…)`, with `--extract-home` only
 
 **Fields recognised but not yet decoded** (open follow-up):
-`HOME (…)`, `D Nm`, `H Nm`, `H.S Nm/s`, `V.S Nm/s`, `F.PRY (p, r, y)`,
+`D Nm`, `H.S Nm/s`, `V.S Nm/s`, `F.PRY (p, r, y)`,
 `G.PRY (p, r, y)`. These tokens are documented for future work; the
-parser currently extracts GPS + camera and ignores the rest.
+parser ignores them.
 
 ### Autel EVO `.ass` sidecar
 
@@ -269,13 +286,13 @@ ground-footprint polygons. Not all formats carry all three:
 
 | Field | Formats that carry it | Role in footprint export |
 |-------|-----------------------|--------------------------|
-| `rel_alt` | Format 1, Format 3, Format 3a (Mavic Air 2 and Air 2S only), Format 3b | Height above ground (AGL). Preferred over `abs_alt` subtraction. |
+| `rel_alt` | Format 1, Format 2 (`BAROMETER:` or `Hb:`), Format 2b, Format 2c (`H`), Format 3, Format 3a (Mavic Air 2 and Air 2S only), Format 3b | Height above ground (AGL). Preferred over `abs_alt` subtraction. |
 | `focal_len` | Format 3, Format 3a (not on every Mavic 2), Format 3b | 35mm-equivalent focal length. Determines field of view. Written as integer × 10 in Format 3 (`240` = 24 mm) or literal decimal in Format 3b (`24.00` = 24 mm). Overrides the `--model` table when present. |
 | `gb_yaw`, `gb_pitch` | Format 3b — **Avata 360 variant only** | Gimbal yaw rotates the footprint rectangle to match where the lens points; gimbal pitch gates out strongly oblique frames (>~30° off nadir). Other Format 3b models and all earlier formats do not carry these fields — nadir is assumed and heading falls back to course over ground. |
 
-When none of these fields are present (e.g., Format 2 / Format 2b / Format 2c),
-footprints are still generated using `abs_alt` for AGL estimation, the `--model`
-FOV table (or the generic wide fallback), and course-over-ground for orientation.
+When `rel_alt` is missing, footprints are still generated using `abs_alt` for AGL
+estimation. Formats without `focal_len`, `gb_yaw` and `gb_pitch` (e.g. Format 2 /
+2b / 2c) use the `--model` FOV table (or the generic wide fallback), and course-over-ground for orientation.
 
 ## GPS Coordinate Formats
 
