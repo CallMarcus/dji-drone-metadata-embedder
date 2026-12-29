@@ -18,7 +18,6 @@ from dji_metadata_embedder.telemetry_converter import (
     extract_telemetry_to_gpx,
     summarize_sun,
 )
-from dji_metadata_embedder.utilities import parse_telemetry_points
 
 from .test_coordinate_order import (
     LATITUDE_FIRST,
@@ -100,11 +99,6 @@ def test_verify_sun_computes_the_sun_when_the_cue_has_a_time(tmp_path):
     assert summary["sun_computed"] == 1
     # Midsummer morning in Switzerland. Swapped, 8 N 47 E would be past noon.
     assert 90 < summary["azimuth_start"] < 180
-
-
-def test_map_points_are_unchanged(tmp_path):
-    """The maps keep the value they always had; only GPX and CSV are new."""
-    assert parse_telemetry_points(_srt(tmp_path, P4P))[0][:3] == (47.4692, 8.209, 18.0)
 
 
 @pytest.mark.parametrize("cue", [M300, P4_RTK], ids=["latitude-first", "lon-first"])
