@@ -835,11 +835,17 @@ find /footage -name "*Mavic*" -exec dji-embed embed {} \;
    exiftool -ver 2>/dev/null || echo "ExifTool not found"
    ```
 
-3. **Provide sample files** (with GPS redacted if needed):
-   ```bash
-   # Redact GPS from sample SRT
-   dji-embed embed sample/ --redact drop -o safe_sample/
-   ```
+3. **Copy a sample without your position.** Please don't attach a whole `.SRT`
+   file: issues are public, and it holds the exact path of the flight and often
+   the place you took off from. `--redact` doesn't help here, because it cleans
+   the files `dji-embed` creates, not the `.SRT` itself. Instead:
+   - Open the `.SRT` in a text editor and copy one or two blocks from the middle
+     of the flight: the number, the time line and all the text below it.
+   - Replace every digit after the decimal point in the coordinates with 0, in
+     `GPS(...)`, `HOME(...)` and anywhere else they appear. For example,
+     `GPS(39.906217,116.391305,69.800)` becomes
+     `GPS(39.000000,116.000000,69.800)`.
+   - Leave the rest as it is, because the layout matters too.
 
 ### Support Channels
 
@@ -853,7 +859,7 @@ When reporting issues, include:
 - Output of `dji-embed doctor`
 - Your operating system and version  
 - DJI drone model and firmware version
-- Sample SRT file (with GPS redacted if needed)
+- One or two SRT blocks with the coordinates blanked, as described above
 - Complete error messages
 - What you expected vs. what happened
 

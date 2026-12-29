@@ -18,16 +18,32 @@ Drone telemetry is dual-use; this project deliberately leans toward the open, ac
 - **Use the GitHub issue tracker** to report bugs or unexpected behavior
 - **Include diagnostic information**: Run `dji-embed doctor` and include the output
 - **Provide drone details**: DJI model, firmware version, and DJI Fly app version  
-- **Attach sample files**: Include sample SRT files (remove sensitive GPS data with `--redact drop`)
+- **Include a sample**: One or two SRT blocks with the coordinates blanked, see [Sharing a sample safely](#sharing-a-sample-safely)
 - **Expected vs actual behavior**: Clear description of what should happen vs what does happen
 
 ### 2. Add Support for New DJI Models
 The project supports major DJI models (Mini 3/4 Pro, Air 3, Avata 2, Mavic 3 Enterprise), but new models are released regularly:
 
 1. **Create an issue** with title "New Model Support: [Model Name]"
-2. **Provide sample files**: Attach a small sample SRT file (5-10 subtitle entries with GPS redacted)
+2. **Provide a sample**: Paste one or two SRT blocks with the coordinates blanked, see [Sharing a sample safely](#sharing-a-sample-safely)
 3. **Include format details**: Video filename patterns and any unique characteristics
 4. **Test with existing tool**: Try processing with current version and note any issues
+
+### Sharing a sample safely
+
+**Please don't attach a whole `.SRT` file.** Issues are public, and the file holds
+the exact path of the flight and often the place you took off from, which may be
+your home. `--redact` doesn't help here: it cleans the files `dji-embed` creates,
+not the `.SRT` itself.
+
+One or two blocks are enough:
+
+1. Open the `.SRT` in a text editor and copy a block from the middle of the
+   flight: the number, the time line and all the text below it.
+2. Replace every digit after the decimal point in the coordinates with 0, in
+   `GPS(...)`, `HOME(...)` and anywhere else they appear. For example,
+   `GPS(39.906217,116.391305,69.800)` becomes `GPS(39.000000,116.000000,69.800)`.
+3. Leave the rest as it is, because the layout matters too.
 
 ### 3. Submit Code Changes
 1. **Fork the repository** and create a feature branch
@@ -69,8 +85,8 @@ The project supports major DJI models (Mini 3/4 Pro, Air 3, Avata 2, Mavic 3 Ent
    uv run dji-embed --help
    uv run dji-embed doctor
 
-   # Test with sample fixtures
-   uv run dji-embed check samples/air3/
+   # Test with a sample fixture
+   uv run dji-embed convert csv samples/air3/clip.SRT -o ../clip.csv
    ```
 
    Tip: `uv run <cmd>` transparently activates the managed venv. If you
@@ -94,36 +110,11 @@ The project supports major DJI models (Mini 3/4 Pro, Air 3, Avata 2, Mavic 3 Ent
 
 ### Example: Adding New DJI Format Support
 
-```python
-def parse_new_model_format(telemetry_line: str) -> Dict[str, Any]:
-    """
-    Parse DJI NewModel SRT format.
-
-    Expected format: |LAT:59.302335|LON:18.203059|ALT:132.86|
-
-    Args:
-        telemetry_line: Single line of telemetry data from SRT
-
-    Returns:
-        Dictionary with extracted GPS and altitude values
-
-    Raises:
-        ValueError: If line format is not recognized
-    """
-    # Pattern explanation: |KEY:value| format with decimal numbers
-    pattern = r"\|LAT:([+-]?\d+\.?\d*)\|LON:([+-]?\d+\.?\d*)\|ALT:([+-]?\d+\.?\d*)\|"
-    match = re.search(pattern, telemetry_line)
-
-    if match:
-        return {
-            "latitude": float(match.group(1)),
-            "longitude": float(match.group(2)),
-            "altitude": float(match.group(3)),
-            "format_detected": "newmodel_pipe",
-        }
-
-    return {}
-```
+Positions are read by shared functions in `src/dji_metadata_embedder/utilities.py`,
+so that `embed`, the maps, `convert` and `validate` agree. Extend those instead of
+adding a regex to one command. The steps are in
+[AGENTS.md](AGENTS.md#adding-support-for-a-new-dji-model), and
+[SRT_FORMATS.md](docs/SRT_FORMATS.md#adding-support-for-new-formats) has a code example.
 
 ## 🧪 **Testing Your Changes**
 
@@ -136,17 +127,21 @@ def parse_new_model_format(telemetry_line: str) -> Dict[str, Any]:
 
 ### Testing Commands
 ```bash
-# Test your changes with sample fixtures
-uv run dji-embed embed samples/air3/ --verbose
+# Convert a sample and look at the result
+uv run dji-embed convert csv samples/mini4pro/clip.SRT -o ../clip.csv
+uv run dji-embed convert gpx samples/avata2/clip.SRT -o ../clip.gpx
 
-# Test validation and drift analysis
-uv run dji-embed validate samples/ --format json
+# Draw a sample flight on a map
+uv run dji-embed flightmap samples/air3 -o ../map.html
 
-# Check that CLI works as expected
+# Check that the CLI works as expected
 uv run dji-embed doctor
 uv run dji-embed --help
-uv run dji-embed check samples/mini4pro/
 ```
+
+The sample folders hold telemetry, not playable videos. To try `embed`,
+`validate` or `check`, use a folder with your own MP4 and SRT files, outside the
+repository.
 
 ## 📚 **Documentation Updates**
 
@@ -191,7 +186,7 @@ Releases are maintainer-run; see [RELEASE.md](docs/RELEASE.md).
 - Output of `dji-embed doctor`
 - Your operating system and Python version
 - DJI drone model and firmware version
-- Sample SRT file (with GPS redacted using `--redact drop`)
+- One or two SRT blocks with the coordinates blanked, see [Sharing a sample safely](#sharing-a-sample-safely)
 - Complete error messages and expected behavior
 
 ## 📄 **License**
