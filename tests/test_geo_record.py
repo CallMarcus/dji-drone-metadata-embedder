@@ -193,6 +193,7 @@ def test_an_unknown_timezone_is_labelled_as_file_time(tmp_path):
     rec = build_records([t], cache_dir=tmp_path, transport=fake)[0]
     assert rec.time_note is not None
     assert "file modification times" in rec.time_note
+    assert "airspace periods were checked against" in rec.time_note
 
 
 def test_the_tracks_local_offset_reaches_the_record(tmp_path):

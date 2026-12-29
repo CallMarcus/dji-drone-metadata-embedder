@@ -9,10 +9,15 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from ..track import Track, TrackPoint
 from .model import SourceInfo, Zone
+
+# The ends of the UTC offsets in use. A log whose timezone is unknown can be
+# anywhere between them.
+_EARLIEST_OFFSET = timedelta(hours=-12)
+_LATEST_OFFSET = timedelta(hours=14)
 
 
 def point_in_ring(lon: float, lat: float, ring: list[tuple[float, float]]) -> bool:
@@ -55,11 +60,21 @@ class AirspaceReport:
 
 def track_window(track: Track) -> tuple[datetime, datetime] | None:
     """The flight's UTC span, or None unless every point is timed —
-    the rule the fetch layer shares when a feed is asked for a window."""
+    the rule the fetch layer shares when a feed is asked for a window.
+
+    When the log has a date but its timezone is unknown, the point UTCs hold
+    the file's saved time, which can be months off (#713). The span is then
+    every UTC time the logged one can stand for. That is about a day too wide,
+    so a zone in force close to the flight can count as applicable, but one in
+    force during it is never dismissed."""
     times = [p.utc for p in track.points if p.utc is not None]
     if len(times) != len(track.points) or not times:
         return None  # uncertain time -> treat every zone as applicable
-    return min(times), max(times)
+    start, end = min(times), max(times)
+    if track.local_start is not None:
+        local_end = track.local_start + (end - start)
+        return track.local_start - _LATEST_OFFSET, local_end - _EARLIEST_OFFSET
+    return start, end
 
 
 def _applies(zone: Zone, window: tuple[datetime, datetime] | None) -> bool:

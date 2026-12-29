@@ -19,6 +19,9 @@ from .fetch import AirspaceData
 from .model import M_PER_FT, Applicability, VerticalLimit
 
 _MTIME_NOTE = "times derived from file modification times, not telemetry datetimes"
+_LOGGED_DATE_NOTE = (
+    f"{_MTIME_NOTE}; zone periods were checked against the date in the log"
+)
 _PARTIAL_NOTE = "point timestamps are incomplete"
 
 
@@ -57,6 +60,8 @@ def _time_note(track: Track) -> str | None:
     times = [p.utc for p in track.points if p.utc is not None]
     if len(times) != len(track.points) or not times:
         return _PARTIAL_NOTE
+    if track.local_start is not None:
+        return _LOGGED_DATE_NOTE
     return _MTIME_NOTE if track.utc_source == "mtime" else None
 
 

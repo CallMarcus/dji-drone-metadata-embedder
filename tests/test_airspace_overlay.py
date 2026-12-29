@@ -349,3 +349,15 @@ def test_publisher_status_reaches_the_popup_data_only_when_present():
     )
     assert by_id[zones[0].identifier]["entered"] == []
     assert all("status" not in by_id[z.identifier] for z in zones[1:])
+
+
+def test_unknown_timezone_note_says_which_date_the_zones_were_checked_against():
+    zones, source = _lu_zones()
+    target = zones[0]
+    t = _track_inside(target)
+    t.utc_source = "mtime"
+    t.local_start = datetime(2026, 7, 30, 12, 0)
+    out = zones_to_overlay_json([t], [AirspaceData(zones=zones, source=source)])
+    hit = next(z for z in out["zones"] if z["id"] == target.identifier)
+    assert "modification times" in hit["entered"][0]["time_note"]
+    assert "date in the log" in hit["entered"][0]["time_note"]
