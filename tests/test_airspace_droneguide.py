@@ -17,6 +17,7 @@ import pytest
 
 from dji_metadata_embedder.geo.airspace.droneguide import (
     DRONEGUIDE_FEEDS,
+    LINES_LEFT_OUT,
     NOT_ACTIVE_REASON,
     build_envelope,
     cache_name,
@@ -210,6 +211,70 @@ def test_multipolygon_and_polygon_geometry_both_parse():
     # native keeps it exactly as published.
     circle = json.loads(zone(zones, "G26142").native["original_geometry"])
     assert circle["type"] == "Circle" and circle["radius"] > 0
+
+
+# #710: six live zones (2026-12-29) publish their area together with stray
+# lines, as a GeometryCollection. The numbers below are invented.
+AREA = [[[4.0, 50.0], [4.2, 50.0], [4.2, 50.2], [4.0, 50.2], [4.0, 50.0]]]
+HOLE = [[4.05, 50.05], [4.1, 50.05], [4.1, 50.1], [4.05, 50.1], [4.05, 50.05]]
+ISLAND = [[[5.0, 50.0], [5.1, 50.0], [5.1, 50.1], [5.0, 50.1], [5.0, 50.0]]]
+LINE = {"type": "LineString", "coordinates": [[4.2, 50.2], [4.24, 50.2]]}
+
+
+def _collection(*members):
+    def mutate(env):
+        env["zones"]["features"][0]["geometry"] = {
+            "type": "GeometryCollection",
+            "geometries": list(members),
+        }
+
+    return mutate
+
+
+@pytest.mark.parametrize(
+    "line",
+    [LINE, {"type": "MultiLineString", "coordinates": [LINE["coordinates"]]}],
+)
+def test_a_zone_that_mixes_areas_and_lines_keeps_its_areas_and_says_so(line):
+    raw = _env(
+        _collection(
+            {"type": "Polygon", "coordinates": [*AREA, HOLE]},
+            {"type": "MultiPolygon", "coordinates": [ISLAND]},
+            line,
+        )
+    )
+    zones = parse_droneguide(raw, SOURCE)
+    assert len(zones) == 11  # one odd shape no longer costs the whole country
+    assert [z for z in zones if LINES_LEFT_OUT in z.notes] == [zones[0]]
+    assert [ring[0] for ring in zones[0].polygons] == [(4.0, 50.0), (5.0, 50.0)]
+    assert [hole[0] for hole in zones[0].holes] == [(4.05, 50.05)]
+
+
+def test_a_collection_of_areas_alone_carries_no_note():
+    raw = _env(_collection({"type": "Polygon", "coordinates": AREA}))
+    z = parse_droneguide(raw, SOURCE)[0]
+    assert len(z.polygons) == 1 and LINES_LEFT_OUT not in z.notes
+
+
+@pytest.mark.parametrize(
+    "members, message",
+    [
+        ([LINE], "no polygon geometry"),
+        ([], "no polygon geometry"),
+        (
+            [
+                {"type": "Polygon", "coordinates": AREA},
+                {"type": "Point", "coordinates": [4, 50]},
+            ],
+            "'Point'",
+        ),
+    ],
+)
+def test_a_collection_without_an_area_or_with_an_unknown_shape_fails_loudly(
+    members, message
+):
+    with pytest.raises(AirspaceError, match=message):
+        parse_droneguide(_env(_collection(*members)), SOURCE)
 
 
 def _env(mutate):

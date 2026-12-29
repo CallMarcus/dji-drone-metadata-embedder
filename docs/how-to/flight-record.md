@@ -78,7 +78,9 @@ These feeds are used:
   is shown as such; a zone it marks inactive that the flight was inside
   is listed as not applicable, never as entered. NOTAM zones carry their dates from Droneguide's NOTAM
   layer; temporary zones carry none, so the publisher's status is the
-  only currency signal for them, and the record says so. The BCAA's
+  only currency signal for them, and the record says so. A few zones are
+  published as an area plus a stray line; the line is left out, and a
+  note on the zone says so. The BCAA's
   letter (ref G26-187) asked for four notices to stay visible, and every
   Belgian record carries them: the source, that this is not an official
   application of the BCAA or the Belgian authorities, that only the
