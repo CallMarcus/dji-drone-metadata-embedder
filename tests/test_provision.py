@@ -78,88 +78,103 @@ def test_verify_sha256_rejects_mismatch(tmp_path):
 # the tests strong and steer clear of CodeQL's URL-substring rule, which
 # flags host-fragment `in` checks even in assertions.
 _TEST_ARTIFACT = "exiftool-13.69_64.zip"
+_GH_URL = (
+    "https://github.com/CallMarcus/dji-drone-metadata-embedder/releases/download/"
+    f"exiftool-13.69/{_TEST_ARTIFACT}"
+)
 _SF_URL = f"https://downloads.sourceforge.net/project/exiftool/{_TEST_ARTIFACT}"
 _ET_URL = f"https://exiftool.org/{_TEST_ARTIFACT}"
+_GOOD = b"the pinned file"
 
 
-def test_fetch_artifact_tries_sourceforge_first(monkeypatch, tmp_path):
-    # SourceForge hosts the recent versions (#633); exiftool.org stopped
-    # hosting the zips entirely (#481), so it is the fallback, not the primary.
+@pytest.fixture
+def pinned_good(monkeypatch):
+    """Pin the test artifact to ``_GOOD``, so other content is a mismatch."""
+    monkeypatch.setitem(
+        provision.EXIFTOOL_SHA256, _TEST_ARTIFACT, hashlib.sha256(_GOOD).hexdigest()
+    )
+
+
+def _fake_mirrors(monkeypatch, responses):
+    """Serve ``responses`` in order (bytes, or an exception); return the URLs hit."""
     calls = []
+    queue = iter(responses)
 
     def fake_download(url, dest):
         calls.append(url)
-        dest.write_bytes(b"from-mirror")
+        response = next(queue)
+        if isinstance(response, Exception):
+            raise response
+        dest.write_bytes(response)
 
     monkeypatch.setattr(provision, "_download", fake_download)
+    return calls
+
+
+def _not_found():
+    return HTTPError("https://example.invalid", 404, "Not Found", None, None)
+
+
+def test_fetch_artifact_tries_our_own_copy_first(monkeypatch, tmp_path, pinned_good):
+    # SourceForge drops old versions (#640), so our release is the primary.
+    calls = _fake_mirrors(monkeypatch, [_GOOD])
     dest = tmp_path / "artifact.zip"
     _fetch_artifact(_TEST_ARTIFACT, dest)
-    assert dest.read_bytes() == b"from-mirror"
-    assert calls == [_SF_URL]
+    assert dest.read_bytes() == _GOOD
+    assert calls == [_GH_URL]
 
 
-def test_fetch_artifact_falls_back_to_second_mirror(monkeypatch, tmp_path):
-    calls = []
-
-    def fake_download(url, dest):
-        calls.append(url)
-        if url == _SF_URL:
-            raise URLError("handshake operation timed out")
-        dest.write_bytes(b"from-mirror")
-
-    monkeypatch.setattr(provision, "_download", fake_download)
+def test_fetch_artifact_retries_then_falls_back(monkeypatch, tmp_path, pinned_good):
+    timeout = URLError("handshake operation timed out")
+    calls = _fake_mirrors(monkeypatch, [timeout, timeout, _GOOD])
     dest = tmp_path / "artifact.zip"
     _fetch_artifact(_TEST_ARTIFACT, dest)
-    assert dest.read_bytes() == b"from-mirror"
-    # Transient failure: SourceForge is retried once, then exiftool.org serves.
-    assert calls == [_SF_URL, _SF_URL, _ET_URL]
+    assert dest.read_bytes() == _GOOD
+    assert calls == [_GH_URL, _GH_URL, _SF_URL]
 
 
-def test_fetch_artifact_retries_transient_failure_on_same_mirror(monkeypatch, tmp_path):
-    calls = []
-
-    def fake_download(url, dest):
-        calls.append(url)
-        if len(calls) == 1:
-            raise URLError("connection reset")
-        dest.write_bytes(b"second-try")
-
-    monkeypatch.setattr(provision, "_download", fake_download)
+def test_fetch_artifact_retries_transient_failure_on_same_mirror(
+    monkeypatch, tmp_path, pinned_good
+):
+    calls = _fake_mirrors(monkeypatch, [URLError("connection reset"), _GOOD])
     dest = tmp_path / "artifact.zip"
     _fetch_artifact(_TEST_ARTIFACT, dest)
-    assert dest.read_bytes() == b"second-try"
-    assert calls == [_SF_URL, _SF_URL]  # the retry hit the same mirror
+    assert dest.read_bytes() == _GOOD
+    assert calls == [_GH_URL, _GH_URL]  # the retry hit the same mirror
 
 
-def test_fetch_artifact_404_skips_retry(monkeypatch, tmp_path):
+def test_fetch_artifact_404_skips_retry(monkeypatch, tmp_path, pinned_good):
     # A 404 is deterministic — retrying the same URL cannot help.
-    calls = []
-
-    def fake_download(url, dest):
-        calls.append(url)
-        if url == _SF_URL:
-            raise HTTPError(url, 404, "Not Found", None, None)
-        dest.write_bytes(b"from-fallback")
-
-    monkeypatch.setattr(provision, "_download", fake_download)
+    calls = _fake_mirrors(monkeypatch, [_not_found(), _not_found(), _GOOD])
     dest = tmp_path / "artifact.zip"
     _fetch_artifact(_TEST_ARTIFACT, dest)
-    assert dest.read_bytes() == b"from-fallback"
-    assert calls == [_SF_URL, _ET_URL]
+    assert dest.read_bytes() == _GOOD
+    assert calls == [_GH_URL, _SF_URL, _ET_URL]
 
 
-def test_fetch_artifact_reports_all_mirrors_on_total_failure(monkeypatch, tmp_path):
-    def fake_download(url, dest):
-        raise URLError("no route")
+def test_fetch_artifact_skips_a_mirror_with_wrong_content(
+    monkeypatch, tmp_path, pinned_good
+):
+    # E.g. an HTML error page sent with status 200, or a tampered file.
+    calls = _fake_mirrors(monkeypatch, [b"<html>", b"<html>", _GOOD])
+    dest = tmp_path / "artifact.zip"
+    _fetch_artifact(_TEST_ARTIFACT, dest)
+    assert dest.read_bytes() == _GOOD
+    assert calls == [_GH_URL, _GH_URL, _SF_URL]
 
-    monkeypatch.setattr(provision, "_download", fake_download)
+
+def test_fetch_artifact_reports_all_mirrors_on_total_failure(
+    monkeypatch, tmp_path, pinned_good
+):
+    calls = _fake_mirrors(monkeypatch, [URLError("no route")] * 6)
     with pytest.raises(ProvisionError) as excinfo:
         _fetch_artifact(_TEST_ARTIFACT, tmp_path / "artifact.zip")
     # Every attempted URL is named: two tries per mirror, in order.
     attempted = [
         line.strip().split(": ", 1)[0] for line in str(excinfo.value).splitlines()[1:]
     ]
-    assert attempted == [_SF_URL, _SF_URL, _ET_URL, _ET_URL]
+    assert attempted == [_GH_URL, _GH_URL, _SF_URL, _SF_URL, _ET_URL, _ET_URL]
+    assert calls == attempted
 
 
 def _make_windows_zip(path, version=EXIFTOOL_VERSION):
@@ -190,10 +205,11 @@ def _pin_checksum(monkeypatch, artifact_path, artifact_name):
 
 
 def _serve_fixture(monkeypatch, artifact_path):
-    def fake_fetch(artifact, dest):
+    # Replaces only the transfer, so the real checksum check still runs.
+    def fake_download(url, dest):
         dest.write_bytes(artifact_path.read_bytes())
 
-    monkeypatch.setattr(provision, "_fetch_artifact", fake_fetch)
+    monkeypatch.setattr(provision, "_download", fake_download)
 
 
 def test_provision_windows_layout(monkeypatch, tmp_path):
@@ -288,13 +304,7 @@ def test_provision_force_reinstalls(monkeypatch, tmp_path):
     fixture = tmp_path / name
     _make_unix_tarball(fixture)
     _pin_checksum(monkeypatch, fixture, name)
-    fetched = []
-
-    def fake_fetch(artifact, dest):
-        fetched.append(artifact)
-        dest.write_bytes(fixture.read_bytes())
-
-    monkeypatch.setattr(provision, "_fetch_artifact", fake_fetch)
+    fetched = _fake_mirrors(monkeypatch, [fixture.read_bytes()])
     root = tmp_path / "tools"
     existing = root / f"exiftool-{EXIFTOOL_VERSION}" / "exiftool"
     existing.parent.mkdir(parents=True)

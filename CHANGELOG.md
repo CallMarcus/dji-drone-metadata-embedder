@@ -25,6 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **3D maps show the flight at once**: with a slow terrain server the page stayed blank until everything had loaded. The flights now appear straight away on a flat map, with a "Loading terrain…" notice, and the heights are corrected once the terrain is in. After 15 seconds the notice says that the terrain has not finished loading (#692) (6bb66bb)
 - **`embed --overwrite --container mkv` is refused**: it failed on every clip and still ended with "Processing complete". The command now stops before it touches a clip and says to leave out `--overwrite` (#691) (e69270b)
 - **A warning when there are no positions**: `convert gpx` and `convert csv` still write the file, but now say when it holds no GPS positions (#700) (3170df1)
+- **ExifTool installs keep working**: `dji-embed doctor --install exiftool`, the app's Install ExifTool button and the one-line Windows install now download ExifTool from a copy this project keeps, checked against the same fixed checksum as before. SourceForge removes older versions, so 2.22.1 and older will lose this download at some point: update if it fails. An ExifTool that is already installed keeps working (#640)
 
 ### Fixed
 
