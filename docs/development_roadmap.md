@@ -1,6 +1,6 @@
 # Development Roadmap
 
-_Last updated: 2026-12-28 · Current version: **v2.22.1** · Status: **Production Ready**_
+_Last updated: 2026-12-29 · Current version: **v2.22.1** · Status: **Production Ready**_
 
 Where **DJI Drone Metadata Embedder** stands, and what may come next. The
 [changelog](https://github.com/CallMarcus/dji-drone-metadata-embedder/blob/master/CHANGELOG.md)
@@ -57,9 +57,6 @@ the exact command. See [Desktop app](desktop-app.md).
   ([#642](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/642)).
   The top bar, the mode tabs and the folder summary have shipped. More steps
   are listed in the issue.
-- **HEIC phone photos**
-  ([#624](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/624)).
-  Pins and previews have shipped. The issue tracks what is left.
 
 ## Waiting for sample footage
 
@@ -71,9 +68,6 @@ attached to the issue is the best help you can give.
 - **DJI Mini 4K** and similar models that keep telemetry in a subtitle track
   inside the video
   ([#205](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/205)).
-- **DJI Neo 2**: confirm where the video stores the gimbal angles. This needs a
-  clip with the camera pointed at a known landmark
-  ([#641](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/641)).
 - **Parrot Anafi Ai**: check its variant of the video telemetry
   ([#571](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/571)).
 
@@ -82,20 +76,6 @@ Another model that doesn't work?
 with a sample. The [model survey](MODEL_SURVEY.md) lists what is known about
 models without one.
 
-## Ideas
-
-Open for discussion and not scheduled. Comments on the issues are welcome.
-
-- A desktop mode for the combined map of photos and flights
-  ([#516](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/516)).
-- Export for OpenDroneMap
-  ([#470](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/470)).
-- Local land managers' drone rules as their own map layer, starting with
-  Australia
-  ([#450](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/450)).
-- A waypoint mission made from a flight you have already flown
-  ([#419](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/419)).
-
 ## Maintenance
 
 - Keep the pinned ExifTool download available as old versions disappear
@@ -103,8 +83,7 @@ Open for discussion and not scheduled. Comments on the issues are welcome.
 - Check the Python installer that the one-line Windows install falls back to
   ([#657](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/657)).
 - Tidy up the airspace code
-  ([#600](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/600),
-  [#601](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/601)).
+  ([#600](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/600)).
 
 ## Out of scope
 
