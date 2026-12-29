@@ -133,6 +133,22 @@ xattr -d com.apple.quarantine ./dji-embed
 If you would rather not think about any of this, use the DMG: its ticket
 is stapled, so it never needs the online check.
 
+## Preview builds (Windows and macOS)
+
+Sometimes a preview of the next version is on the
+[GitHub Releases page](https://github.com/CallMarcus/dji-drone-metadata-embedder/releases),
+marked **Pre-release**. It lets you try new features and fixes early, and it may
+have bugs.
+
+- Install it like a normal release. It **replaces the normal app**; the two can't
+  be installed side by side.
+- Previews are only on GitHub, not on winget or PyPI. The app never offers you a
+  preview by itself.
+- If the app looks for new versions, it tells you when the next full release is
+  out. To go back before then, install the
+  [latest release](https://github.com/CallMarcus/dji-drone-metadata-embedder/releases/latest)
+  again.
+
 ## Linux
 
 ```bash

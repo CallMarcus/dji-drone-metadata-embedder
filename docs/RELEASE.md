@@ -138,6 +138,38 @@ The following workflows will run automatically:
 
 **Winget Submission is a separate manual step** — see [Winget Integration](#winget-integration) below.
 
+## Publishing a Preview
+
+A preview lets people try the desktop app before the next release. It is a
+GitHub pre-release and exists only on GitHub: PyPI, winget, the bootstrap
+script, the `releases/latest` links and the app's update check all ignore it.
+
+Start both builds by hand from the same commit on `master`, with the same number:
+
+```bash
+gh workflow run release-installer.yml -f version=2.22.90 -f preview=true -f upload=true
+gh workflow run release-macos.yml -f version=2.22.90 -f preview=true
+```
+
+- **Number:** the current `X.Y`, then 90 to 99, one up for each new preview. If
+  2.22.1 is the current version, the first preview is 2.22.90. A name like
+  `2.23.0-beta.1` doesn't work: the builds refuse it, and the update check would
+  never tell its users about 2.23.0. Don't run `sync_version.py` or commit the
+  number; the builds set it themselves.
+- **Next release:** make it a new minor version, such as 2.23.0. The app doesn't
+  tell someone on 2.22.90 about 2.22.2, because that is a lower number.
+- **Tag:** the build that finishes first creates `preview-2.22.90` on its commit.
+  The other one stops if it was started from a different commit.
+- **Release text:** the build that finishes last writes it again, so edit it
+  after both are done.
+- **Windows without publishing:** leave out `upload=true`, and the installer is
+  only attached to the workflow run. The macOS workflow always publishes when
+  you start it by hand.
+
+The rules are in `tools/release_channel.py`. Without the preview option, it
+refuses the numbers from 90, so a forgotten tick can't publish a preview as the
+latest release.
+
 ## Version Synchronization
 
 The `tools/sync_version.py` script keeps version numbers consistent across:
