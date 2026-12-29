@@ -172,6 +172,29 @@ def test_telemetry_utc_is_labelled_as_such():
     assert t.utc_source == "telemetry"
 
 
+def test_an_unknown_timezone_is_labelled_as_file_time(tmp_path):
+    # The SRT has its own clock, but the file was saved months later, so the
+    # record's times are the file's and must say so (#695).
+    samples = [
+        TelemetrySample(
+            cue="00:00:01,000 --> 00:00:02,000",
+            dt=datetime(2026, 7, 30, 14, 0),
+            lat=49.6,
+            lon=6.2,
+            alt=100,
+            rel_alt=10,
+        )
+    ]
+    t = build_track_from_samples("x", samples, mtime_utc=datetime(2026, 12, 20, 9, 0))
+    assert t.utc_source == "mtime"
+    assert t.local_offset is None
+    assert t.local_start == datetime(2026, 7, 30, 14, 0)
+    fake = FakeTransport([(FIXTURES / "ed269-lu.json").read_bytes()])
+    rec = build_records([t], cache_dir=tmp_path, transport=fake)[0]
+    assert rec.time_note is not None
+    assert "file modification times" in rec.time_note
+
+
 def test_the_tracks_local_offset_reaches_the_record(tmp_path):
     from datetime import timedelta
 

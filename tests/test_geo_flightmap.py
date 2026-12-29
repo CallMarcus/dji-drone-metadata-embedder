@@ -548,6 +548,51 @@ def test_scan_flights_aggregates_tz_detection_warnings(tmp_path, caplog):
     assert "--tz-offset" in tz_warnings[0]
 
 
+# #695: a copied SRT keeps its own clock, but its mtime no longer says which
+# timezone that clock is in.
+def test_unknown_timezone_shows_the_logged_local_start(tmp_path):
+    path = _write(tmp_path, "DJI_0001.SRT", SEG_A)
+    os.utime(path, (_BOGUS_MTIME, _BOGUS_MTIME))
+    tracks, _ = scan_flights(tmp_path)
+
+    props = flights_to_geojson(tracks)["features"][0]["properties"]
+    assert props["start"] == "2026-06-15 12:00:00 local time"
+    kml = flights_to_kml(tracks, title="t")
+    assert "2026-06-15 12:00:00 local time" in kml
+    assert "2000-01-01" not in kml
+
+
+def test_unknown_timezone_keeps_duration_and_playback(tmp_path):
+    path = _write(tmp_path, "DJI_0001.SRT", SEG_A)
+    os.utime(path, (_BOGUS_MTIME, _BOGUS_MTIME))
+    unknown = flights_to_geojson(scan_flights(tmp_path)[0])
+    known = flights_to_geojson(scan_flights(tmp_path, tz_offset=timedelta(0))[0])
+
+    a, b = (fc["features"][0]["properties"] for fc in (unknown, known))
+    assert a["duration_s"] == b["duration_s"]
+    assert a["times_s"] == b["times_s"]
+
+
+def test_joined_flight_shows_the_first_files_local_start(tmp_path):
+    for name, srt in (("DJI_0001.SRT", SEG_A), ("DJI_0002.SRT", SEG_B)):
+        path = _write(tmp_path, name, srt)
+        os.utime(path, (_BOGUS_MTIME, _BOGUS_MTIME))
+    tracks, _ = scan_flights(tmp_path)
+
+    assert tracks[0].segments == ["DJI_0001", "DJI_0002"]
+    props = flights_to_geojson(tracks)["features"][0]["properties"]
+    assert props["start"] == "2026-06-15 12:00:00 local time"
+
+
+def test_srt_without_a_date_still_shows_the_file_time(tmp_path):
+    path = _write(tmp_path, "DJI_0001.SRT", FLIGHT_A)
+    os.utime(path, (_BOGUS_MTIME, _BOGUS_MTIME))
+    tracks, _ = scan_flights(tmp_path)
+
+    props = flights_to_geojson(tracks)["features"][0]["properties"]
+    assert props["start"] == "2000-01-01 00:00:00 UTC"
+
+
 def test_scan_flights_tz_offset_silences_detection_warnings(tmp_path, caplog):
     path = _write(tmp_path, "DJI_0001.SRT", SEG_A)
     os.utime(path, (_BOGUS_MTIME, _BOGUS_MTIME))

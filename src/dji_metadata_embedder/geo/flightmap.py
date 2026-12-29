@@ -251,8 +251,8 @@ def scan_flights(
     ``redact`` (``fuzz`` coarsens to ~100 m) is applied *after* joining so the
     coarsened coordinates cannot break the continuity check. ``tz_offset``
     fixes the SRT-local -> UTC offset for every file; ``None`` auto-detects it
-    per file from the mtime, falling back to mtime-based start times (with one
-    aggregated warning) when the mtimes were rewritten by a transfer.
+    per file from the mtime. When a transfer rewrote the mtimes, one aggregated
+    warning is logged and the start is shown as the SRT's own local time.
     ``on_file(index, total, name)`` is called (1-based) as each SRT file is
     picked up, for progress reporting. ``gimbal_from_video`` fills each
     SRT's missing gimbal attitude from the sibling video's djmd stream
@@ -347,8 +347,9 @@ def scan_flights(
         logger.warning(
             "Timezone auto-detection failed for %d of %d SRT files: their "
             "mtimes do not match the recording window (common after zip/cloud "
-            "transfers), so those start times fall back to the file mtime and "
-            "may be wrong. Pass --tz-offset to set the recording timezone "
+            "transfers), so their UTC times are unknown. Maps show the logged "
+            "local time as the start; other times fall back to the file mtime "
+            "and may be wrong. Pass --tz-offset to set the recording timezone "
             "explicitly.",
             tz_warnings.count,
             len(files),
@@ -382,10 +383,13 @@ def _flight_properties(track: Track) -> dict:
     """Per-flight summary properties shared by every writer's popups/tables."""
     first, last = track.points[0], track.points[-1]
     props: dict = {"name": track.name, "points": len(track.points)}
-    if first.utc is not None:
+    if track.local_start is not None:
+        # Timezone unknown: the UTCs hold the file's saved time (#695).
+        props["start"] = track.local_start.strftime("%Y-%m-%d %H:%M:%S local time")
+    elif first.utc is not None:
         props["start"] = first.utc.strftime("%Y-%m-%d %H:%M:%S UTC")
-        if last.utc is not None:
-            props["duration_s"] = round((last.utc - first.utc).total_seconds())
+    if first.utc is not None and last.utc is not None:
+        props["duration_s"] = round((last.utc - first.utc).total_seconds())
     alts = [p.alt for p in track.points]
     props["alt_min"] = round(min(alts), 1)
     props["alt_max"] = round(max(alts), 1)
