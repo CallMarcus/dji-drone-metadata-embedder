@@ -347,9 +347,8 @@ def scan_flights(
         logger.warning(
             "Timezone auto-detection failed for %d of %d SRT files: their "
             "mtimes do not match the recording window (common after zip/cloud "
-            "transfers), so their UTC times are unknown. Maps show the logged "
-            "local time as the start; other times fall back to the file mtime "
-            "and may be wrong. Pass --tz-offset to set the recording timezone "
+            "transfers), so their UTC times are unknown. The logged local time "
+            "is shown instead. Pass --tz-offset to set the recording timezone "
             "explicitly.",
             tz_warnings.count,
             len(files),

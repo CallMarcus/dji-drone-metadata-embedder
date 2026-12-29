@@ -52,6 +52,13 @@ def _utc(dt: datetime | None) -> str:
     return dt.strftime("%Y-%m-%d %H:%M:%S UTC") if dt else "unknown"
 
 
+def _when(dt: datetime | None, shift: timedelta | None) -> str:
+    """UTC, or the logged local time when the timezone is unknown."""
+    if dt is None or shift is None:
+        return _utc(dt)
+    return (dt + shift).strftime("%Y-%m-%d %H:%M:%S local time")
+
+
 def _duration(seconds: float) -> str:
     m, s = divmod(int(seconds), 60)
     return f"{m} min {s} s"
@@ -95,7 +102,7 @@ def _height_block(rec: FlightRecordData) -> str:
     return "<table class='heights'>" + "".join(rows) + "</table>"
 
 
-def _zone_row(f: ZoneFinding) -> str:
+def _zone_row(f: ZoneFinding, shift: timedelta | None = None) -> str:
     z = f.zone
     # ED-269 publishes floors: 27 live FI zones state a lowerLimit with no
     # upper, and 28 live FI/LU zones are banded (e.g. 50–120 m AGL). The
@@ -123,7 +130,7 @@ def _zone_row(f: ZoneFinding) -> str:
     if not f.entered:
         status, compare = "outside", "—"
     else:
-        status = f"entered {_utc(f.entry_utc)} – {_utc(f.exit_utc)}"
+        status = f"entered {_when(f.entry_utc, shift)} – {_when(f.exit_utc, shift)}"
         if stated is None:
             compare = "no stated limit to compare against"
         elif stated.reference == "AGL":
@@ -220,13 +227,17 @@ def _offset_label(offset: timedelta) -> str:
     return f"{sign}{h:02d}:{m:02d}"
 
 
-def _cover_time(dt: datetime | None, offset: timedelta | None) -> str:
+def _cover_time(
+    dt: datetime | None, offset: timedelta | None, shift: timedelta | None = None
+) -> str:
     """Local + UTC when the track resolved an offset, UTC alone otherwise
     (a zero offset falls through — the same clock twice is noise). The UTC
     line self-dates so a midnight crossing stays visible in the cover.
     Generated digits only — safe to embed unescaped."""
     if dt is None:
         return "unknown"
+    if shift is not None:
+        return (dt + shift).strftime("%H:%M:%S local time")
     if offset is None or not offset:
         return dt.strftime("%H:%M:%S UTC")
     local = dt + offset
@@ -246,8 +257,8 @@ def _cover_row(rec: FlightRecordData) -> str:
     # inherit the guess.
     if rec.start_utc is None:
         date = "unknown"
-    elif rec.local_offset:
-        local_date = (rec.start_utc + rec.local_offset).strftime("%Y-%m-%d")
+    elif local := rec.local_shift or rec.local_offset:
+        local_date = (rec.start_utc + local).strftime("%Y-%m-%d")
         date = f"{local_date} <small>local</small>"
     else:
         date = f"{rec.start_utc:%Y-%m-%d} <small>UTC</small>"
@@ -272,8 +283,8 @@ def _cover_row(rec: FlightRecordData) -> str:
         "<tr>"
         f"<td>{_esc(rec.name)}</td>"
         f"<td>{date}</td>"
-        f"<td>{_cover_time(rec.start_utc, rec.local_offset)}</td>"
-        f"<td>{_cover_time(rec.end_utc, rec.local_offset)}</td>"
+        f"<td>{_cover_time(rec.start_utc, rec.local_offset, rec.local_shift)}</td>"
+        f"<td>{_cover_time(rec.end_utc, rec.local_offset, rec.local_shift)}</td>"
         f"<td>{_esc(_duration(rec.duration_s))}</td>"
         f"<td>{rec.takeoff[0]:.5f}, {rec.takeoff[1]:.5f}</td>"
         f"<td>{_esc(takeoff_height)}</td>"
@@ -343,8 +354,8 @@ def _source_dl(source, terrain_source: str | None, version: str) -> str:
 def _flight_section(rec: FlightRecordData, version: str) -> str:
     facts = (
         "<table class='facts'>"
-        f"<tr><td>Start</td><td>{_esc(_utc(rec.start_utc))}</td></tr>"
-        f"<tr><td>End</td><td>{_esc(_utc(rec.end_utc))}</td></tr>"
+        f"<tr><td>Start</td><td>{_esc(_when(rec.start_utc, rec.local_shift))}</td></tr>"
+        f"<tr><td>End</td><td>{_esc(_when(rec.end_utc, rec.local_shift))}</td></tr>"
         f"<tr><td>Duration</td><td>{_esc(_duration(rec.duration_s))}</td></tr>"
         f"<tr><td>Distance flown</td><td>{rec.distance_m:.0f} m</td></tr>"
         f"<tr><td>Max distance from home</td>"
@@ -372,7 +383,7 @@ def _flight_section(rec: FlightRecordData, version: str) -> str:
     if rec.airspace.findings:
         entered = [f for f in rec.airspace.findings if f.entered]
         not_entered = len(rec.airspace.findings) - len(entered)
-        rows = "".join(_zone_row(f) for f in entered)
+        rows = "".join(_zone_row(f, rec.local_shift) for f in entered)
         summary_html = ""
         if not_entered:
             is_plural = not_entered != 1

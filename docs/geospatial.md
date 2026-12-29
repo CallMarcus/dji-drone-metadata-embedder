@@ -215,10 +215,9 @@ zip/cloud transfers the auto-detection fails; `flightmap` then warns once
 `local time`. Pass `--tz-offset '+02:00'` (your recording timezone) to get UTC —
 track shapes, durations, and joining are unaffected either way. An SRT that logs
 no date shows the file's mtime. The printable flight record and the airspace
-entry times still fall back to the mtime, and say so. Whether a temporary
-airspace zone was in force is checked against the logged date, allowing for any
-timezone, so a zone in force up to about a day before or after the flight can
-count too.
+entry times follow the same rules. Whether a temporary airspace zone was in
+force is checked against the logged date, allowing for any timezone, so a zone
+in force up to about a day before or after the flight can count too.
 
 ### Size-split recordings are joined
 

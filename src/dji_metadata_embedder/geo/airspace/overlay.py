@@ -11,7 +11,7 @@ evaluator's findings.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from ..track import Track
 from .evaluate import evaluate
@@ -19,10 +19,15 @@ from .fetch import AirspaceData
 from .model import M_PER_FT, Applicability, VerticalLimit
 
 _MTIME_NOTE = "times derived from file modification times, not telemetry datetimes"
-_LOGGED_DATE_NOTE = (
-    f"{_MTIME_NOTE}; zone periods were checked against the date in the log"
-)
+_LOGGED_DATE_NOTE = "times from the flight log, timezone unknown"
 _PARTIAL_NOTE = "point timestamps are incomplete"
+
+
+def _fmt_entry(dt: datetime | None, shift: timedelta | None) -> str | None:
+    """UTC, or the logged local time when the timezone is unknown."""
+    if dt is None or shift is None:
+        return _fmt_utc(dt)
+    return (dt + shift).strftime("%Y-%m-%d %H:%M:%S local time")
 
 
 def _fmt_utc(dt: datetime | None) -> str | None:
@@ -144,8 +149,8 @@ def zones_to_overlay_json(
             zone_dicts[key]["entered"].append(
                 {
                     "flight": track.name,
-                    "entry_utc": _fmt_utc(finding.entry_utc),
-                    "exit_utc": _fmt_utc(finding.exit_utc),
+                    "entry_utc": _fmt_entry(finding.entry_utc, track.local_shift),
+                    "exit_utc": _fmt_entry(finding.exit_utc, track.local_shift),
                     "max_rel_alt_m": finding.max_rel_alt_m,
                     "max_amsl_m": finding.max_amsl_m,
                     "time_note": note,

@@ -27,8 +27,8 @@ _MTIME_NOTE = (
 )
 
 _LOGGED_DATE_NOTE = (
-    f"{_MTIME_NOTE} The flight log has its own date but no timezone, so airspace "
-    "periods were checked against every UTC time that date can stand for."
+    "Times are the local times in the flight log. Their timezone is unknown, so "
+    "airspace periods were checked against every UTC time they can stand for."
 )
 
 _PARTIAL_TIME_NOTE = (
@@ -58,6 +58,9 @@ class FlightRecordData:
     measure_note: str | None
     airspace: AirspaceReport
     local_offset: timedelta | None = None
+    # Track.local_shift: set only when the timezone is unknown, and start_utc and
+    # the zone entry times therefore hold the file's saved time.
+    local_shift: timedelta | None = None
     points: list[tuple[float, float]] = field(default_factory=list)
     terrain_source: str | None = None
 
@@ -171,6 +174,7 @@ def build_records(
                 ),
                 airspace=report,
                 local_offset=track.local_offset,
+                local_shift=track.local_shift,
                 points=[(p.lat, p.lon) for p in pts],
                 terrain_source=TERRAIN_SOURCE if heights is not None else None,
             )

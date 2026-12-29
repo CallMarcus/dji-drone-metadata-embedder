@@ -351,7 +351,7 @@ def test_publisher_status_reaches_the_popup_data_only_when_present():
     assert all("status" not in by_id[z.identifier] for z in zones[1:])
 
 
-def test_unknown_timezone_note_says_which_date_the_zones_were_checked_against():
+def test_unknown_timezone_shows_entry_times_as_logged():
     zones, source = _lu_zones()
     target = zones[0]
     t = _track_inside(target)
@@ -359,5 +359,8 @@ def test_unknown_timezone_note_says_which_date_the_zones_were_checked_against():
     t.local_start = datetime(2026, 7, 30, 12, 0)
     out = zones_to_overlay_json([t], [AirspaceData(zones=zones, source=source)])
     hit = next(z for z in out["zones"] if z["id"] == target.identifier)
-    assert "modification times" in hit["entered"][0]["time_note"]
-    assert "date in the log" in hit["entered"][0]["time_note"]
+    entry = hit["entered"][0]
+    assert entry["entry_utc"] == "2026-07-30 12:00:00 local time"
+    assert entry["exit_utc"].endswith(" local time")
+    assert "timezone unknown" in entry["time_note"]
+    assert "modification times" not in entry["time_note"]
