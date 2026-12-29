@@ -78,6 +78,17 @@ iwr -useb https://raw.githubusercontent.com/CallMarcus/dji-drone-metadata-embedd
 - Rename executable to `exiftool.exe` 
 - Add to your `PATH`
 
+### "Could not download ExifTool from any mirror"
+
+Version 2.22.1 and older download ExifTool from SourceForge, which removes older
+ExifTool versions. Once theirs is gone, `dji-embed doctor --install exiftool`
+and the app's **Install ExifTool** button stop working in those versions. Later
+versions use a copy that this project keeps.
+
+**Fix:** update `dji-embed` or the desktop app, or install ExifTool yourself: see
+[External tool versions](external-tool-versions.md#exiftool). An ExifTool that is
+already installed keeps working.
+
 ### "Could not find ...exiftool_files/perl5*.dll"
 
 The `exiftool_files` directory wasn't copied alongside `exiftool.exe`.

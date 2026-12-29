@@ -104,6 +104,9 @@ This page repeats the pins, so change it whenever you change one of them.
   `$FFmpegVersion` in `tools/bootstrap.ps1`, each with its SHA-256 value
 - **ExifTool**: `EXIFTOOL_VERSION` in
   `src/dji_metadata_embedder/utils/provision.py` and the same version in
-  `tools/bootstrap.ps1`, each with its SHA-256 values
+  `tools/bootstrap.ps1`, each with its SHA-256 values. Once a new pin is on
+  `master`, the "Mirror ExifTool" workflow copies the files to a pre-release
+  named `exiftool-X.Y`. Released versions of `dji-embed` download from there, so
+  never delete one of those pre-releases
 - **Per-drone ExifTool versions**: `EXIFTOOL_FLOORS` in
   `src/dji_metadata_embedder/utils/exiftool.py`

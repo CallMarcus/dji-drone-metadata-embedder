@@ -38,6 +38,25 @@ def test_exiftool_pin_matches_the_cli() -> None:
     )
 
 
+def test_exiftool_comes_from_our_own_copy_first() -> None:
+    # SourceForge drops old versions (#640). Same order as the CLI's mirrors.
+    script = _BOOTSTRAP.read_text(encoding="utf-8")
+    block = re.search(
+        r"^\$ExifToolUrls = @\((.*?)^\)", script, re.MULTILINE | re.DOTALL
+    )
+    assert block, "$ExifToolUrls not found in bootstrap.ps1"
+    version = _ps_value("ExifToolVersion")
+    urls = [
+        url.replace("$ExifToolVersion", version).replace("${ExifToolVersion}", version)
+        for url in re.findall(r'"([^"]+)"', block.group(1))
+    ]
+    artifact = f"exiftool-{version}_64.zip"
+    assert urls == [
+        provision._MIRRORS[0].format(artifact=artifact),
+        f"https://sourceforge.net/projects/exiftool/files/{artifact}/download",
+    ]
+
+
 def test_ffmpeg_pin_matches_the_installer() -> None:
     workflow = (_ROOT / ".github/workflows/release-installer.yml").read_text(
         encoding="utf-8"

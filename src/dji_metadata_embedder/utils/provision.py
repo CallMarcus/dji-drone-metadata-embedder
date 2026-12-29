@@ -8,7 +8,9 @@ never touch the network.
 
 Upgrading the pin = bump ``EXIFTOOL_VERSION`` and the two SHA-256 values
 from https://exiftool.org/checksums.txt, plus the same version and Windows
-hash in ``tools/bootstrap.ps1``. Nothing else.
+hash in ``tools/bootstrap.ps1``. Nothing else: once that is on master,
+``.github/workflows/mirror-exiftool.yml`` puts the new files on our own
+``exiftool-<version>`` release.
 """
 
 from __future__ import annotations
@@ -49,13 +51,18 @@ EXIFTOOL_SHA256 = {
     ),
 }
 
-# Tried in order. SourceForge is where exiftool.org's own download links point
-# since it stopped hosting the zips itself (observed 2026-08-10: even the
-# current release 404s there — issue #481). exiftool.org stays as a fallback
-# in case it resumes hosting. SourceForge keeps only about the last ten
-# releases (13.59 vanished on 2026-12-15, #633), so a pin goes stale a few
-# months after it is set: bump it before then.
+# Tried in order. Our own copy comes first because it stays: SourceForge keeps
+# only about the last ten releases (13.59 vanished on 2026-12-15, #633), which
+# would break every released version that pins an older one (#640).
+# SourceForge is where exiftool.org's own download links point since it
+# stopped hosting the zips itself (observed 2026-08-10: even the current
+# release 404s there — issue #481). exiftool.org stays as a last fallback in
+# case it resumes hosting.
 _MIRRORS = (
+    (
+        "https://github.com/CallMarcus/dji-drone-metadata-embedder/releases/download/"
+        f"exiftool-{EXIFTOOL_VERSION}/{{artifact}}"
+    ),
     "https://downloads.sourceforge.net/project/exiftool/{artifact}",
     "https://exiftool.org/{artifact}",
 )
@@ -108,11 +115,12 @@ def _download(url: str, dest: Path) -> None:
 
 
 def _fetch_artifact(artifact: str, dest: Path) -> None:
-    """Download ``artifact`` from the first mirror that responds.
+    """Download ``artifact`` from the first mirror that serves the pinned file.
 
     Each mirror gets ``_FETCH_ATTEMPTS`` tries, except that an HTTP 404 is
     deterministic (the mirror does not have the file) and moves straight to
-    the next mirror.
+    the next mirror. A download that doesn't match the pinned SHA-256 counts
+    as a failed try, so ``dest`` is verified whenever this returns.
     """
     errors: list[str] = []
     for mirror in _MIRRORS:
@@ -121,12 +129,13 @@ def _fetch_artifact(artifact: str, dest: Path) -> None:
             try:
                 logger.info("Downloading %s", url)
                 _download(url, dest)
+                _verify_sha256(dest, EXIFTOOL_SHA256[artifact])
                 return
             except HTTPError as exc:
                 errors.append(f"{url}: {exc}")
                 if exc.code == 404:
                     break
-            except (URLError, OSError) as exc:
+            except (URLError, OSError, ProvisionError) as exc:
                 errors.append(f"{url}: {exc}")
     raise ProvisionError(
         "Could not download ExifTool from any mirror:\n  " + "\n  ".join(errors)
@@ -138,8 +147,8 @@ def _verify_sha256(path: Path, expected: str) -> None:
     if digest != expected:
         raise ProvisionError(
             f"Checksum mismatch for {path.name}: expected {expected}, got "
-            f"{digest}. The download is corrupted or tampered with — "
-            "nothing was installed."
+            f"{digest}. The download is corrupted or tampered with, so it "
+            "was not used."
         )
 
 
@@ -247,7 +256,6 @@ def provision_exiftool(root: Path | None = None, force: bool = False) -> Path:
     tmp_archive = root / (artifact + ".part")
     try:
         _fetch_artifact(artifact, tmp_archive)
-        _verify_sha256(tmp_archive, EXIFTOOL_SHA256[artifact])
         exe = (
             _install_windows(tmp_archive, install_dir)
             if windows

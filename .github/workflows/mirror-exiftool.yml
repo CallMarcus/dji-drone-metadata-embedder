@@ -1,0 +1,111 @@
+---
+# Keeps our own copy of the pinned ExifTool files (#640). SourceForge deletes
+# older versions, which would break ExifTool installs in every release that
+# pins one of them. The pins live in src/dji_metadata_embedder/utils/provision.py.
+name: Mirror ExifTool
+
+on:  # yamllint disable-line rule:truthy
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/mirror-exiftool.yml'
+      - 'src/dji_metadata_embedder/utils/provision.py'
+  # On a pull request, only check that both pinned files can be downloaded.
+  pull_request:
+    paths:
+      - '.github/workflows/mirror-exiftool.yml'
+      - 'src/dji_metadata_embedder/utils/provision.py'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mirror-exiftool-${{ github.ref }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.fetch.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+      - name: Download the pinned files and check their SHA-256
+        id: fetch
+        run: |
+          uv run python - <<'PY'
+          import os
+          from pathlib import Path
+
+          from dji_metadata_embedder.utils import provision
+
+          out = Path("exiftool-files")
+          out.mkdir()
+          for artifact in provision.EXIFTOOL_SHA256:
+              provision._fetch_artifact(artifact, out / artifact)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"version={provision.EXIFTOOL_VERSION}\n")
+          PY
+      - uses: actions/upload-artifact@v7
+        with:
+          name: exiftool-files
+          path: exiftool-files/
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    needs: check
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: exiftool-files
+          path: exiftool-files
+      # A pre-release never becomes "latest", which the app's update check, the
+      # bootstrap script and the download links all follow. The tag has no
+      # leading v, so it starts no release build.
+      - name: Publish the files, unless this version is already there
+        run: |
+          set -euo pipefail
+          tag="exiftool-$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag already exists, nothing to publish."
+            exit 0
+          fi
+          cat > notes.md <<EOF
+          **This is not a version of DJI Metadata Embedder.** To get the app, go to the [latest release](https://github.com/$GH_REPO/releases/latest).
+
+          These are unchanged copies of ExifTool $VERSION by Phil Harvey. \`dji-embed doctor --install exiftool\`, the app's Install ExifTool button and the one-line Windows install download them from here, because SourceForge removes older versions.
+
+          ExifTool is free software. You can redistribute it under the same terms as Perl: the [Artistic License](https://dev.perl.org/licenses/artistic.html) or the [GPL](https://dev.perl.org/licenses/gpl1.html). The Windows file also holds the Strawberry Perl licences, and the \`.tar.gz\` is ExifTool's own source distribution. ExifTool's home page is <https://exiftool.org/>.
+          EOF
+          gh release create "$tag" exiftool-files/* \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "ExifTool $VERSION (download copy, not the app)" \
+            --notes-file notes.md
+      - name: Install uv
+        uses: astral-sh/setup-uv@v7
+      - name: Check the published files at the address the CLI uses
+        run: |
+          uv run python - <<'PY'
+          from pathlib import Path
+
+          from dji_metadata_embedder.utils import provision
+
+          for artifact, sha256 in provision.EXIFTOOL_SHA256.items():
+              url = provision._MIRRORS[0].format(artifact=artifact)
+              dest = Path(artifact)
+              provision._download(url, dest)
+              provision._verify_sha256(dest, sha256)
+              print(f"OK {url}")
+          PY

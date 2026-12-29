@@ -356,7 +356,11 @@ $FFmpegUrls = @(
     "https://github.com/GyanD/codexffmpeg/releases/download/$FFmpegVersion/ffmpeg-$FFmpegVersion-essentials_build.zip",
     "https://www.gyan.dev/ffmpeg/builds/packages/ffmpeg-$FFmpegVersion-essentials_build.zip"
 )
-$ExifToolUrl = "https://sourceforge.net/projects/exiftool/files/exiftool-${ExifToolVersion}_64.zip/download"
+# Our own copy comes first: SourceForge deletes older ExifTool versions (#640).
+$ExifToolUrls = @(
+    "https://github.com/CallMarcus/dji-drone-metadata-embedder/releases/download/exiftool-$ExifToolVersion/exiftool-${ExifToolVersion}_64.zip",
+    "https://sourceforge.net/projects/exiftool/files/exiftool-${ExifToolVersion}_64.zip/download"
+)
 New-Item -Force -ItemType Directory $binDir | Out-Null
 
 # Download a file with progress output and stall timeouts.
@@ -483,7 +487,7 @@ $ffmpegSuccess = Install-Tool "FFmpeg" $FFmpegUrls $FFmpegSha256 {
 }
 
 # Install ExifTool with correct version
-$exifSuccess = Install-Tool "ExifTool" $ExifToolUrl $ExifToolSha256 {
+$exifSuccess = Install-Tool "ExifTool" $ExifToolUrls $ExifToolSha256 {
     param($zipFile, $tempDir)
     # Use .NET ZipFile extraction to avoid verbose output
     Add-Type -AssemblyName System.IO.Compression.FileSystem
