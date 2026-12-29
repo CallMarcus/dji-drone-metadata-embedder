@@ -35,6 +35,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **"403 Access blocked" on saved maps**: OpenStreetMap refuses its map images to a page opened from disk. Such maps now get their background from OpenFreeMap, which uses the same map data. If no background loads, the flights stay visible on a plain one, with a note. Maps opened from the desktop app, through `dji-embed serve` or on a website still use OpenStreetMap. Make old maps again, or open them with `dji-embed serve` (#686) (4b5ce99)
 - **False spikes on 3D maps**: when terrain loaded late, parts of the flight path could be drawn hundreds of metres too high (#688) (19c9704)
 - **`embed --container mkv` writes a file for newer drones**: it wrote nothing for clips with DJI's own data tracks, such as Neo 2 footage. FFmpeg can't store those tracks in an MKV, so they are left out with a warning, as in an MP4. The help, docs and desktop app no longer say that MKV keeps them: keep the original file if you want that data (#690) (1876a86)
+- **Airspace data for Denmark**: the Danish authority moved its download page, so maps and flight records said that no airspace data was available. The program now uses the new address (#709)
 
 ### Documentation
 

@@ -66,10 +66,9 @@ DRONEZONER_FEEDS: dict[str, DronezonerFeed] = {
     "DK": DronezonerFeed(
         code="DK",
         # The Danish-language twin of this page 404s; the English page is
-        # the canonical, stable entry point.
-        page_url=(
-            "https://www.en.droneregler.dk/uas-geographical-zones/data-for-download"
-        ),
+        # the canonical entry point. It moved from /uas-geographical-zones/
+        # in 2026 and the old address answers 404 (#709).
+        page_url="https://www.en.droneregler.dk/uas-geo-zones/data-for-download",
         feed_name="Denmark drone zones (Trafikstyrelsen)",
         license=(
             '© Trafikstyrelsen — "Data kan frit anvendes med '
@@ -86,7 +85,8 @@ DRONEZONER_FEEDS: dict[str, DronezonerFeed] = {
 
 # The page links five export formats as ArcGIS item /data URLs; only the
 # link whose anchor text says GeoJson is wanted. Item IDs churn, so the
-# href itself is never pinned.
+# href itself is never pinned. A second GeoJson further down the page holds
+# nature areas, a different dataset: the first match is the drone zones.
 _GEOJSON_LINK_RE = re.compile(
     r'href="(https://trafikstyrelsen\.maps\.arcgis\.com/sharing/rest/'
     r'content/items/[0-9a-f]+/data)"[^>]*>\s*(?:<[^>]+>\s*)*GeoJson',
