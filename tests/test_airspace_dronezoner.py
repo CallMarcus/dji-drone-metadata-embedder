@@ -59,6 +59,20 @@ class TestDiscovery:
             "items/f049a65ae2f34bd1b747895d555dac71/data"
         )
 
+    def test_the_page_address_is_the_current_one(self):
+        # #709: the old /uas-geographical-zones/ address answers 404, which
+        # left every Danish flight without airspace data.
+        assert DRONEZONER_FEEDS["DK"].page_url == (
+            "https://www.en.droneregler.dk/uas-geo-zones/data-for-download"
+        )
+
+    def test_picks_the_drone_zones_not_the_nature_areas(self):
+        # The page lists a second "GeoJson" further down, for nature areas.
+        # That file is another dataset; the drone zones come first.
+        nature = PAGE.replace(b"f049a65ae2f34bd1b747895d555dac71", b"ff65794372")
+        url = discover_feed_url(PAGE + nature, DRONEZONER_FEEDS["DK"].page_url)
+        assert url.endswith("items/f049a65ae2f34bd1b747895d555dac71/data")
+
     def test_page_without_a_geojson_link_raises(self):
         with pytest.raises(AirspaceError, match="droneregler.dk"):
             discover_feed_url(b"<html>redesigned</html>", "https://x.test/")
