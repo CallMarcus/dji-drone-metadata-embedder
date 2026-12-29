@@ -172,9 +172,9 @@ def test_telemetry_utc_is_labelled_as_such():
     assert t.utc_source == "telemetry"
 
 
-def test_an_unknown_timezone_is_labelled_as_file_time(tmp_path):
+def test_an_unknown_timezone_reaches_the_record_as_logged_time(tmp_path):
     # The SRT has its own clock, but the file was saved months later, so the
-    # record's times are the file's and must say so (#695).
+    # point UTCs hold the file's time. The record gets the way back (#713).
     samples = [
         TelemetrySample(
             cue="00:00:01,000 --> 00:00:02,000",
@@ -192,8 +192,11 @@ def test_an_unknown_timezone_is_labelled_as_file_time(tmp_path):
     fake = FakeTransport([(FIXTURES / "ed269-lu.json").read_bytes()])
     rec = build_records([t], cache_dir=tmp_path, transport=fake)[0]
     assert rec.time_note is not None
-    assert "file modification times" in rec.time_note
+    assert "file modification times" not in rec.time_note
+    assert "timezone is unknown" in rec.time_note
     assert "airspace periods were checked against" in rec.time_note
+    assert rec.start_utc is not None and rec.local_shift is not None
+    assert rec.start_utc + rec.local_shift == datetime(2026, 7, 30, 14, 0)
 
 
 def test_the_tracks_local_offset_reaches_the_record(tmp_path):

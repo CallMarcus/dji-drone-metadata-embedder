@@ -15,8 +15,10 @@ a note, never filled in with a guessed number.
 
 The logbook table shows each flight's local time over its UTC time, using
 `--tz-offset` when you state one and the auto-detected recording offset
-otherwise; when neither resolves, the row stays honestly UTC-only and its
-date cell says so. The two height columns are labelled with their datums —
+otherwise. When neither resolves, as with an unzipped or copied SRT, the
+record shows the date and time logged in the SRT, marked local, and a note
+says that the timezone is unknown. An SRT that logs no date shows the time
+the file was saved, in UTC, also with a note. The two height columns are labelled with their datums —
 max above takeoff (aircraft-reported) and est. max above surface — and
 "entered" in the airspace section is a horizontal fact, defined right under
 the table.

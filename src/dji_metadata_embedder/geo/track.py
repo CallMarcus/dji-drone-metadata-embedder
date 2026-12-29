@@ -54,8 +54,8 @@ class Track:
 
     ``utc_source`` records whether point UTCs came from telemetry datetimes
     or were synthesized from the file mtime, because the SRT logs no datetime
-    or its timezone is unknown — the flight record and the airspace popups
-    label the latter.
+    or its timezone is unknown. The flight record and the airspace popups
+    label the first case and show logged local times in the second.
 
     ``local_start`` is the first wall-clock time the SRT logged, set only when
     its timezone is unknown: the point UTCs then hold the file's saved time,
@@ -75,6 +75,15 @@ class Track:
     utc_source: str = "telemetry"
     local_offset: timedelta | None = None
     local_start: datetime | None = None
+
+    @property
+    def local_shift(self) -> timedelta | None:
+        """What to add to a point UTC to get the logged local time back, when
+        the timezone is unknown and the UTCs hold the file's saved time (#713).
+        ``None`` in every other case."""
+        if self.local_start is None or not self.points or self.points[0].utc is None:
+            return None
+        return self.local_start - self.points[0].utc
 
 
 def _cue_seconds(cue: str) -> float | None:

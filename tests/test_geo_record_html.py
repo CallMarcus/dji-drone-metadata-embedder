@@ -1,6 +1,6 @@
 """Record HTML structure tests (#413): labels, caveats, no verdicts."""
 
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from dji_metadata_embedder.geo.airspace import (
     AirspaceReport,
@@ -647,3 +647,19 @@ def test_not_applicable_table_prints_the_publisher_reason_when_present():
     html = record_to_html([rec], "t", "2.4.0")
     assert "not active during the flight window (publisher&#x27;s evaluation)" in html
     assert "not applicable during this flight window" in html
+
+
+def test_unknown_timezone_prints_the_logged_times_not_the_saved_ones():
+    # Flown 15 August 12:00 local time, saved 30 July: no saved time may be
+    # left on the page, and nothing may be labelled UTC (#713).
+    html = record_to_html([_record(local_shift=timedelta(days=16))], "t", "2.4.0")
+    assert "2026-07-30 12:" not in html
+    assert "<td>2026-08-15 <small>local</small></td>" in html
+    assert "<td>12:00:00 local time</td><td>12:03:00 local time</td>" in html
+    assert "<td>Start</td><td>2026-08-15 12:00:00 local time</td>" in html
+    assert "<td>End</td><td>2026-08-15 12:03:00 local time</td>" in html
+    assert (
+        "entered 2026-08-15 12:01:00 local time – 2026-08-15 12:02:00 local time"
+        in html
+    )
+    assert " UTC" not in html
