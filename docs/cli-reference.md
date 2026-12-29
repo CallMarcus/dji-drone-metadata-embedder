@@ -127,6 +127,9 @@ dji-embed convert html DJI_0001.SRT              # single-flight map -> DJI_0001
 dji-embed convert html DJI_0042.MP4              # sidecar-less models: telemetry from the MP4
 ```
 
+If a file has no GPS positions, `gpx` and `csv` still write the output and warn
+that it holds none.
+
 GPX/CoT timestamps are written in UTC. DJI SRT times are local with no
 timezone, so the offset is auto-detected from the file's modification time.
 Override it when the mtime is unreliable (e.g. copied files):

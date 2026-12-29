@@ -581,13 +581,28 @@ def convert(
             output = str(Path(output) / (src.stem + suffix))
 
         def run_one(srt: Path, out: str | None) -> Path:
+            def warn(message: str) -> None:
+                progress.warning(message, item=srt.name)
+                if not progress.active:
+                    click.echo(f"{srt.name}: {message}", err=True)
+
             if command == "gpx":
                 return extract_telemetry_to_gpx(
-                    srt, out, tz_offset=offset, extract_home=extract_home, redact=redact
+                    srt,
+                    out,
+                    tz_offset=offset,
+                    extract_home=extract_home,
+                    redact=redact,
+                    warn=warn,
                 )
             elif command == "csv":
                 return extract_telemetry_to_csv(
-                    srt, out, tz_offset=offset, extract_home=extract_home, redact=redact
+                    srt,
+                    out,
+                    tz_offset=offset,
+                    extract_home=extract_home,
+                    redact=redact,
+                    warn=warn,
                 )
             elif command == "geojson":
                 return convert_to_geojson(

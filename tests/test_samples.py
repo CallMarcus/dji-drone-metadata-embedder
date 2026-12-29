@@ -10,7 +10,7 @@ from dji_metadata_embedder.utilities import parse_telemetry_points
 SAMPLE_HASHES = {
     "mini4pro": "b5b0f199f2dd1c10a0ed42e4964e25a122cbb54288a4eeee6f8e279a3cce05b7",
     "air3": "4141978a30b0f956b6a22ebbafa030aaf05c3ac6a7a1cde59577d045104d03fd",
-    "avata2": "44e78c14cc62527a3152350ba060bcfc7c7a3d7a458bdb6013ba0b8d55a7e7f9",
+    "avata2": "a8454c8da4bd981700899f28dd930f7d224e599d0dbe8d11f5d8716338320d58",
 }
 
 
