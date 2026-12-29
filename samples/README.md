@@ -165,18 +165,23 @@ These samples are perfect for:
 
 ## 📝 Creating Your Own
 
-Want to create similar samples from your footage?
+A sample is public once it is committed, so it must not hold a real position.
+Don't copy lines straight from your `.SRT`: they hold the exact path of the
+flight. `--redact` doesn't help here, because it cleans the files `dji-embed`
+creates, not the `.SRT` itself.
 
-```bash
-# Extract first 3 seconds and redact GPS
-dji-embed embed /your/footage/ --redact fuzz -o samples/custom/
+1. Create `samples/<model>/clip.SRT` in a text editor and paste two or three
+   blocks from the middle of a flight.
+2. Before you commit, replace every position with a made-up one, in `GPS(...)`,
+   `HOME(...)`, `[latitude: ...]`, `[longitude: ...]` and anywhere else it
+   appears. Replace the altitudes too. The other samples use Stockholm, around
+   `59.33, 18.07`.
+3. Keep the layout exactly as the drone wrote it: spaces, spelling, the order of
+   the fields and the number of decimals. That is what the tests check.
+4. Leave the video out. Real footage is never committed.
 
-# Trim SRT to match
-head -20 your_flight.SRT > samples/custom/clip.SRT
-
-# Trim MP4 to match  
-ffmpeg -i your_video.mp4 -t 3 -c copy samples/custom/clip.mp4
-```
+To share a sample in an issue instead, see
+[Sharing a sample safely](../CONTRIBUTING.md#sharing-a-sample-safely).
 
 ---
 
