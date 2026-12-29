@@ -59,8 +59,25 @@ uv run mypy
 ```
 
 CI enforces all four on Linux (Python 3.11, 3.12 and 3.14) and Windows
-(Python 3.12), plus the GUI test suite on Linux and Windows. If you touched `gui/`, also run
-`dotnet test gui/DjiEmbed.Gui.sln`.
+(Python 3.12), plus the browser tests and the GUI test suite on Linux and
+Windows. All of them must pass before a pull request is merged.
+
+**If you touched the generated maps** (HTML or JavaScript in `geo/`), also run
+the browser tests. Plain `pytest` skips them when Playwright isn't installed:
+
+```bash
+uv sync --extra dev --extra browser
+uv run playwright install chromium
+uv run pytest tests/browser -v
+```
+
+**If you touched `gui/`**, also run `dotnet test gui/DjiEmbed.Gui.sln`.
+
+**Read the list of skipped tests** at the end of a `pytest` run. Without
+ExifTool and FFmpeg, the photo map and embedding tests that need them are
+skipped, but CI runs them. `uv run dji-embed doctor --install exiftool` installs
+ExifTool; FFmpeg you install yourself. `docs/ci_baseline.md` shows what a healthy
+checkout looks like.
 
 ## Conventions
 
@@ -119,11 +136,36 @@ links.
 
 ## Adding support for a new DJI model
 
-1. Get sample SRT (and ideally MP4) files.
-2. Add a parser pattern in `embedder.py` with the regex documented.
-3. Add fixtures under `samples/<model>/` and tests against them.
-4. Add a row to the model table in `docs/SRT_FORMATS.md` and the model's
-   name to the README's "Supported drones" paragraph.
+1. **Get a sample without real positions.** One or two blocks from the middle
+   of an SRT are enough. Before anyone posts them, every digit after the decimal
+   point in the coordinates becomes 0, in `GPS(...)`, `HOME(...)` and anywhere
+   else they appear: `GPS(39.906217,116.391305,69.800)` becomes
+   `GPS(39.000000,116.000000,69.800)`. The rest stays as it is, because the
+   layout matters. Never ask for a whole SRT in public: it holds the exact flight
+   path and often the pilot's home.
+2. **Extend the shared position parsers in `utilities.py`**, with the regex
+   documented: `parse_bracket_position` for `[latitude: ...]` layouts,
+   `parse_paren_position` for `GPS(...)` layouts. `embed`, the maps, `convert`,
+   `verify-sun` and `validate` all build on them, so don't add a position regex
+   to one command. `docs/SRT_FORMATS.md` explains where to connect a completely
+   new layout.
+3. **Check what the numbers mean** against the whole cue, not just the first
+   match:
+   - *Coordinate order.* Some models write the longitude first. A number past
+     ±90 can only be a longitude; otherwise the layout decides, in
+     `order_position`.
+   - *The third number in `GPS(...)`.* On some models it is the satellite count,
+     not an altitude.
+   - *Altitude reference.* Keep height above takeoff (`rel_alt`) apart from
+     height above sea level (`abs_alt`), and leave a missing one as `None`.
+4. **Make `--redact` cover it.** If the layout writes the position in a new way,
+   add it to `redact_telemetry_text` and to `tests/test_redact_telemetry_text.py`.
+   Otherwise `embed --redact` leaves exact positions in the video's telemetry
+   track.
+5. **Add a fixture** under `samples/<model>/` with made-up positions in the real
+   layout, and tests that cover `embed`, a map and `convert`.
+6. **Update the docs:** a row in the model table in `docs/SRT_FORMATS.md` and the
+   model's name in the README's "Supported drones" paragraph.
 
 ## Desktop app: how it works and what to keep
 

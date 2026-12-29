@@ -329,28 +329,58 @@ estimation. Formats without `focal_len`, `gb_yaw` and `gb_pitch` (e.g. Format 2 
 
 ## Adding Support for New Formats
 
-To add support for a new DJI model's SRT format:
+Positions are read by shared functions in
+`src/dji_metadata_embedder/utilities.py`, so every command understands the same
+files. To add a model:
 
-1. **Identify the Pattern**: Open SRT files and identify the telemetry pattern
-2. **Create Regex Patterns**: Design regex to extract each field
-3. **Update Parser**: Add new parsing logic to `parse_dji_srt()` method
-4. **Test**: Ensure backward compatibility with existing formats
+1. **Compare the layout** with the formats above. Check the order of the
+   coordinates and what each altitude is measured from.
+2. **If it is a variation**, extend `parse_bracket_position()` or
+   `parse_paren_position()`. Every command then reads the new position.
+3. **If it is a completely new layout**, add a function beside those two and
+   connect it as shown below.
+4. **Cover privacy.** `redact_telemetry_text()` has its own patterns, which clean
+   the telemetry track inside the video. A layout they don't know keeps its exact
+   positions there, even with `--redact`. Add the pattern, and a case in
+   `tests/test_redact_telemetry_text.py`.
+5. **Test** `embed`, a map and `convert` with the new layout, and check that the
+   existing formats still work.
 
-### Example Parser Addition
+### Example: A Completely New Layout
+
+This made-up layout writes `|LAT:59.302335|LON:18.203059|ALT:132.86|`:
 
 ```python
-# New format: |LAT:59.302335|LON:18.203059|ALT:132.86|
-new_format_match = re.search(
-    r"\|LAT:([+-]?\d+\.?\d*)\|LON:([+-]?\d+\.?\d*)\|ALT:([+-]?\d+\.?\d*)\|",
-    telemetry_line,
+# |LAT:N|LON:N|ALT:N|, altitude above sea level
+_PIPE_RE = re.compile(
+    r"\|LAT:([+-]?\d+\.?\d*)\|LON:([+-]?\d+\.?\d*)\|ALT:([+-]?\d+\.?\d*)\|"
 )
-if new_format_match:
-    lat = float(new_format_match.group(1))
-    lon = float(new_format_match.group(2))
-    alt = float(new_format_match.group(3))
-    telemetry_data["gps_coords"].append((lat, lon))
-    telemetry_data["altitudes"].append(alt)
+
+
+def parse_pipe_position(text: str) -> BracketPosition | None:
+    """Read the ``|LAT:N|LON:N|ALT:N|`` position in cue *text*."""
+    m = _PIPE_RE.search(text)
+    if not m:
+        return None
+    return BracketPosition(
+        lat=float(m.group(1)),
+        lon=float(m.group(2)),
+        abs_alt=float(m.group(3)),
+        rel_alt=None,  # not logged, so not guessed
+    )
 ```
+
+Then call it in these four places:
+
+| Function | File | Used by |
+|----------|------|---------|
+| `parse_position()` | `utilities.py` | `convert gpx`, `convert csv`, `verify-sun` |
+| `parse_telemetry_samples()` | `utilities.py` | Maps and the other `convert` formats |
+| `parse_dji_srt()` | `embedder.py` | `embed` |
+| `validate_srt_format()` | `core/validator.py` | `validate` |
+
+Add the layout's pattern to `redact_telemetry_text()` in `utilities.py` as well
+(step 4).
 
 ## Known Model-Format Mappings
 
