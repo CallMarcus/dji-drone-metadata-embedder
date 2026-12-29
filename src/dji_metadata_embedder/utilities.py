@@ -241,6 +241,33 @@ def is_gps_fix(lat: float, lon: float) -> bool:
     return not (lat == 0.0 and lon == 0.0)
 
 
+# ``F/5.6, SS 400, ...``: the compact single-line cue of the Phantom 4 Pro,
+# Phantom 4 RTK and Mavic Mini.
+_COMPACT_CUE_RE = re.compile(r"\bF/\d+(?:\.\d+)?\s*,\s*SS\s")
+# ``HOME(149.0251,-20.2532) 2017.08.05 14:11:51``: the Mavic Pro cue, where a
+# dotted date follows the home point.
+_HOME_DATE_CUE_RE = re.compile(r"HOME\s*\([^)]*\)\s*\d{4}\.\d{1,2}\.\d{1,2}\s")
+
+
+def order_position(first: float, second: float, cue: str) -> tuple[float, float]:
+    """Return ``(lat, lon)`` for the two numbers of a ``GPS(...)``/``HOME(...)``.
+
+    DJI wrote these in either order, depending on the model. A number past 90
+    can only be a longitude. When both fit in a latitude, the layout of the
+    rest of the *cue* decides: the compact and the Mavic Pro layouts are
+    longitude-first, anything else is latitude-first (Matrice 300).
+    """
+    if abs(second) > 90.0:
+        return first, second
+    if (
+        abs(first) > 90.0
+        or _COMPACT_CUE_RE.search(cue)
+        or _HOME_DATE_CUE_RE.search(cue)
+    ):
+        return second, first
+    return first, second
+
+
 def _normalize_focal_len(raw: str) -> float | None:
     """Normalize a DJI ``focal_len`` token to a 35mm-equivalent in mm.
 
@@ -308,7 +335,8 @@ def parse_telemetry_samples(srt_path: Path) -> list[TelemetrySample]:
             )
             if not gps:
                 continue
-            lat, lon, alt = (float(g) for g in gps.groups())
+            first, second, alt = (float(g) for g in gps.groups())
+            lat, lon = order_position(first, second, tele_line)
         # Skip pre-GPS-lock ``(0, 0)`` no-fix frames so exported tracks do
         # not include Null Island points.
         if is_gps_fix(lat, lon):
@@ -388,15 +416,15 @@ _AUTEL_HEMI = rf"([NSEW])\s*:\s*{_AUTEL_NUM}"
 _AUTEL_HOME_HEMI_RE = re.compile(rf"HOME\s*\(\s*{_AUTEL_HEMI}\s*,\s*{_AUTEL_HEMI}\s*\)")
 # Signed two-component form, longitude first when it is Autel:
 # HOME(-117.9606, 33.6324). A closing paren (no third altitude component)
-# leaves DJI's ``HOME (lat, lon, altm)`` to the lat-first regex below.
+# leaves DJI's ``HOME (lon, lat, altm)`` to the DJI regex below.
 _AUTEL_HOME_SIGNED_RE = re.compile(rf"HOME\s*\(\s*{_AUTEL_NUM}\s*,\s*{_AUTEL_NUM}\s*\)")
 # GPS with hemisphere letters, then altitude (optional ``m``).
 _AUTEL_GPS_HEMI_RE = re.compile(
     rf"GPS\s*\(\s*{_AUTEL_HEMI}\s*,\s*{_AUTEL_HEMI}\s*,\s*{_AUTEL_NUM}\s*m?"
 )
 # GPS(lon, lat, alt) with no letters. Only used inside an .ass cue, where
-# longitude-first is the Autel convention; DJI SRT GPS is lat-first and is
-# parsed elsewhere.
+# longitude-first is the Autel convention; DJI SRT GPS comes in either order
+# and is parsed elsewhere.
 _AUTEL_GPS_SIGNED_RE = re.compile(
     rf"GPS\s*\(\s*{_AUTEL_NUM}\s*,\s*{_AUTEL_NUM}\s*,\s*{_AUTEL_NUM}\s*m?"
 )
@@ -416,7 +444,7 @@ _ASS_TIME_RE = re.compile(r"(\d+):(\d{2}):(\d{2})\.(\d{1,3})")
 # indistinguishable from DJI Format 2 unless the rest of the cue is Autel.
 # DJI never writes a hemisphere letter inside GPS(), a ReH token, or a minus
 # sign after the decimal point. F.PRY is intentionally absent: DJI Format 2c
-# uses it on a latitude-first HOME.
+# uses it too.
 _AUTEL_CONTEXT_RE = re.compile(r"GPS\s*\(\s*[NSEW]\s*:|ReH\s*:|\d+\.-\d+")
 _BROKEN_DECIMAL_RE = re.compile(r"(\d)\.-(\d)")
 
@@ -472,7 +500,7 @@ def _parse_autel_home(text: str) -> "Home | None":
     Letter form is unambiguous. The signed two-component form is Autel when
     the first magnitude cannot be a latitude (``|lon| > 90``) or the
     surrounding text carries an Autel marker. Anything else is left for the
-    DJI latitude-first regex, including ``HOME (lat, lon, altm)``.
+    DJI regex, including ``HOME (lon, lat, altm)``.
     """
     hemi = _AUTEL_HOME_HEMI_RE.search(text)
     if hemi:
@@ -629,9 +657,9 @@ def autel_ass_to_srt(text: str) -> str:
 # Two documented SRT variants (docs/SRT_FORMATS.md):
 #   HOME(39.906206,116.391400) D=5.2m H=1.5m            -> no space, no altitude
 #   HOME (-58.847509, -34.232707, -57.98m), D 698.70m,  -> space, altitude with trailing m
-# Latitude first. Autel HOME is longitude-first and is handled by
-# :func:`_parse_autel_home` before this regex runs; applying this pattern to
-# ``HOME(-117.9606, 33.6324)`` would swap the axes.
+# The order of the two coordinates depends on the model, see
+# :func:`order_position`. Autel HOME is handled by :func:`_parse_autel_home`
+# before this regex runs.
 _HOME_RE = re.compile(
     r"HOME\s*\(\s*([+-]?\d+\.?\d*)\s*,\s*([+-]?\d+\.?\d*)"
     r"(?:\s*,\s*([+-]?\d+\.?\d*)\s*m?)?\s*\)"
@@ -641,8 +669,7 @@ _HOME_RE = re.compile(
 def parse_home(text: str) -> "Home | None":
     """Return the first HOME point in *text*, or ``None``.
 
-    Autel lines are tried first. They are longitude-first (the opposite of
-    every DJI family), so the DJI regex above would swap their axes. The
+    Autel lines are tried first, because they have markers of their own. The
     caller is responsible for gating on the opt-in flag; this function does
     not check it. HOME is constant within a file, so the first match is used.
     """
@@ -653,7 +680,8 @@ def parse_home(text: str) -> "Home | None":
     if not m:
         return None
     alt = float(m.group(3)) if m.group(3) is not None else None
-    return Home(lat=float(m.group(1)), lon=float(m.group(2)), alt=alt)
+    lat, lon = order_position(float(m.group(1)), float(m.group(2)), text)
+    return Home(lat=lat, lon=lon, alt=alt)
 
 
 def redact_home(home: "Home | None", mode: str) -> "Home | None":

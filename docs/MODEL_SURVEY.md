@@ -88,8 +88,8 @@ Fields:
 | `SS 400` | Shutter speed | Different from `[shutter: 1/400]` |
 | `ISO 100` | ISO | Same label, different delimiter style |
 | `EV 0` | Exposure value | |
-| `GPS (lat, lon, alt_int)` | GPS position | Space after GPS; altitude is integer |
-| `HOME (lat, lon, altm)` | Home point | With altitude in metres |
+| `GPS (lon, lat, alt_int)` | GPS position | Longitude first. Space after GPS; altitude is integer |
+| `HOME (lon, lat, altm)` | Home point | Longitude first. With altitude in metres |
 | `D 698.70m` | Distance from home point | |
 | `H 85.80m` | Height above takeoff | |
 | `H.S 0.00m/s` | Horizontal speed | |
@@ -99,8 +99,8 @@ Fields:
 
 The P4P sample (`p4p_sample.SRT`) is a reduced version of the same family —
 same `F/N, SS N, ISO N, EV N, GPS (lon, lat, alt_int)` core, no HOME or PRY
-fields. Note: the P4P coordinate order appears to be `(lon, lat)` rather than
-`(lat, lon)`; verify with a known location before implementing.
+fields. The order is `(lon, lat)` in both samples: read the other way round they
+would lie in the open sea.
 
 **Relationship to existing parser:**
 This is an entirely new format family not covered by any current regex.

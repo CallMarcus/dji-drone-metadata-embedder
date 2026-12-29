@@ -90,7 +90,7 @@ def test_parse_p4rtk_compact(tmp_path):
 F/5.6, SS 400, ISO 100, EV 0, GPS (-58.851745, -34.237922, 15), HOME (-58.847509, -34.232707, -57.98m), D 698.70m, H 85.80m, H.S 0.00m/s, V.S 0.00m/s, F.PRY (2.7°, -7.0°, 110.1°), G.PRY (-24.4°, 0.0°, 110.4°)
 """
     t = _parse_from_string(tmp_path, srt)
-    assert t["first_gps"] == (-58.851745, -34.237922)
+    assert t["first_gps"] == (-34.237922, -58.851745)
     assert t["camera_settings"]["iso"] == "100"
     assert t["camera_settings"]["shutter"] == "400"
     assert t["camera_settings"]["fnum"] == "5.6"
