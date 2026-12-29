@@ -26,6 +26,11 @@ _MTIME_NOTE = (
     "datetimes — verify them before relying on this record."
 )
 
+_LOGGED_DATE_NOTE = (
+    f"{_MTIME_NOTE} The flight log has its own date but no timezone, so airspace "
+    "periods were checked against every UTC time that date can stand for."
+)
+
 _PARTIAL_TIME_NOTE = (
     "Point timestamps are incomplete; start, end and duration are not stated."
 )
@@ -138,11 +143,13 @@ def build_records(
             report.source = data.source
         alts = [p.alt for p in pts]
         max_amsl = max(alts) if alts else None
-        time_note = (
-            _PARTIAL_TIME_NOTE
-            if partial_times
-            else (_MTIME_NOTE if track.utc_source == "mtime" else None)
-        )
+        time_note = None
+        if partial_times:
+            time_note = _PARTIAL_TIME_NOTE
+        elif track.local_start is not None:
+            time_note = _LOGGED_DATE_NOTE
+        elif track.utc_source == "mtime":
+            time_note = _MTIME_NOTE
         records.append(
             FlightRecordData(
                 name=track.name,

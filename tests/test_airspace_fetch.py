@@ -603,6 +603,20 @@ def test_a_belgian_flight_asks_droneguide_for_its_window_and_the_notam_layer(tmp
     assert {z.identifier for z in inactive} == {"G26142", "G1464/26"}
 
 
+def test_a_belgian_flight_with_an_unknown_timezone_asks_for_the_logged_date(tmp_path):
+    # Saved in December, flown on 16 September: the request must not name the
+    # saved time, or zones of the flight day may never come back (#713).
+    track = _be_track()
+    for p in track.points:
+        p.utc = datetime(2026, 12, 20, p.utc.hour, 0)
+    track.utc_source = "mtime"
+    track.local_start = datetime(2026, 9, 16, 9, 0)
+    fake = FakeTransport(_be_bodies())
+    fetch_zones(track, tmp_path, transport=fake, announce=lambda _: None)
+    assert "window_start%3A2026-09-15T19%5C%3A00%5C%3A00.000Z" in fake.urls[0]
+    assert "window_end%3A2026-09-16T23%5C%3A00%5C%3A00.000Z" in fake.urls[0]
+
+
 def test_a_cached_belgian_envelope_never_touches_the_network(tmp_path):
     fetch_zones(_be_track(), tmp_path, transport=FakeTransport(_be_bodies()))
 

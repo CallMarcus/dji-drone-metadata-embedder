@@ -344,3 +344,56 @@ def test_the_bounding_box_prefilter_never_changes_an_answer():
             assert got == _reference_inside(lon, lat, zone), (zone.identifier, lon, lat)
             inside_hits += got
     assert inside_hits > 100  # the sample really exercised the inside branch
+
+
+def _unknown_timezone_track():
+    """Logged 15 August, 12:00 to 12:05 local time, but saved in December:
+    the point UTCs hold the file's saved time (#713)."""
+    pts = [_pt(49.1, 6.1, 0), _pt(49.1, 6.1, 5)]
+    for p, minute in zip(pts, (0, 5)):
+        p.utc = datetime(2026, 12, 20, 15, minute)
+    return Track(
+        name="t",
+        points=pts,
+        utc_source="mtime",
+        local_start=datetime(2026, 8, 15, 12, 0),
+    )
+
+
+def test_unknown_timezone_window_covers_every_offset_in_use():
+    # Local 12:00 is 22:00 UTC the day before at +14:00, midnight UTC at -12:00.
+    from dji_metadata_embedder.geo.airspace.evaluate import track_window
+
+    assert track_window(_unknown_timezone_track()) == (
+        datetime(2026, 8, 14, 22, 0),
+        datetime(2026, 8, 16, 0, 5),
+    )
+
+
+def test_unknown_timezone_checks_zones_against_the_logged_date():
+    flight_day = _zone(
+        identifier="AUG",
+        applicability=[
+            Applicability(datetime(2026, 8, 15, 6), datetime(2026, 8, 15, 18))
+        ],
+    )
+    saved_day = _zone(
+        identifier="DEC",
+        applicability=[
+            Applicability(datetime(2026, 12, 20, 6), datetime(2026, 12, 20, 18))
+        ],
+    )
+    report = evaluate(_unknown_timezone_track(), [flight_day, saved_day])
+    assert [f.zone.identifier for f in report.findings if f.entered] == ["AUG"]
+    assert [z.identifier for z in report.not_applicable] == ["DEC"]
+
+
+def test_a_log_without_a_date_keeps_the_file_time_window():
+    from dji_metadata_embedder.geo.airspace.evaluate import track_window
+
+    track = _unknown_timezone_track()
+    track.local_start = None
+    assert track_window(track) == (
+        datetime(2026, 12, 20, 15, 0),
+        datetime(2026, 12, 20, 15, 5),
+    )
