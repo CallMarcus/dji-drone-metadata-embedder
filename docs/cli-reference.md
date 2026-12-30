@@ -221,7 +221,8 @@ and pans** are gimbal moves. **Rises** are climbs with a level camera.
 Camera moves need gimbal angles: from the SRT on models that write them,
 otherwise from the video's own telemetry on the Air 3, Air 3S, Mini 4 Pro,
 Mavic 3 family and Mavic 4 Pro. Reading the video costs roughly 15 seconds
-per gigabyte. Neo 2 gets steady and rise markers only. The file holds
+per gigabyte. The Lito X1 and Mavic 3 Cine are read the same way, but are
+[untested](MP4_TIMED_METADATA.md#lito-x1-and-mavic-3-cine-untested). Neo 2 gets steady and rise markers only. The file holds
 absolute paths to your clips, so it can reveal folder or user names if you
 share it.
 

@@ -32,6 +32,7 @@ ExifTool decodes each model's protobuf schema in a specific release:
 | Mini 5 Pro | 13.52 |
 | Mavic 4 Pro | 13.59 (verified; may work earlier) |
 | Neo 2 | 13.60 (verified) |
+| Lito X1, Mavic 3 Cine | 13.60 (untested, [sample wanted](#lito-x1-and-mavic-3-cine-untested)) |
 
 Newer models land in later releases — check the ExifTool change history. If your
 ExifTool is too old, the stream is recognised but no GPS is decoded, and
@@ -82,6 +83,21 @@ instead.
 Field coverage varies by model (e.g. Air 3S includes gimbal angles; Mini 5 Pro
 and Neo 2 are GPS + altitude only). CSV from an MP4 fills geo/altitude/`datetime_utc`/solar
 columns; SRT-only camera columns (iso, shutter, …) stay blank.
+
+## Lito X1 and Mavic 3 Cine (untested)
+
+ExifTool 13.60 and later has tags for the video telemetry of both drones:
+position, altitude and gimbal angles. `dji-embed` uses them, but we have not
+checked either drone on a real recording, and ExifTool marks the Mavic 3 Cine
+as untested too. Compare the first map you make with where you flew.
+
+**Do you fly one of them?** A short, unedited clip straight from the memory
+card would settle it. The video holds the exact position of the flight and
+GitHub issues are public, so record a new clip somewhere you don't mind
+sharing, not at home. Ten seconds is enough, with the camera tilted and turned
+once. Then
+[open an issue](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/new)
+and attach it.
 
 ## Parrot Anafi
 

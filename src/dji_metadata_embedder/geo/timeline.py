@@ -105,14 +105,20 @@ def _decode_failure(schema: str | None, exc: Exception) -> str:
     return str(exc)
 
 
-def _level_defaults(samples: list[TelemetrySample]) -> None:
+def _level_defaults(samples: list[TelemetrySample]) -> bool:
     """A gimbal-carrying djmd schema omits zero values: missing means level
-    (pitch 0) and north (yaw 0), not unknown."""
+    (pitch 0) and north (yaw 0), not unknown.
+
+    Returns False, and fills nothing, when the clip has no angle at all: then
+    the gimbal block did not decode, and "level" would be a guess."""
+    if all(s.gimbal_yaw is None and s.gimbal_pitch is None for s in samples):
+        return False
     for s in samples:
         if s.gimbal_yaw is None:
             s.gimbal_yaw = 0.0
         if s.gimbal_pitch is None:
             s.gimbal_pitch = 0.0
+    return True
 
 
 def _fill_gimbal(
@@ -128,10 +134,7 @@ def _fill_gimbal(
     if not needs_gimbal(samples):
         return "srt" if source == "srt" else "video"
     if source == "djmd":
-        if carries:
-            _level_defaults(samples)
-            return "video"
-        return "none"
+        return "video" if carries and _level_defaults(samples) else "none"
     if not carries or not video_gimbal:
         return "none"
     try:
@@ -142,7 +145,8 @@ def _fill_gimbal(
             path.name,
         )
         return "none"
-    _level_defaults(video_samples)
+    if not _level_defaults(video_samples):
+        return "none"
     return "video" if merge_video_gimbal(samples, video_samples) else "none"
 
 

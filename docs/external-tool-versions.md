@@ -61,6 +61,7 @@ Drones that store telemetry inside the video need a recent ExifTool:
 | Mini 5 Pro | 13.52 |
 | Mavic 4 Pro | 13.59 |
 | Neo 2 | 13.60 |
+| Lito X1, Mavic 3 Cine (untested) | 13.60 |
 
 Ubuntu 24.04 packages ExifTool 12.76. It recognises the telemetry in DJI
 videos but reads **no GPS** from it, so run
