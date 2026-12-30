@@ -54,12 +54,13 @@ def test_decode_floor_matches_known_schemas():
     # probe() returns e.g. "dvtm_Air3s.proto;model_name:FC9113;..."
     assert decode_floor("dvtm_Air3s.proto;model_name:FC9113") == "13.39"
     assert decode_floor("dvtm_Mini5Pro.proto") == "13.52"
-    assert decode_floor("dvtm_NEO.proto") == "13.35"
+    # The original Neo, by the name ExifTool lists (not "dvtm_NEO.proto").
+    assert decode_floor("dvtm_dji_neo.proto") == "13.35"
     # Mavic 4 Pro: verified on real footage at 13.59 (the pin); earlier
     # releases that may already decode it are untested.
     assert decode_floor("dvtm_Mavic4.proto;model_name:L3D-100c") == "13.59"
     # Neo 2: verified on real footage at 13.60 and 13.69 (#635). The original
-    # Neo's key must not swallow it ("dvtm_NEO.proto" is not a substring).
+    # Neo's key must not swallow it.
     assert decode_floor("dvtm_NEO2.proto;model_name:FC9470") == "13.60"
 
 
