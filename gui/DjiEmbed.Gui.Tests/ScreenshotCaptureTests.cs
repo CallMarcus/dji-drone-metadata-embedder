@@ -301,10 +301,7 @@ public class ScreenshotCaptureTests
         vm.SelectedMode = WorkspaceMode.Of(WorkspaceModeKind.PhotoMap);
         var view = new WorkspaceView { WebViewGate = static () => false };
         view.DataContext = vm;
-        // Taller than the app's 720: the point of this capture is to review
-        // the whole panel at once, which the real window scrolls to reach.
-        CaptureView(view, Path.Combine(dir!, "workspace-photo-options.png"),
-            height: 1100);
+        CaptureView(view, Path.Combine(dir!, "workspace-photo-options.png"));
 
         vm.PhotoOptions.SelectedPrivacy = vm.PhotoOptions.PrivacyOptions
             .Single(p => p.Value == MapPrivacy.Fuzz);

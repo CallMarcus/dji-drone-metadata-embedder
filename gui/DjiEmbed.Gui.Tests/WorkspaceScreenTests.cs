@@ -323,6 +323,85 @@ public class WorkspaceScreenTests
         }
     }
 
+    // The options scroll, the action doesn't: opening Advanced in the
+    // smallest window used to push the button out of view (#642).
+    [AvaloniaTheory]
+    [InlineData(640)]
+    [InlineData(720)]
+    public void Action_stays_put_when_advanced_opens(double height)
+    {
+        foreach (var mode in WorkspaceMode.All)
+        {
+            var vm = NewWorkspaceViewModel();
+            vm.SelectedFolder = "/home/demo/flights";
+            vm.SelectedMode = mode;
+            var window = ShowWorkspace(vm);
+            window.Height = height;
+            Settle(window);
+            T Named<T>(string name) where T : Control =>
+                window.GetVisualDescendants().OfType<T>().Single(c => c.Name == name);
+            double Top(Control c) => c.TranslatePoint(new Point(0, 0), window)!.Value.Y;
+            var run = Named<Button>("RunButton");
+            var before = Top(run);
+
+            vm.VerifyOptions.SubAction = VerifySubAction.Validate;
+            foreach (var advanced in window.GetVisualDescendants().OfType<Expander>()
+                         .Where(e => e.IsEffectivelyVisible).ToList())
+            {
+                advanced.IsExpanded = true;
+            }
+            Settle(window);
+
+            var scroll = Named<ScrollViewer>("OptionsScroll");
+            Assert.True(Top(run) >= Top(scroll) + scroll.Bounds.Height,
+                $"{mode.Title}: the options run under the action");
+            var link = window.GetVisualDescendants().OfType<Button>()
+                .Single(b => b.Classes.Contains("footerLink"));
+            Assert.True(Top(link) + link.Bounds.Height <= height - 16 + 0.5,
+                $"{mode.Title}: the column ends at {Top(link) + link.Bounds.Height:0}");
+            if (mode.Kind != WorkspaceModeKind.Verify)   // its command text changed
+            {
+                Assert.Equal(before, Top(run), 0.5);
+            }
+
+            // Everything in the options can still be reached.
+            scroll.ScrollToEnd();
+            Settle(window);
+            var panel = (Control)scroll.Content!;
+            Assert.True(Top(panel) + panel.Bounds.Height <= Top(run) + 0.5,
+                $"{mode.Title}: the last option hides behind the action");
+            window.Close();
+        }
+    }
+
+    // A long path in the command must not eat the room the options need.
+    [AvaloniaFact]
+    public void A_long_command_scrolls_in_its_own_strip()
+    {
+        var vm = NewWorkspaceViewModel();
+        vm.SelectedFolder = "/home/demo/" + string.Join("/",
+            Enumerable.Repeat("a rather long folder name", 30));
+        var window = ShowWorkspace(vm);
+        window.Height = 640;
+        Settle(window);
+        var strip = window.GetVisualDescendants().OfType<Border>()
+            .Single(b => b.Name == "CommandStrip");
+        Assert.True(strip.Bounds.Height <= 100, $"strip is {strip.Bounds.Height:0} high");
+        var scroll = strip.GetVisualDescendants().OfType<ScrollViewer>().Single();
+        Assert.True(scroll.Extent.Height > scroll.Viewport.Height);
+    }
+
+    // The expander opens with an animation; interleaved ticks finish it.
+    private static void Settle(Window window)
+    {
+        for (var i = 0; i < 80; i++)
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            Dispatcher.UIThread.RunJobs();
+            window.UpdateLayout();
+        }
+    }
+
     [AvaloniaFact]
     public void Idle_pane_keeps_the_photo_identity()
     {
