@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.23.0] - 2026-12-30
+
 **If you fly a Mavic Pro, Phantom 4 Pro, Phantom 4 RTK, Mavic Mini, Mini SE or Matrice 300, make your maps and exports again from the original files.** Earlier versions could put these flights in the wrong place, show the wrong height or leave the positions out. The entries under Fixed say what was wrong for which drone.
 
 ### Added
@@ -49,52 +51,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - The unused pre-commit configuration. If you ran `pre-commit install` in your clone, run `pre-commit uninstall` (#706) (fec5125)
-
-## [2.23.0] - 2026-12-30
-
-### Added
-
-- **parser**: Support Mavic 2, and map Mavic Air 2 and Air 2S (#694) (f1f3c6d)
-
-### Fixed
-
-- **3d**: Stop false altitude spikes when terrain tiles load late (#688) (19c9704)
-- **bootstrap**: Don't ask a question in a silent install (#719) (23c6b42)
-- **convert**: Read GPS(...) positions in GPX, CSV and verify-sun (#700) (3170df1)
-- **embed**: Refuse --overwrite with --container mkv (#691) (e69270b)
-- **embed**: Write MKV files for clips with DJI data tracks (#690) (1876a86)
-- **geo**: Check airspace periods against the logged date (#716) (27260a6)
-- **geo**: Read Belgian zones that mix areas and lines (#712) (b3a28e0)
-- **geo**: Show 3D flights at once while terrain is slow (#692) (6bb66bb)
-- **geo**: Use the new address of the Danish drone zone download (#711) (e1106fa)
-- **maps**: Show the logged start when the timezone is unknown (#713) (def8c42)
-- **maps**: Use OpenFreeMap when a saved map is opened from disk (#686) (4b5ce99)
-- **parser**: Don't read the satellite count as an altitude (#703) (49ce20e)
-- **parser**: Read longitude-first GPS and HOME positions (#697) (1b8307a)
-- **parser**: Read the dotted date of Mavic Pro and Matrice 300 (#704) (be03782)
-- **provision**: Download ExifTool from our own copy first (#715) (ba77960)
-- **record**: Show the logged time when the timezone is unknown (#718) (63afb42)
-
-### Documentation
-
-- **changelog**: Add the flight date fix from #713 (#717) (802bf91)
-- **changelog**: Describe the changes since 2.22.1 (#707) (7c8fed3)
-- **roadmap**: Remove issues that are now closed (#714) (b297585)
-- Changelog for 2.22.1 (#689) (75eb3f8)
-- Fix sample sharing and drone model advice for contributors (#705) (41e0189)
-
-### CI/CD
-
-- Add a preview option to the Windows and macOS builds (#708) (ca3c1e1)
-
-### Maintenance
-
-- Remove the unused pre-commit config (#706) (fec5125)
-
-### Other
-
-- Prepare version 2.23.0 (#720) (f8953ef)
-
 
 ## [2.22.1] - 2026-12-28
 
