@@ -7,6 +7,7 @@ whichever lands closest to a quarter-hour boundary.
 """
 
 import os
+import xml.etree.ElementTree as ET
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -135,9 +136,17 @@ def test_extreme_real_offset_kept():
     assert estimate_utc_offset(first, last, mtime_utc) == timedelta(hours=14)
 
 
-def test_gpx_falls_back_when_offset_implausible(tmp_path):
-    """With a zip-reset mtime the GPX keeps cue timestamps instead of writing
-    absolute times a day off (#259)."""
+def _gpx_point_times(path):
+    """Return the <time> texts of all track points; every point must be there."""
+    ns = {"g": "http://www.topografix.com/GPX/1/1"}
+    points = ET.parse(path).getroot().findall(".//g:trkpt", ns)
+    assert points
+    return [t.text for p in points for t in p.findall("g:time", ns)]
+
+
+def test_gpx_leaves_out_times_when_offset_implausible(tmp_path):
+    """With a zip-reset mtime the real time is unknown: no absolute times a day
+    off (#259), and no cue times, which aren't valid in GPX."""
     srt = tmp_path / "clip.SRT"
     srt.write_text(_HTML_SRT)
     # mtime ~2.5 years after the recorded 2024-01-01 wall clock -> no
@@ -148,7 +157,7 @@ def test_gpx_falls_back_when_offset_implausible(tmp_path):
     extract_telemetry_to_gpx(srt, out)
     text = out.read_text()
     assert "2024-01-01T" not in text  # no fabricated absolute UTC times
-    assert "00:00:00,000" in text  # raw cue fallback
+    assert _gpx_point_times(out) == []
 
 
 @pytest.mark.parametrize(
@@ -200,8 +209,8 @@ def test_gpx_autodetects_offset_from_mtime(tmp_path):
     assert "<time>2024-01-01T10:00:00Z</time>" in text
 
 
-def test_gpx_falls_back_when_no_absolute_datetime(tmp_path):
-    """Formats without a wall-clock datetime keep the cue timestamp (no crash)."""
+def test_gpx_leaves_out_times_when_no_absolute_datetime(tmp_path):
+    """Formats without a wall-clock datetime get points without a time."""
     srt = tmp_path / "clip.SRT"
     srt.write_text(
         "1\n00:00:00,000 --> 00:00:00,033\n"
@@ -209,9 +218,16 @@ def test_gpx_falls_back_when_no_absolute_datetime(tmp_path):
     )
     out = tmp_path / "clip.gpx"
     extract_telemetry_to_gpx(srt, out)
-    text = out.read_text()
-    assert "<trkpt" in text
-    assert "00:00:00,000" in text
+    assert _gpx_point_times(out) == []
+
+
+def test_gpx_leaves_out_time_of_a_single_point_without_datetime(tmp_path):
+    """In a dated file, a block that lacks its date gets no time either."""
+    srt = tmp_path / "clip.SRT"
+    srt.write_text(_HTML_SRT.replace("2024-01-01 12:00:33,000\n", ""))
+    out = tmp_path / "clip.gpx"
+    extract_telemetry_to_gpx(srt, out, tz_offset=timedelta(hours=2))
+    assert _gpx_point_times(out) == ["2024-01-01T10:00:00Z"]
 
 
 def test_resolve_utc_offset_explicit_wins():
