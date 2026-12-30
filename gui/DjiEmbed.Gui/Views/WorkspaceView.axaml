@@ -133,18 +133,12 @@
     <views:TopBar Grid.Row="0" Name="TopBar" />
     <Grid Grid.Row="1" ColumnDefinitions="420,*">
 
-        <!-- Left column: Source → Mode → Action -->
-        <ScrollViewer Grid.Column="0" VerticalScrollBarVisibility="Auto"
-                      Padding="0,0,12,0">
-            <DockPanel>
-                <!-- Footer: the CLI escape hatch, now a teaching link. -->
-                <Button DockPanel.Dock="Bottom" Classes="footerLink"
-                        HorizontalAlignment="Left" Margin="2,8,0,0"
-                        Command="{Binding OpenCliDiscoveryCommand}">
-                    <TextBlock Text="Everything here runs on the dji-embed command line →"
-                               Opacity="0.7" FontSize="12"
-                               TextWrapping="Wrap" TextDecorations="Underline" />
-                </Button>
+        <!-- Left column: the options scroll, the action below them doesn't
+             (#642). -->
+        <Grid Grid.Column="0" RowDefinitions="*,Auto">
+            <ScrollViewer Grid.Row="0" Name="OptionsScroll"
+                          VerticalScrollBarVisibility="Auto"
+                          Padding="0,0,12,0">
                 <StackPanel>
 
                     <Border Name="FlightOptionsPanel"
@@ -849,30 +843,36 @@
                             </suki:GlassCard>
                         </StackPanel>
                     </Border>
+                </StackPanel>
+            </ScrollViewer>
 
-                    <TextBlock Classes="zone" Text="ACTION" />
-                    <Button Name="RunButton" Classes="Flat"
-                            HorizontalAlignment="Stretch"
-                            HorizontalContentAlignment="Center"
-                            Padding="0,10"
-                            Command="{Binding RunCommand}">
-                        <TextBlock Text="{Binding ActionVerb}"
-                                   FontSize="15" FontWeight="SemiBold" />
-                    </Button>
-                    <!-- CLI transparency strip (GUI 2.0 spec, M3a): the exact
-                         dji-embed command this run executes, live + copyable. -->
-                    <Border Name="CommandStrip" Margin="0,8,0,0"
-                            Padding="10,8" CornerRadius="6"
-                            Background="#11808080">
-                        <DockPanel>
-                            <Button DockPanel.Dock="Right" Name="CopyCommandButton"
-                                    Classes="copyLink" VerticalAlignment="Top"
-                                    Margin="8,0,0,0"
-                                    Click="OnCopyCommandClick"
-                                    AutomationProperties.Name="Copy command"
-                                    ToolTip.Tip="Copy command">
-                                <TextBlock Text="Copy" FontSize="11" Opacity="0.8" />
-                            </Button>
+            <StackPanel Grid.Row="1" Margin="0,12,12,0">
+                <Button Name="RunButton" Classes="Flat"
+                        HorizontalAlignment="Stretch"
+                        HorizontalContentAlignment="Center"
+                        Padding="0,10"
+                        Command="{Binding RunCommand}">
+                    <TextBlock Text="{Binding ActionVerb}"
+                               FontSize="15" FontWeight="SemiBold" />
+                </Button>
+                <!-- CLI transparency strip (GUI 2.0 spec, M3a): the exact
+                     dji-embed command this run executes, live + copyable. -->
+                <Border Name="CommandStrip" Margin="0,8,0,0"
+                        Padding="10,8" CornerRadius="6"
+                        Background="#11808080">
+                    <DockPanel>
+                        <Button DockPanel.Dock="Right" Name="CopyCommandButton"
+                                Classes="copyLink" VerticalAlignment="Top"
+                                Margin="8,0,0,0"
+                                Click="OnCopyCommandClick"
+                                AutomationProperties.Name="Copy command"
+                                ToolTip.Tip="Copy command">
+                            <TextBlock Text="Copy" FontSize="11" Opacity="0.8" />
+                        </Button>
+                        <!-- A long path scrolls here rather than taking
+                             the options' room. -->
+                        <ScrollViewer MaxHeight="76"
+                                      VerticalScrollBarVisibility="Auto">
                             <TextBlock Name="CommandPreviewText"
                                        Text="{Binding CommandPreview}"
                                        FontFamily="Cascadia Mono,Consolas,Menlo,monospace"
@@ -880,11 +880,19 @@
                                        FontSize="11" Opacity="0.75"
                                        TextWrapping="Wrap"
                                        VerticalAlignment="Center" />
-                        </DockPanel>
-                    </Border>
-                </StackPanel>
-            </DockPanel>
-        </ScrollViewer>
+                        </ScrollViewer>
+                    </DockPanel>
+                </Border>
+                <!-- Footer: the CLI escape hatch, now a teaching link. -->
+                <Button Classes="footerLink"
+                        HorizontalAlignment="Left" Margin="2,8,0,0"
+                        Command="{Binding OpenCliDiscoveryCommand}">
+                    <TextBlock Text="Everything here runs on the dji-embed command line →"
+                               Opacity="0.7" FontSize="12"
+                               TextWrapping="Wrap" TextDecorations="Underline" />
+                </Button>
+            </StackPanel>
+        </Grid>
 
         <!-- Right column: the preview pane's four states -->
         <suki:GlassCard Grid.Column="1" Name="PreviewPane" Margin="4,0,0,0" Padding="0">

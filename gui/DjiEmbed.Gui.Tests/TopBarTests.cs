@@ -92,7 +92,7 @@ public class TopBarTests
         w.SetRenderScaling(scaling);
         Dispatcher.UIThread.RunJobs();
         w.UpdateLayout();
-        var column = Named<Button>(w, "RunButton").FindAncestorOfType<ScrollViewer>()!;
+        var column = Named<ScrollViewer>(w, "OptionsScroll");
         Assert.True(column.Extent.Height <= column.Viewport.Height,
             $"content {column.Extent.Height:0.0} in {column.Viewport.Height:0.0}");
     }

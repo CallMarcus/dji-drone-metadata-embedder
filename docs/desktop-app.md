@@ -77,8 +77,9 @@ offer:
 ![Photo map options](assets/gui/workspace-photo-options.png)
 
 Each mode shows a small set of curated options — the full flag surface
-stays on the [command line](user_guide.md). The strip under the Run
-button always shows the exact `dji-embed` command those options build.
+stays on the [command line](user_guide.md). When the options don't fit,
+they scroll, and the Run button stays in view below them. The strip under
+the button always shows the exact `dji-embed` command those options build.
 
 ## What's in the folder
 
