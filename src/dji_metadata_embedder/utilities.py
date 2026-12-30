@@ -125,8 +125,8 @@ def estimate_utc_offset(
 
     Returns ``None`` when neither hypothesis gives an offset in use: the mtime
     then cannot be the recording time, typically because the file was saved
-    later or reset by a zip or cloud transfer (#259). Callers fall back to raw
-    cue timestamps.
+    later or reset by a zip or cloud transfer (#259). Callers then have no
+    absolute time to write.
 
     All three datetimes must be naive (``file_mtime_utc`` expressed in UTC).
 
@@ -160,9 +160,9 @@ def resolve_utc_offset(
 ) -> timedelta | None:
     """Resolve the single local->UTC offset for an SRT file.
 
-    Returns ``None`` when the file carries no absolute datetime (callers then
-    fall back to the raw cue time). An explicit *tz_offset* wins; otherwise the
-    offset is auto-detected from the file mtime via :func:`estimate_utc_offset`.
+    Returns ``None`` when the file carries no absolute datetime. An explicit
+    *tz_offset* wins; otherwise the offset is auto-detected from the file mtime
+    via :func:`estimate_utc_offset`.
     """
     if not abs_datetimes:
         return None

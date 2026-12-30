@@ -475,8 +475,8 @@ recording time.
 **Causes:**
 - Extracting a zip usually resets the mtime to the extraction time. When the
   detected offset is one no timezone uses (outside UTC−12..UTC+14, or something
-  like −06:30), detection refuses, falls back to raw cue timestamps and prints
-  a warning.
+  like −06:30), detection refuses and prints a warning. The points in a GPX
+  file then carry no time, and the CSV has only the time within the clip.
 - A file saved some time after the flight shifts the detected offset by that
   much. 30 minutes late is usually caught by the same check. A whole hour is not,
   because the result looks like a neighbouring timezone.

@@ -132,7 +132,8 @@ that it holds none.
 
 GPX/CoT timestamps are written in UTC. DJI SRT times are local with no
 timezone, so the offset is auto-detected from the file's modification time.
-Override it when the mtime is unreliable (e.g. copied files):
+Override it when the mtime is unreliable (e.g. copied files). Points whose real
+time is unknown are written to GPX without a time:
 
 ```bash
 dji-embed convert gpx DJI_0001.SRT --tz-offset +05:30

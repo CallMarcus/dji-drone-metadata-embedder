@@ -127,8 +127,8 @@ def extract_telemetry_to_gpx(
     carries an absolute datetime, its ``<time>`` is emitted as proper UTC
     ISO 8601. The local-to-UTC offset is taken from *tz_offset* when given,
     otherwise auto-detected from the SRT file's mtime (see
-    :func:`estimate_utc_offset`). Formats without an absolute datetime fall back
-    to the raw subtitle cue timestamp, as before.
+    :func:`estimate_utc_offset`). A point whose real time is unknown gets no
+    ``<time>``: GPX allows only full ISO 8601 times there, not cue times.
 
     A source without positions still gives a file, with an empty track. *warn*
     is then called with a message; without *warn* the message is logged.
@@ -154,11 +154,10 @@ def extract_telemetry_to_gpx(
         offset = resolve_utc_offset(abs_times, tz_offset, mtime_utc)
 
     def _point_time(point: dict) -> str | None:
-        """Return the GPX <time> string for a point (UTC if datetime known)."""
-        if point["datetime"] is not None and offset is not None:
-            utc = point["datetime"] - offset
-            return utc.strftime("%Y-%m-%dT%H:%M:%SZ")
-        return point["time"]
+        """Return the GPX <time> string for a point, or None if unknown."""
+        if point["datetime"] is None or offset is None:
+            return None
+        return (point["datetime"] - offset).strftime("%Y-%m-%dT%H:%M:%SZ")
 
     # The metadata <time> is the first point's UTC time when known, otherwise
     # the current time (legacy behaviour for datetime-less formats).
