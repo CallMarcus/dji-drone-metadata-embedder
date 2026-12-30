@@ -59,6 +59,11 @@ Filename: "{app}\{#MyAppExeName}"; \
   Description: "{cm:LaunchProgram,{#MyAppName}}"; \
   Flags: nowait postinstall skipifsilent
 
+[UninstallDelete]
+; WebView2 creates this folder beside the app the first time a map is shown
+; (browser cache, about 15 MB). The uninstaller only removes what it installed.
+Type: filesandordirs; Name: "{app}\{#MyAppExeName}.WebView2"
+
 [Code]
 // Append {app} and {app}\tools to the *user* PATH on install and remove
 // them again on uninstall. Idempotent: re-running the installer never
