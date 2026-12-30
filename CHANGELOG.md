@@ -17,7 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- **Mavic 2 Pro and Mavic 2 Zoom**: their SRT files spell "longitude" as "longtitude", so no position was read. `embed`, `flightmap`, `convert` and `validate` now read them. The Mavic 2 logs its height above sea level, but the figure can be tens of metres off, so don't read it as an exact height above ground. Thanks to @Lord-Memester for the report and the sample (#693) (#694) (f1f3c6d)
+- **Mavic 2 Pro and Mavic 2 Zoom**: their SRT files spell "longitude" as "longtitude", so no position was read. `embed`, `flightmap`, `convert` and `validate` now read them. The Mavic 2 logs its height above sea level, but the figure can be tens of metres off, so don't read it as an exact height above ground. It logs no height above takeoff, so 3D maps draw its path flat on the ground. Thanks to @Lord-Memester for the report and the sample (#693) (#694) (f1f3c6d)
 - **Flight maps for Mavic Air 2 and Air 2S**: `flightmap` skipped these flights because they log only one height. It now draws them and reads that height as metres above takeoff. For the Air 2S that reading is likely, not confirmed (#694) (f1f3c6d)
 
 ### Changed
