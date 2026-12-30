@@ -81,6 +81,9 @@ EXIFTOOL_FLOORS: dict[str, tuple[str, str]] = {
     # Verified on real footage at 13.60 and 13.69 (2026-12-16, identical
     # samples): GPS and altitude only, no gimbal block is decoded (#635).
     "dvtm_NEO2.proto": ("Neo 2", "13.60"),
+    # Added in 13.60 according to its DJI.pm; not checked on real footage.
+    "dvtm_Lito_X1.proto": ("Lito X1", "13.60"),
+    "dvtm_wm260.proto": ("Mavic 3 Cine", "13.60"),
 }
 
 _INSTALL_HINT = "run: dji-embed doctor --install exiftool"

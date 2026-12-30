@@ -68,6 +68,9 @@ attached to the issue is the best help you can give.
 - **DJI Mini 4K** and similar models that keep telemetry in a subtitle track
   inside the video
   ([#205](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/205)).
+- **DJI Lito X1 and Mavic 3 Cine**: check the position, height and camera
+  angles read from the video
+  ([what to record](MP4_TIMED_METADATA.md#lito-x1-and-mavic-3-cine-untested)).
 - **Parrot Anafi Ai**: check its variant of the video telemetry
   ([#571](https://github.com/CallMarcus/dji-drone-metadata-embedder/issues/571)).
 

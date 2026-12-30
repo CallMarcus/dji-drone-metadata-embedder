@@ -178,7 +178,8 @@ Every command accepts `--help` for its options.
   13 and Max (Hero 12 has no GPS). Insta360 and
   DJI Osmo Action are wired up the same way but untested on real files,
   and they record GPS only with a GPS remote or the phone app, so do not
-  promise a user they will work. Photo mapping works for **any** GPS-tagged
+  promise a user they will work. The same goes for the DJI Lito X1 and
+  Mavic 3 Cine: their video telemetry is read, but untested on real files. Photo mapping works for **any** GPS-tagged
   JPEG, DNG or HEIC, not just DJI's: phone shots from the same trip
   (iPhone, Android) map alongside the drone photos, portrait and
   front-camera previews included. A JPEG with no embedded thumbnail

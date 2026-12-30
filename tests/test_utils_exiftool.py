@@ -1,3 +1,5 @@
+import pytest
+
 from dji_metadata_embedder.utils.exiftool import (
     EXIFTOOL_BASELINE,
     decode_floor,
@@ -61,6 +63,12 @@ def test_decode_floor_matches_known_schemas():
     # Neo 2: verified on real footage at 13.60 and 13.69 (#635). The original
     # Neo's key must not swallow it ("dvtm_NEO.proto" is not a substring).
     assert decode_floor("dvtm_NEO2.proto;model_name:FC9470") == "13.60"
+
+
+@pytest.mark.parametrize("schema", ["dvtm_Lito_X1.proto", "dvtm_wm260.proto"])
+def test_decode_floor_for_models_known_from_exiftool_only(schema):
+    # Lito X1 and Mavic 3 Cine: added in 13.60's DJI.pm, no footage checked.
+    assert decode_floor(schema) == "13.60"
 
 
 def test_describe_decode_capability_unavailable_below_baseline():

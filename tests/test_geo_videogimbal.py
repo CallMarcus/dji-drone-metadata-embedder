@@ -191,6 +191,8 @@ def test_enrich_merges_and_reports(tmp_path, monkeypatch):
         ("dvtm_Air3s.proto;model_name:FC9113;pb_version:02.00.02;", True),
         ("dvtm_Air3.proto", True),
         ("dvtm_Mavic4.proto;model_name:L3D-100c;pb_version:02.00.03;", True),
+        ("dvtm_Lito_X1.proto", True),
+        ("dvtm_wm260.proto", True),  # Mavic 3 Cine
         ("dvtm_Mini5Pro.proto;model_name:FC9999;", False),
         ("dvtm_NEO2.proto;model_name:FC9470", False),
         ("djmd", False),

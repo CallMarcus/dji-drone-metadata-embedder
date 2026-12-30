@@ -201,7 +201,9 @@ and neither ever overwrites a value the SRT itself recorded:
   each SRT and joins it frame by frame. It needs ExifTool (`dji-embed doctor
   --install exiftool`) and opens every video, roughly 15 seconds per
   gigabyte, which is why it is opt-in; the 3D map says so once when it
-  notices videos that carry angles the SRTs lack.
+  notices videos that carry angles the SRTs lack. The Lito X1 and Mavic 3 Cine
+  are read the same way, but are
+  [untested](MP4_TIMED_METADATA.md#lito-x1-and-mavic-3-cine-untested).
 - Drones that log no gimbal attitude anywhere on the SD card (the Mini
   series): `--flight-log my-flight.csv` merges per-sample gimbal pitch/yaw
   from a decoded flight record into the matching flight by timestamp. See

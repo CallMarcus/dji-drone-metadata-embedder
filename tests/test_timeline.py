@@ -125,10 +125,29 @@ def test_gimbal_less_schema_never_walks_the_video(tmp_path, monkeypatch):
 
 def test_djmd_only_clip_treats_missing_gimbal_as_level(tmp_path, monkeypatch):
     _clip(tmp_path, "DJI_0001.MP4")
-    monkeypatch.setattr(tl, "extract_samples", lambda p: series(20))
+    # One pitch value shows that the block decodes; the rest were zeros.
+    samples = series(20)
+    samples[5].gimbal_pitch = -0.1
+    monkeypatch.setattr(tl, "extract_samples", lambda p: samples)
     warn = Warnings()
     r = tl.build_timeline(tmp_path, warn=warn, probe=_probe(schema=AIR3S))
     assert r.gimbal["video"] == 1 and "no gimbal data" not in warn.text()
+
+
+@pytest.mark.parametrize("with_srt", [True, False])
+def test_video_without_a_single_angle_is_not_called_level(
+    tmp_path, monkeypatch, with_srt
+):
+    """The Lito X1's gimbal block is unconfirmed on footage. If nothing decodes
+    from it, the camera angle is unknown, not level."""
+    _clip(tmp_path, "DJI_0001.MP4", series(20, with_dt=True) if with_srt else None)
+    monkeypatch.setattr(tl, "extract_samples", lambda p: series(20))
+    warn = Warnings()
+    r = tl.build_timeline(
+        tmp_path, warn=warn, probe=_probe(schema="dvtm_Lito_X1.proto")
+    )
+    assert r.gimbal == {"srt": 0, "video": 0, "none": 1}
+    assert "no gimbal data" in warn.text()
 
 
 def test_macos_metadata_files_are_not_clips(tmp_path):
