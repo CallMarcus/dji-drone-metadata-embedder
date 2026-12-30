@@ -79,16 +79,16 @@ docker run --rm <your-image> --version
 
 | dji-embed | FFmpeg | ExifTool | Status |
 |-----------|--------|----------|--------|
-| 2.22.1    | 9.0.2  | 13.69    | Shipped and recommended |
-| 2.22.1    | 4.4 or newer | 13.05 or newer | Supported, with the per-drone limits above |
-| 2.22.1    | 4.4 or newer | 11.00 to 13.04 | `.SRT` work only |
+| 2.23.0    | 9.0.2  | 13.69    | Shipped and recommended |
+| 2.23.0    | 4.4 or newer | 13.05 or newer | Supported, with the per-drone limits above |
+| 2.23.0    | 4.4 or newer | 11.00 to 13.04 | `.SRT` work only |
 
 ## What `--version` prints
 
 With the shipped tools on Windows, the output looks like this:
 
 ```
-dji-embed 2.22.1
+dji-embed 2.23.0
 ffmpeg 9.0.2-essentials_build-www.gyan.dev
 exiftool 13.69
 ```

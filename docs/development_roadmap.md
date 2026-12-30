@@ -1,6 +1,6 @@
 # Development Roadmap
 
-_Last updated: 2026-12-29 · Current version: **v2.22.1** · Status: **Production Ready**_
+_Last updated: 2026-12-29 · Current version: **v2.23.0** · Status: **Production Ready**_
 
 Where **DJI Drone Metadata Embedder** stands, and what may come next. The
 [changelog](https://github.com/CallMarcus/dji-drone-metadata-embedder/blob/master/CHANGELOG.md)
