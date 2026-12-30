@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.23.0] - 2026-12-30
+
 **If you fly a Mavic Pro, Phantom 4 Pro, Phantom 4 RTK, Mavic Mini, Mini SE or Matrice 300, make your maps and exports again from the original files.** Earlier versions could put these flights in the wrong place, show the wrong height or leave the positions out. The entries under Fixed say what was wrong for which drone.
 
 ### Added
