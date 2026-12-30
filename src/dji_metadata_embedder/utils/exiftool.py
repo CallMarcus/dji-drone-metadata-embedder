@@ -72,7 +72,7 @@ EXIFTOOL_BASELINE = "13.05"
 # Per-model floors: schema key (matched against probe()'s pb_file string)
 # -> (human model name, minimum ExifTool release that decodes it).
 EXIFTOOL_FLOORS: dict[str, tuple[str, str]] = {
-    "dvtm_NEO.proto": ("Neo", "13.35"),
+    "dvtm_dji_neo.proto": ("Neo", "13.35"),
     "dvtm_Air3s.proto": ("Air 3S", "13.39"),
     "dvtm_Mini5Pro.proto": ("Mini 5 Pro", "13.52"),
     # Verified on real footage at the 13.59 pin (2026-08-26); the gimbal block
